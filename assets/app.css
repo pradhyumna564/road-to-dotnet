@@ -317,3 +317,4 @@ select.chip { padding-right: 8px; }
   :root:not([data-theme="light"]) .hljs-title, :root:not([data-theme="light"]) .hljs-type { color: #79c0ff; }
 }
 .venn-wrap svg { max-width: 300px; display: block; margin: 0 auto; }
+code, pre, .CodeMirror { font-variant-ligatures: none; }

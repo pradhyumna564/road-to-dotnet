@@ -1,4 +1,4 @@
-/* dotnet-path — learner site. Data: data/roadmap.json (what to learn) + data/progress.json (what is done). */
+/* road-to-dotnet — learner site. Data: data/roadmap.json (what to learn) + data/progress.json (what is done). */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -276,7 +276,7 @@
     <div class="layout-2 mt">
       <div class="stack" style="min-width:0">
         ${t.visual ? `<div class="card"><h3><i class="ti ti-eye"></i>See it</h3><div id="visual"></div></div>` : ''}
-        <div class="card"><h3><i class="ti ti-notes"></i>Notes</h3>
+        <div class="card"><h3><i class="ti ti-notes"></i>Notes ${st === 'done' ? '' : '<span class="tiny muted" style="font-weight:400;margin-left:auto">Starter notes, refined as you study</span>'}</h3>
           ${notes ? `<div class="prose" id="notes">${renderMd(notes)}</div>` : `<div class="empty"><i class="ti ti-pencil"></i>Notes appear here once you study this topic. Each session adds a short explanation and a worked example for every concept.</div>`}
         </div>
         ${kind ? `<div id="pg"></div>` : ''}
@@ -413,6 +413,7 @@
     return html;
   }
   function enhanceProse(root) {
+    try { window.hljs?.registerAliases(['tsql', 'kusto', 'bicep'], { languageName: 'sql' }); } catch {}
     root.querySelectorAll('.prose pre code').forEach((el) => {
       if (window.hljs) { try { window.hljs.highlightElement(el); } catch {} }
       const pre = el.parentElement;

@@ -1,4 +1,4 @@
-# dotnet-path — how to update this repo after a study session
+# road-to-dotnet — how to update this repo after a study session
 
 This repo is a learner site (GitHub Pages, no build step) for a .NET developer roadmap.
 The learner studies a topic with Claude, then everything covered is saved here and pushed so the site updates.
@@ -25,4 +25,5 @@ The learner studies a topic with Claude, then everything covered is saved here a
    - `node tools/progress.mjs revise sql/joins` / `resolve 175` for revision sessions
    - `node tools/progress.mjs log "Studied X, solved Y"` for anything else
 4. Preview: `node tools/serve.js` → http://localhost:5173
-5. Commit with a message like `SQL: joins notes + 3 problems`, then push to `main`. Pages redeploys in about a minute.
+5. Regenerate the README: `node tools/readme.mjs`.
+6. Commit with a message like `SQL: joins notes + 3 problems`, then push to `main`. Pages redeploys in about a minute.

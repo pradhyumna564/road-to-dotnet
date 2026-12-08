@@ -1,0 +1,40 @@
+## yield return and iterators
+```csharp
+IEnumerable<int> Evens(int max)
+{
+    for (int i = 0; i <= max; i += 2) yield return i;   // produced one at a time, lazily
+}
+```
+
+## Extension methods
+```csharp
+public static class StringExt
+{
+    public static bool IsBlank(this string? s) => string.IsNullOrWhiteSpace(s);
+}
+"  ".IsBlank();   // true — looks like an instance method
+```
+LINQ is built entirely from extension methods on `IEnumerable<T>`.
+
+## Partial classes and methods
+A class split across files — common with generated code (EF scaffolding, source generators).
+
+## Operator overloading
+```csharp
+public record Money(decimal Amount)
+{
+    public static Money operator +(Money a, Money b) => new(a.Amount + b.Amount);
+}
+```
+
+## Indexers
+```csharp
+public class Matrix
+{
+    private readonly int[,] _d = new int[3, 3];
+    public int this[int r, int c] { get => _d[r, c]; set => _d[r, c] = value; }
+}
+```
+
+## Interview answers
+- **How does yield return work?** The compiler builds a state machine implementing `IEnumerator`. Each `MoveNext()` runs until the next `yield return`, so values are produced lazily on demand.

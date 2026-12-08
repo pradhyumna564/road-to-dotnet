@@ -1,0 +1,28 @@
+## Matrix rotation and spiral order
+Rotate 90° clockwise in place = **transpose**, then **reverse each row**.
+
+```csharp
+void Rotate(int[][] m)
+{
+    int n = m.Length;
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) (m[i][j], m[j][i]) = (m[j][i], m[i][j]);
+    foreach (var row in m) Array.Reverse(row);
+}
+```
+Spiral: keep four boundaries (top, bottom, left, right) and shrink them after each side.
+
+## Modulo and overflow
+`int` max is ~2.1 billion. Use `long` for products, and `% 1_000_000_007` when a problem says "return the answer modulo 10⁹+7". `checked { }` throws on overflow instead of wrapping silently.
+
+## Fast power
+x^n in O(log n): square the base and halve the exponent.
+
+```csharp
+double MyPow(double x, long n)
+{
+    if (n < 0) { x = 1 / x; n = -n; }
+    double res = 1;
+    while (n > 0) { if ((n & 1) == 1) res *= x; x *= x; n >>= 1; }
+    return res;
+}
+```

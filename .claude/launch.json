@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "dotnet-path",
+      "name": "road-to-dotnet",
       "runtimeExecutable": "node",
       "runtimeArgs": ["tools/serve.js", "5173"],
       "port": 5173

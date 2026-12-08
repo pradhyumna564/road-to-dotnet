@@ -1,0 +1,25 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Python checks</title>
+<!-- Runs .pycheck.json (written by tools/check-dsa.mjs) in Pyodide. Open http://localhost:5173/tools/pycheck.html -->
+<style>body { font: 14px/1.5 system-ui; margin: 24px; } .ok { color: #3b6d11; } .bad { color: #a32d2d; white-space: pre-wrap; }</style>
+<h1>Python checks</h1>
+<p id="sum">Loading Python…</p>
+<div id="out"></div>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+(async () => {
+  const py = await loadPyodide();
+  const cases = await fetch('../.pycheck.json?' + Date.now()).then((r) => r.json());
+  const src = await fetch('../assets/playground.js?' + Date.now()).then((r) => r.text());
+  const prelude = src.split('const PY_PRELUDE = `')[1].split('`;')[0];
+  let bad = 0; const out = document.getElementById('out');
+  for (const [k, code] of Object.entries(cases)) {
+    const div = document.createElement('div');
+    try { await py.runPythonAsync(prelude + '\n' + code, { globals: py.toPy({}) }); div.className = 'ok'; div.textContent = k + ' ok'; }
+    catch (e) { bad++; div.className = 'bad'; div.textContent = k + ' FAIL ' + String(e.message).split('\n').slice(-4).join('\n'); }
+    out.appendChild(div);
+  }
+  document.getElementById('sum').textContent = bad ? `${bad} of ${Object.keys(cases).length} FAILED` : `all ${Object.keys(cases).length} passed`;
+})();
+</script>

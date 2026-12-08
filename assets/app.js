@@ -398,11 +398,22 @@
     setTimeout(() => {
       if (!d) return;
       window.Playground.code($('#pg'), { id: p.id, title: 'Your solution', starters: d.starter, solutions: d.solution, leetcodeUrl: lcUrl(p) });
+      // `shown` = hints unlocked so far (kept in order, remembered); `open` = which ones are expanded right now (click toggles)
+      const open = new Set();
       const paint = () => {
-        document.querySelectorAll('.hint').forEach((el, k) => { el.classList.toggle('open', k < shown); el.querySelector('button').disabled = k > shown; });
+        document.querySelectorAll('.hint').forEach((el, k) => {
+          el.classList.toggle('open', open.has(k));
+          const b = el.querySelector('button'); b.disabled = k > shown;
+          b.querySelector('.chev').className = `chev ti ti-chevron-${open.has(k) ? 'up' : 'down'}`;
+          b.title = k > shown ? 'Open the previous hint first' : open.has(k) ? 'Hide this hint' : 'Show this hint';
+        });
         try { localStorage.setItem(hk, shown); } catch {}
       };
-      document.querySelectorAll('.hint button').forEach((b, k) => { b.onclick = () => { shown = Math.max(shown, k + 1); paint(); }; });
+      document.querySelectorAll('.hint button').forEach((b, k) => { b.onclick = () => {
+        if (open.has(k)) open.delete(k); else { open.add(k); shown = Math.max(shown, k + 1); }
+        paint();
+      }; });
+      paint();
       $('#revealSol').onclick = () => {
         if (shown < d.hints.length && !confirm(`You've used ${shown} of ${d.hints.length} hints. Show the full solution anyway?`)) return;
         $('#solBody').hidden = false; $('#revealSol').hidden = true;
@@ -418,7 +429,7 @@
     ${d ? `<div class="stack mt">
       ${d.sections.problem ? `<div class="card"><h3><i class="ti ti-file-description"></i>The problem <span class="tiny muted" style="font-weight:400;margin-left:auto">in short — full statement and examples on LeetCode</span></h3><div class="prose">${renderMd(d.sections.problem)}</div></div>` : ''}
       <div class="card"><h3><i class="ti ti-bulb"></i>Hints <span class="tiny muted" style="font-weight:400;margin-left:auto">open one at a time — try again after each</span></h3>
-        <div class="hints">${d.hints.map((hnt, k) => `<div class="hint"><button class="btn"><i class="ti ti-bulb"></i>Hint ${k + 1}</button><div class="hint-body prose">${renderMd(hnt)}</div></div>`).join('')}</div></div>
+        <div class="hints">${d.hints.map((hnt, k) => `<div class="hint"><button class="btn"><i class="ti ti-bulb"></i>Hint ${k + 1}<i class="chev ti ti-chevron-down"></i></button><div class="hint-body prose">${renderMd(hnt)}</div></div>`).join('')}</div></div>
       <div id="pg"></div>
       <div class="card"><h3><i class="ti ti-lock-open"></i>Solution</h3>
         <button class="btn" id="revealSol"><i class="ti ti-eye"></i>Reveal the solution</button>

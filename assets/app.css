@@ -460,3 +460,5 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 .hint.open button { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
 
 [hidden]{display:none!important}
+.hint button { width: 100%; justify-content: flex-start; }
+.hint button .chev { margin-left: auto; }

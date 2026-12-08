@@ -286,6 +286,25 @@
     return `<div class="pager">${card(prev, 'prev')}${card(next, 'next')}</div>`;
   }
 
+  // "On this page": links to every ## heading in the notes (+ the problem sheet), with scroll-spy
+  function buildToc() {
+    const list = $('#toc'); if (!list) return;
+    const hs = [...document.querySelectorAll('#notes > h2')];
+    if (hs.length < 3) return;
+    const items = hs.map((h, k) => { h.id = h.id || `sec-${k}`; return { el: h, text: h.textContent }; });
+    if ($('#sheet')) items.push({ el: $('#sheet'), text: 'Problem sheet' });
+    list.innerHTML = items.map((it, k) => `<li><a href="javascript:void 0" data-k="${k}">${esc(it.text)}</a></li>`).join('');
+    list.onclick = (e) => { const k = e.target.closest('[data-k]')?.dataset.k; if (k != null) items[k].el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    $('#tocCard').hidden = false;
+    const links = [...list.querySelectorAll('a')];
+    const spy = () => {
+      if (!list.isConnected) { window.removeEventListener('scroll', spy); return; }
+      let on = 0; items.forEach((it, k) => { if (it.el.getBoundingClientRect().top < 140) on = k; });
+      links.forEach((a, k) => a.classList.toggle('on', k === on));
+    };
+    window.addEventListener('scroll', spy, { passive: true }); spy();
+  }
+
   async function pageTopic(trackId, topicId) {
     const t = topicByKey[`${trackId}/${topicId}`];
     if (!t) return notFound();
@@ -301,6 +320,7 @@
 
     setTimeout(() => {
       if (hasAnim) window.Anim.mount($('#anim'), t.key);
+      buildToc();
       if (t.visual && window.Visuals?.[t.visual]) window.Visuals[t.visual]($('#visual'));
       if (kind === 'sql') window.Playground.sql($('#pg'), { title: 'Practice database', hint: 'Try the examples from the notes here. Tables: Employees, Departments, Projects, EmployeeProjects, Customers, Orders.' });
       if (kind === 'csharp' && tr.id === 'dsa') window.Playground.code($('#pg'), { id: `scratch:${t.key}`, title: 'Scratchpad', starters: {
@@ -336,10 +356,13 @@
           ${notes ? `<div class="prose" id="notes">${renderMd(notes)}</div>` : `<div class="empty"><i class="ti ti-pencil"></i>Notes appear here once you study this topic. Each session adds a short explanation and a worked example for every concept.</div>`}
         </div>
         ${kind ? `<div id="pg"></div>` : ''}
-        ${t.problems.length ? `<div class="card"><h3><i class="ti ti-code"></i>Practice problems <span class="tiny muted" style="font-weight:400">${solvedCount}/${t.problems.length} solved</span></h3>${problemTable(t.problems, false)}</div>` : ''}
+        ${t.problems.length ? `<div class="card" id="sheet"><h3><i class="ti ti-list-numbers"></i>Problem sheet <span class="tiny muted" style="font-weight:400;margin-left:auto">${solvedCount} / ${t.problems.length} solved · ${['E', 'M', 'H'].map((k) => { const c = t.problems.filter((p) => p.diff === k).length; return c ? `${c} ${DIFF[k]}` : ''; }).filter(Boolean).join(' · ')}</span></h3>
+          <div class="sheet-progress"><span style="width:${t.problems.length ? Math.round(100 * solvedCount / t.problems.length) : 0}%"></span></div>
+          ${tr.id === 'dsa' ? '<p class="tiny muted" style="margin:0 0 10px">Solve in order — each problem builds on the one before. Open a problem for hints, an in-browser editor and the editorial.</p>' : ''}${problemTable(t.problems, false)}</div>` : ''}
         ${pagerCards(t)}
       </div>
       <aside class="aside-sticky">
+        ${notes ? '<div class="card" id="tocCard" hidden><h3><i class="ti ti-list"></i>On this page</h3><ul class="toc" id="toc"></ul></div>' : ''}
         <div class="card"><h3><i class="ti ti-list-check"></i>What you'll learn</h3>
           <ul class="learn">${t.learn.map((l) => { const ok = all || learned.has(l); return `<li class="${ok ? 'ok' : ''}"><i class="ti ti-${ok ? 'circle-check-filled' : 'circle'}"></i>${esc(l)}</li>`; }).join('')}</ul></div>
         ${t.qa?.length ? `<div class="card"><h3><i class="ti ti-message-question"></i>Interview questions</h3><ul class="qa">${t.qa.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}
@@ -355,7 +378,7 @@
         <td><a href="#/problem/${p.id}" style="font-weight:500">${esc(p.title)}</a>${s?.note ? `<div class="tiny muted">${esc(s.note)}</div>` : ''}</td>
         ${showTopic ? `<td class="small"><a href="#/topic/${p.topic.key}" class="muted">${esc(p.topic.title)}</a></td>` : ''}
         <td>${diffPill(p.diff)}</td><td>${pill(ps, PSTATUS)}</td>
-        <td style="text-align:right;white-space:nowrap"><a class="btn ghost" href="${lcUrl(p)}" target="_blank" rel="noopener" title="Open on LeetCode"><i class="ti ti-external-link"></i>LeetCode</a></td></tr>`; }).join('')}</tbody></table></div>`;
+        <td style="text-align:right;white-space:nowrap">${p.track.id === 'dsa' ? `<a class="btn" href="#/problem/${p.id}"><i class="ti ti-code"></i>Solve</a> ` : ''}<a class="btn ghost" href="${lcUrl(p)}" target="_blank" rel="noopener" title="Open on LeetCode"><i class="ti ti-external-link"></i>LeetCode</a></td></tr>`; }).join('')}</tbody></table></div>`;
   }
 
   function pageProblems(q) {
@@ -376,15 +399,22 @@
   /* DSA problems: solutions/dsa/<num>-<slug>.md holds the problem in own words, 3 hints,
      starter code and the solution in C#, Java and Python. */
   function parseProblemMd(txt) {
-    const out = { note: '', sections: {}, hints: [] };
+    const out = { note: '', tags: [], sections: {}, hints: [], approaches: [], tests: [] };
     out.note = (txt.match(/^note:\s*(.+)$/m) || [])[1] || '';
+    out.tags = ((txt.match(/^tags:\s*(.+)$/m) || [])[1] || '').split(',').map((x) => x.trim()).filter(Boolean);
     const parts = txt.split(/^## /m).slice(1);
     for (const part of parts) {
-      const nl = part.indexOf('\n'); const name = part.slice(0, nl).trim().toLowerCase(); const body = part.slice(nl + 1).trim();
-      if (/^hint/.test(name)) out.hints.push(body); else out.sections[name] = body;
+      const nl = part.indexOf('\n'); const title = part.slice(0, nl).trim(); const name = title.toLowerCase(); const body = part.slice(nl + 1).trim();
+      if (/^hint/.test(name)) out.hints.push(body);
+      else if (/^approach/.test(name)) out.approaches.push({ title, body });
+      else out.sections[name] = body;
     }
     const blocks = (s) => { const o = {}; for (const m of (s || '').matchAll(/```(\w+)\n([\s\S]*?)```/g)) o[m[1]] = m[2].replace(/\s+$/, ''); return o; };
-    out.starter = blocks(out.sections.starter); out.solution = blocks(out.sections.solution);
+    out.starter = blocks(out.sections.starter);
+    out.solution = out.sections.solution ? blocks(out.sections.solution) : blocks(out.approaches.at(-1)?.body);
+    // "## Tests": one per line, `python call => expected` (run against your Python code in the browser)
+    out.tests = (out.sections.tests || '').split('\n').map((l) => l.trim().replace(/^[-*]\s+/, '')).filter((l) => l.includes('=>'))
+      .map((l) => { const k = l.lastIndexOf('=>'); return { call: l.slice(0, k).trim().replace(/^`|`$/g, ''), expect: l.slice(k + 2).trim().replace(/^`|`$/g, '') }; });
     return out;
   }
 
@@ -395,9 +425,17 @@
     const d = txt ? parseProblemMd(txt) : null;
     const nb = p.topic.problems; const i = nb.indexOf(p);
     const hk = `hints:${p.id}`; let shown = 0; try { shown = +(localStorage.getItem(hk) || 0); } catch {}
+    const solKey = `sol:${p.id}`; let solOpen = false; try { solOpen = localStorage.getItem(solKey) === '1'; } catch {}
     setTimeout(() => {
       if (!d) return;
-      window.Playground.code($('#pg'), { id: p.id, title: 'Your solution', starters: d.starter, solutions: d.solution, leetcodeUrl: lcUrl(p) });
+      window.Playground.code($('#pg'), { id: p.id, title: 'Code', starters: d.starter, solutions: d.solution, leetcodeUrl: lcUrl(p), tests: d.tests });
+      // left-side tabs: Description / Hints / Editorial
+      const tab = (name) => {
+        document.querySelectorAll('.ptab').forEach((b) => b.classList.toggle('on', b.dataset.t === name));
+        document.querySelectorAll('.ppanel').forEach((el) => { el.hidden = el.dataset.t !== name; });
+      };
+      document.querySelectorAll('.ptab').forEach((b) => { b.onclick = () => tab(b.dataset.t); });
+      document.querySelectorAll('[data-goto]').forEach((b) => { b.onclick = () => tab(b.dataset.goto); });
       // `shown` = hints unlocked so far (kept in order, remembered); `open` = which ones are expanded right now (click toggles)
       const open = new Set();
       const paint = () => {
@@ -414,34 +452,62 @@
         paint();
       }; });
       paint();
+      const reveal = () => { $('#solBody').hidden = false; $('#solGate').hidden = true; try { localStorage.setItem(solKey, '1'); } catch {} };
+      if (solOpen) reveal();
       $('#revealSol').onclick = () => {
-        if (shown < d.hints.length && !confirm(`You've used ${shown} of ${d.hints.length} hints. Show the full solution anyway?`)) return;
-        $('#solBody').hidden = false; $('#revealSol').hidden = true;
+        if (shown < d.hints.length && !confirm(`You've used ${shown} of ${d.hints.length} hints. Read the editorial anyway?`)) return;
+        reveal();
       };
-      paint();
     });
     const solMd = Object.entries(d?.solution || {}).map(([l, c]) => '```' + l + '\n' + c + '\n```').join('\n\n');
+    const sec = d?.sections || {};
+    const md = (x) => x ? `<div class="prose">${renderMd(x)}</div>` : '';
+    const editorial = !d ? '' : d.approaches.length
+      ? `${sec.understanding ? `<h2 class="ed-h">Understanding the problem</h2>${md(sec.understanding)}` : ''}
+         ${d.approaches.map((ap, k) => `<section class="approach"><h2 class="ed-h"><span class="ap-num">${k + 1}</span>${esc(ap.title.replace(/^approach\s*\d*\s*[:.-]?\s*/i, ''))}${k === d.approaches.length - 1 ? ' <span class="pill s-done">Optimal</span>' : ''}</h2>${md(ap.body)}</section>`).join('')}
+         ${sec.explain ? `<h2 class="ed-h">Summary</h2>${md(sec.explain)}` : ''}`
+      : `${md(solMd)}${md(sec.explain)}`;
     return `
     <div class="crumbs"><a href="#/track/${p.track.id}">${esc(p.track.title)}</a><i class="ti ti-chevron-right"></i><a href="#/topic/${p.topic.key}">${esc(p.topic.title)}</a><i class="ti ti-chevron-right"></i>${esc(p.num)}</div>
-    <h1>${esc(p.num)}. ${esc(p.title)}</h1>
-    <div class="row wrap">${diffPill(p.diff)}${pill(ps, PSTATUS)}${s.date ? `<span class="tiny muted">Solved ${fmtDate(s.date)}</span>` : ''}
-      <a class="btn" href="${lcUrl(p)}" target="_blank" rel="noopener" style="margin-left:auto"><i class="ti ti-external-link"></i>Open on LeetCode</a></div>
-    ${d ? `<div class="stack mt">
-      ${d.sections.problem ? `<div class="card"><h3><i class="ti ti-file-description"></i>The problem <span class="tiny muted" style="font-weight:400;margin-left:auto">in short — full statement and examples on LeetCode</span></h3><div class="prose">${renderMd(d.sections.problem)}</div></div>` : ''}
-      <div class="card"><h3><i class="ti ti-bulb"></i>Hints <span class="tiny muted" style="font-weight:400;margin-left:auto">open one at a time — try again after each</span></h3>
-        <div class="hints">${d.hints.map((hnt, k) => `<div class="hint"><button class="btn"><i class="ti ti-bulb"></i>Hint ${k + 1}<i class="chev ti ti-chevron-down"></i></button><div class="hint-body prose">${renderMd(hnt)}</div></div>`).join('')}</div></div>
-      <div id="pg"></div>
-      <div class="card"><h3><i class="ti ti-lock-open"></i>Solution</h3>
-        <button class="btn" id="revealSol"><i class="ti ti-eye"></i>Reveal the solution</button>
-        <div id="solBody" hidden>
-          ${d.note ? `<div class="prose"><blockquote class="bq-remember"><p><strong>Key idea:</strong> ${renderMd(d.note).replace(/^<p>|<\/p>\s*$/g, '')}</p></blockquote></div>` : ''}
-          <div class="prose">${renderMd(solMd)}</div>
-          ${d.sections.explain ? `<div class="prose">${renderMd(d.sections.explain)}</div>` : ''}
-        </div></div>
-    </div>` : `<div class="card mt"><div class="empty"><i class="ti ti-pencil"></i>Hints and solutions for this problem haven't been added yet.</div></div>`}
-    <div class="row mt" style="justify-content:space-between">
-      ${nb[i - 1] ? `<a href="#/problem/${nb[i - 1].id}"><i class="ti ti-arrow-left"></i> ${esc(nb[i - 1].title)}</a>` : '<span></span>'}
-      ${nb[i + 1] ? `<a href="#/problem/${nb[i + 1].id}">${esc(nb[i + 1].title)} <i class="ti ti-arrow-right"></i></a>` : ''}
+    <div class="prob-split">
+      <div class="prob-left">
+        <div class="ptabs">
+          <button class="ptab on" data-t="desc"><i class="ti ti-file-description"></i>Description</button>
+          ${d?.hints.length ? `<button class="ptab" data-t="hints"><i class="ti ti-bulb"></i>Hints <span class="tiny muted">${d.hints.length}</span></button>` : ''}
+          ${d ? '<button class="ptab" data-t="ed"><i class="ti ti-book"></i>Editorial</button>' : ''}
+          <a class="ptab-link" href="${lcUrl(p)}" target="_blank" rel="noopener" title="Open on LeetCode"><i class="ti ti-external-link"></i>LeetCode</a>
+        </div>
+        <div class="ppanel" data-t="desc">
+          <h1 class="prob-title">${esc(p.num)}. ${esc(p.title)}</h1>
+          <div class="row wrap" style="gap:6px">${diffPill(p.diff)}${pill(ps, PSTATUS)}${s.date ? `<span class="tiny muted">Solved ${fmtDate(s.date)}</span>` : ''}
+            <a class="tag" href="#/topic/${p.topic.key}"><i class="ti ti-route"></i>${esc(p.topic.title)}</a>${(d?.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          ${d ? `
+            ${md(sec.problem)}
+            ${sec.examples ? `<div class="prose examples">${renderMd(sec.examples)}</div>` : ''}
+            ${sec.constraints ? `<h3 class="sub-h">Constraints</h3><div class="prose constraints">${renderMd(sec.constraints)}</div>` : ''}
+            ${sec['follow-up'] ? `<h3 class="sub-h">Follow-up</h3>${md(sec['follow-up'])}` : ''}
+            ${!sec.examples ? `<p class="tiny muted">Full examples and constraints for this one are on LeetCode — this page is being upgraded.</p>` : ''}
+            <div class="row wrap mt" style="gap:8px">${d.hints.length ? '<button class="btn" data-goto="hints"><i class="ti ti-bulb"></i>Stuck? Open a hint</button>' : ''}<button class="btn ghost" data-goto="ed"><i class="ti ti-book"></i>Editorial</button></div>`
+          : `<div class="empty mt"><i class="ti ti-pencil"></i>The full write-up for this problem hasn't been added yet.</div>`}
+        </div>
+        ${d ? `<div class="ppanel" data-t="hints" hidden>
+          <p class="muted small">Open one hint, then go back to the code and try again. Each hint gives away a little more.</p>
+          <div class="hints">${d.hints.map((hnt, k) => `<div class="hint"><button class="btn"><i class="ti ti-bulb"></i>Hint ${k + 1}<i class="chev ti ti-chevron-down"></i></button><div class="hint-body prose">${renderMd(hnt)}</div></div>`).join('')}</div>
+        </div>
+        <div class="ppanel" data-t="ed" hidden>
+          <div id="solGate" class="empty"><i class="ti ti-lock"></i><div>The editorial walks from the brute force to the best solution, with code in C#, Java and Python.<br>Give the problem a real try first.</div>
+            <button class="btn primary" id="revealSol" style="margin-top:12px"><i class="ti ti-eye"></i>Show the editorial</button></div>
+          <div id="solBody" hidden>
+            ${d.note ? `<div class="prose"><blockquote class="bq-remember"><p><strong>Key idea:</strong> ${renderMd(d.note).replace(/^<p>|<\/p>\s*$/g, '')}</p></blockquote></div>` : ''}
+            ${editorial}
+          </div>
+        </div>` : ''}
+        <div class="row mt prob-nav">
+          ${nb[i - 1] ? `<a href="#/problem/${nb[i - 1].id}"><i class="ti ti-arrow-left"></i> ${esc(nb[i - 1].title)}</a>` : '<span></span>'}
+          ${nb[i + 1] ? `<a href="#/problem/${nb[i + 1].id}">${esc(nb[i + 1].title)} <i class="ti ti-arrow-right"></i></a>` : ''}
+        </div>
+      </div>
+      <div class="prob-right">${d ? '<div id="pg"></div>' : ''}</div>
     </div>`;
   }
 
@@ -641,6 +707,7 @@
     const view = $('#view');
     view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
     view.innerHTML = html;
+    view.classList.toggle('wide', !!view.querySelector('.prob-split'));
     enhanceProse(view);
     const rb = $('#randomBtn');
     if (rb) rb.onclick = () => { const pool = problems.filter((p) => pStatus(p) !== 'todo'); location.hash = `#/problem/${pool[Math.floor(Math.random() * pool.length)].id}`; };

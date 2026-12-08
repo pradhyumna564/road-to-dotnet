@@ -190,6 +190,10 @@ def build_list(vals):
     head = None
     for v in reversed(vals): head = ListNode(v, head)
     return head
+def in_place(f, a):          # call f(a) that edits a, then return a
+    f(a); return a
+def first_k(f, a):          # call f(a) that returns k, then return a[:k]
+    k = f(a); return a[:k]
 def build_tree(vals):
     if not vals or vals[0] is None: return None
     root = TreeNode(vals[0]); q = deque([root]); i = 1
@@ -208,6 +212,27 @@ def build_tree(vals):
     try { await py.runPythonAsync(PY_PRELUDE + '\n' + code); return { ok: true, text: out.join('\n') }; } catch (e) { return { ok: false, text: (out.join('\n') + '\n' + String(e.message || e)).trim() }; }
   }
 
+  // Runs the learner's Python, then each test (call => expected); compares with ==.
+  async function runPyTests(code, tests) {
+    const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(tests.map((t) => [t.call, t.expect])))));
+    const harness = `
+
+import json as __j, base64 as __b
+__res = []
+for __c, __e in __j.loads(__b.b64decode("${b64}").decode()):
+    try:
+        __got = eval(__c); __exp = eval(__e)
+        __res.append([__got == __exp, repr(__got), None])
+    except Exception as __x:
+        __res.append([False, None, type(__x).__name__ + ": " + str(__x)])
+print("__RESULTS__" + __j.dumps(__res))
+`;
+    const r = await runPython(code + harness);
+    const k = r.text.lastIndexOf('__RESULTS__');
+    if (!r.ok || k < 0) return { error: r.text || 'Your code did not run.' };
+    return { printed: r.text.slice(0, k).trim(), results: JSON.parse(r.text.slice(k + 11).split('\n')[0]) };
+  }
+
   /* ---------- multi-language editor for practice problems ----------
      opts: { id, title, starters: {csharp, java, python}, solutions: {…}, leetcodeUrl } */
   function code(host, opts) {
@@ -224,6 +249,7 @@ def build_tree(vals):
         <div data-r="ed"></div>
         <div class="pg-head pg-actions">
           ${opts.leetcodeUrl ? '<button class="btn primary" data-a="lc" title="Copies your code and opens the problem on LeetCode to submit"><i class="ti ti-send"></i>Copy & submit on LeetCode</button>' : ''}
+          ${opts.tests?.length ? '<button class="btn primary" data-a="test" title="Runs your Python against the examples (Ctrl+Enter)"><i class="ti ti-test-pipe"></i>Run tests</button>' : ''}
           <button class="btn" data-a="run"><i class="ti ti-player-play"></i><span data-r="runlbl">Run</span></button>
           <button class="btn ghost" data-a="copy"><i class="ti ti-copy"></i>Copy</button>
           <button class="btn ghost" data-a="reset" title="Back to the empty starter"><i class="ti ti-refresh"></i>Reset</button>
@@ -238,10 +264,13 @@ def build_tree(vals):
         ? `<div class="pg-msg info"><i class="ti ti-info-circle"></i>Python runs right here in your browser. Add a test line at the bottom, e.g. <code>print(Solution().method(...))</code>. <code>build_list([1,2])</code> and <code>build_tree([1,None,2])</code> are available.</div>`
         : `<div class="pg-msg info"><i class="ti ti-info-circle"></i>Browsers can't compile ${L.label}. <b>Submit on LeetCode</b> runs the real tests, or <b>Run</b> copies your code and opens ${L.runName} (add a <code>main</code> to call it). Your draft is saved in this browser.</div>`;
       q('[data-r="runlbl"]').textContent = lang === 'python' ? 'Run here' : `Run on ${L.runName}`;
+      const tb = q('[data-a="test"]'); if (tb) tb.hidden = lang !== 'python';
+      const lb = q('[data-a="lc"]'); if (lb) lb.classList.toggle('primary', !(tb && lang === 'python'));
+      if (tb && lang === 'python') out.innerHTML = `<div class="pg-msg info"><i class="ti ti-info-circle"></i>Python runs right here in your browser. <b>Run tests</b> checks your code against the ${opts.tests.length} example cases; LeetCode has the full test set.</div>`;
     };
     const mount = () => {
       q('[data-r="ed"]').innerHTML = '';
-      cm = editor(q('[data-r="ed"]'), LANGS[lang].mode, store.get(key(lang)) ?? opts.starters?.[lang] ?? '', () => q('[data-a="run"]').click());
+      cm = editor(q('[data-r="ed"]'), LANGS[lang].mode, store.get(key(lang)) ?? opts.starters?.[lang] ?? '', () => q(lang === 'python' && opts.tests?.length ? '[data-a="test"]' : '[data-a="run"]').click());
       cm.on('change', () => store.set(key(lang), cm.getValue()));
       current = cm;
       host.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', b.dataset.l === lang));
@@ -256,6 +285,19 @@ def build_tree(vals):
       if (a === 'copy') copy();
       if (a === 'lc') { await copy(); window.open(opts.leetcodeUrl, '_blank', 'noopener'); }
       if (a === 'reset') { if (confirm('Clear your draft and go back to the starter code?')) { store.del(key(lang)); cm.setValue(opts.starters?.[lang] ?? ''); } }
+      if (a === 'test') {
+        out.innerHTML = '<div class="pg-msg info"><i class="ti ti-loader-2"></i>Running tests… (the first run downloads Python, about 10 MB)</div>';
+        try {
+          const r = await runPyTests(cm.getValue(), opts.tests);
+          if (r.error) { out.innerHTML = `<div class="pg-msg err"><i class="ti ti-alert-triangle"></i>Your code raised an error</div><pre class="pg-console">${esc(r.error)}</pre>`; return; }
+          const pass = r.results.filter((x) => x[0]).length; const all = pass === r.results.length;
+          out.innerHTML = `<div class="pg-msg ${all ? 'ok' : 'err'}"><i class="ti ti-${all ? 'circle-check' : 'circle-x'}"></i>${pass} / ${r.results.length} tests passed${all ? ' — now submit on LeetCode for the full test set' : ''}</div>
+            <div class="tests">${r.results.map(([ok, got, err], k) => `<div class="test ${ok ? 'ok' : 'bad'}"><i class="ti ti-${ok ? 'check' : 'x'}"></i><div><code>${esc(opts.tests[k].call)}</code>
+              <div class="tiny">Expected <code>${esc(opts.tests[k].expect)}</code>${ok ? '' : err ? ` · <span class="err-t">${esc(err)}</span>` : ` · got <code>${esc(got)}</code>`}</div></div></div>`).join('')}</div>
+            ${r.printed ? `<div class="tiny muted" style="margin:8px 0 4px">Printed output</div><pre class="pg-console">${esc(r.printed)}</pre>` : ''}`;
+          if (all) window.dispatchEvent(new CustomEvent('teststatus', { detail: { id: opts.id, pass: true } }));
+        } catch (err) { out.innerHTML = `<div class="pg-msg err"><i class="ti ti-alert-triangle"></i>${esc(err.message)}</div>`; }
+      }
       if (a === 'run') {
         if (lang !== 'python') { await copy(); window.open(LANGS[lang].runUrl, '_blank', 'noopener'); return; }
         out.innerHTML = '<div class="pg-msg info"><i class="ti ti-loader-2"></i>Running… (the first run downloads Python, about 10 MB)</div>';

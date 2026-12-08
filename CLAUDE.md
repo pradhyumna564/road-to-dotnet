@@ -20,7 +20,14 @@ The learner studies a topic with Claude, then everything covered is saved here a
 2. Each solved problem → its own file in `solutions/`:
    - SQL: header comments (`-- title:`, `-- note:` one-line key idea), then `-- @setup` (CREATE TABLE + INSERT so the browser playground can run it), `-- @solution`, optional `-- @explain` (comment lines, markdown).
    - C#: `// title:`, `// note:`, `// @starter` (method signature only), `// @solution`, optional `// @explain`.
-   - DSA (`.md`): `# <num>. <title>`, `note: <key idea>`, then `## Problem`, `## Hint 1`, `## Hint 2`, `## Hint 3`, `## Starter` and `## Solution` (each with ```csharp, ```java and ```python blocks, LeetCode-style `class Solution`), `## Explain` (time/space + why). Hints go from a nudge to nearly the approach; never paste the answer into a hint.
+   - DSA (`.md`), full format (see `solutions/dsa/15-3sum.md`; Two Pointers is the reference lesson):
+     `# <num>. <title>`, `note: <key idea>`, `tags: A, B`, then `## Problem` (full statement in your own words), `## Examples` (**Example N** + ```text Input/Output block + one-line explanation), `## Constraints` (bullets), optional `## Follow-up`,
+     `## Hint 1..3` (nudge → nearly the approach; never the answer), `## Starter` (csharp/java/python, empty `class Solution`),
+     `## Tests` (lines like ``- `Solution().f(args)` => `expected` `` — Python, compared with `==`; helpers `in_place(f, a)`, `first_k(f, a)`, `build_list`, `build_tree`; wrap with `sorted(...)` when order doesn't matter),
+     `## Understanding` (what the problem is really asking, traps), `## Approach 1: <name>` … `## Approach N: <name>` (brute force → optimal; each with `### Intuition`, `### Algorithm`, code in csharp/java/python, `### Dry run` table on the optimal one, `### Complexity`), `## Explain` (summary: which approach to give, follow-ups).
+     The last approach's code is treated as the solution. Old short files (`## Problem` + `## Solution` + `## Explain`) still render, with a note that examples are on LeetCode.
+     Check before committing: compile every approach (C# + Java) and run every approach's Python against `## Tests` in the browser (Pyodide).
+   - Lessons (`content/dsa/<topic>.md`): ~1,500–2,500 words. What it is + intuition, when to use it (signals table), one `##` per variant with a template in all 3 languages, why it works, complexity table, common mistakes, comparison with neighbouring patterns, how to practise the sheet, interview answers. Each `##` becomes an "On this page" link. 10–15 problems per lesson in roadmap.json, ordered easy → hard, each problem in only one lesson.
    - Write the problem summary in your own words; don't copy LeetCode statement text.
 3. Progress (run from repo root):
    - `node tools/progress.mjs start sql/joins` when a topic starts

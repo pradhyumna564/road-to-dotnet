@@ -462,3 +462,50 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 [hidden]{display:none!important}
 .hint button { width: 100%; justify-content: flex-start; }
 .hint button .chev { margin-left: auto; }
+
+/* ---------- LeetCode-style problem page: description left, editor right ---------- */
+.page.wide { max-width: 1480px; }
+.prob-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 10px; }
+.prob-left { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 0 22px 20px; min-width: 0; }
+.prob-right { position: sticky; top: 76px; min-width: 0; }
+.prob-right .pg .CodeMirror-scroll { min-height: 340px; max-height: calc(100vh - 330px); }
+.ptabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); margin: 0 -22px 16px; padding: 0 12px; position: sticky; top: 60px; background: var(--panel); z-index: 2; border-radius: 14px 14px 0 0; }
+.ptab { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; padding: 12px 12px 10px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 14px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ptab:hover { color: var(--text); }
+.ptab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--accent); }
+.ptab-link { flex: none; white-space: nowrap; padding-left: 8px; margin-left: auto; align-self: center; font-size: 13px; color: var(--text-2); display: inline-flex; gap: 4px; align-items: center; }
+.prob-title { font-size: 24px; margin: 4px 0 10px; }
+.ppanel .tag { margin: 0; }
+.ppanel > .prose { margin-top: 16px; }
+.sub-h { font-size: 15px; margin: 20px 0 6px; }
+.examples h3, .examples p > strong:first-child { font-size: 14.5px; }
+.examples pre { background: var(--sunk) !important; border-left: 3px solid var(--line); }
+.constraints ul { margin: 0; } .constraints li { font-family: var(--mono); font-size: 13px; }
+.ppanel .empty { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ed-h { display: flex; align-items: center; gap: 10px; font-size: 19px; margin: 26px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+.ed-h:first-child { border-top: 0; padding-top: 0; }
+.ap-num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; }
+.approach .prose h3 { font-size: 15px; margin-top: 18px; color: var(--text-2); text-transform: uppercase; letter-spacing: .04em; }
+.prose table { font-size: 13px; }
+.prob-nav { justify-content: space-between; padding-top: 14px; border-top: 1px solid var(--line); margin-top: 22px; font-size: 14px; }
+.tests { display: flex; flex-direction: column; gap: 6px; }
+.test { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--sunk); font-size: 13px; }
+.test > div { min-width: 0; overflow-wrap: anywhere; }
+.test.ok > i { color: var(--done); } .test.bad > i { color: var(--danger); }
+.test code { font-size: 12px; } .err-t { color: var(--danger); }
+@media (max-width: 1000px) {
+  .prob-split { grid-template-columns: minmax(0, 1fr); }
+  .prob-right { position: static; }
+  .ptabs { top: 56px; }
+}
+/* lesson page: problem sheet + on-this-page */
+.toc { list-style: none; margin: 0; padding: 0; font-size: 13.5px; max-height: 50vh; overflow: auto; }
+.toc li a { display: block; padding: 4px 8px; border-left: 2px solid var(--line); color: var(--text-2); }
+.toc li.sub a { padding-left: 20px; font-size: 13px; }
+.toc li a.on { border-left-color: var(--accent); color: var(--text); font-weight: 500; }
+.sheet-progress { height: 6px; border-radius: 4px; background: var(--sunk); overflow: hidden; margin: 4px 0 12px; }
+.sheet-progress > span { display: block; height: 100%; background: var(--done); }
+@media (max-width: 600px) { .prob-left { padding: 0 14px 16px; } .ptabs { margin: 0 -14px 14px; padding: 0 4px; } .ptab { padding: 11px 8px 9px; } }
+.pg-msg { display: block; line-height: 1.5; } .pg-msg > i:first-child { margin-right: 6px; vertical-align: -2px; }
+#notes > h2, #sheet { scroll-margin-top: 84px; }
+@media (min-width: 1241px) { .aside-sticky { max-height: calc(100vh - 100px); overflow: auto; scrollbar-width: thin; } }

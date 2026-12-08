@@ -132,6 +132,26 @@
       ['journal', 'notebook', 'Journal'],
     ];
     const cur = route[0] || '';
+    // Course mode: inside a track, the sidebar becomes that track's lesson list
+    const courseTrack = (cur === 'track' || cur === 'topic') && RM.tracks.find((x) => x.id === route[1]);
+    if (courseTrack) {
+      const tr = courseTrack; const s = trackStats(tr);
+      const activeKey = cur === 'topic' ? `${route[1]}/${route[2]}` : null;
+      $('#side').innerHTML = `
+        <a class="brand" href="#/"><span class="logo">.N</span>${esc(RM.title)}</a>
+        <div class="course-back"><a href="#/roadmap"><i class="ti ti-arrow-left"></i>All tracks</a><a href="#/" title="Dashboard"><i class="ti ti-layout-dashboard"></i></a></div>
+        <a class="course-head ${cur === 'track' ? 'active' : ''}" href="#/track/${tr.id}">
+          ${trackIcon(tr, 36)}<div class="grow"><div class="course-title">${esc(tr.title)}</div><div class="tiny muted">${s.done}/${s.total} lessons · ${s.pct}%</div></div>
+        </a>
+        <div class="mini-bar" style="margin:0 10px 10px"><span style="width:${s.pct}%;background:${hue(tr)}"></span></div>
+        <ol class="lessons">${tr.topics.map((t, i) => { const st = tStatus(t); return `
+          <li><a href="#/topic/${t.key}" class="lesson ${st} ${t.key === activeKey ? 'active' : ''}">
+            <span class="num">${st === 'done' ? '<i class="ti ti-check"></i>' : i + 1}</span><span class="grow">${esc(t.title)}</span>
+          </a></li>`; }).join('')}</ol>
+        <div class="side-foot">${tr.optional ? 'Optional track · ' : ''}${esc(tr.weeks)}</div>`;
+      setTimeout(() => $('#side .lesson.active')?.scrollIntoView({ block: 'nearest' }));
+      return;
+    }
     $('#side').innerHTML = `
       <a class="brand" href="#/"><span class="logo">.N</span>${esc(RM.title)}</a>
       <nav class="nav">${nav.map(([r, ic, label, n]) => `<a href="#/${r}" class="${cur === r ? 'active' : ''}"><i class="ti ti-${ic}"></i>${label}${n ? `<span class="count">${n}</span>` : ''}</a>`).join('')}</nav>
@@ -235,13 +255,35 @@
         ${bar(s)}<div class="bar-label"><span>${s.done} completed · ${s.doing} in progress · ${s.total - s.done - s.doing} not started</span><span>${s.pTotal ? `${s.solved}/${s.pTotal} problems` : ''}</span></div>
       </div>
     </div>
-    <div class="card mt"><div class="table-wrap"><table class="table">
-      <thead><tr><th style="width:36px">#</th><th>Topic</th><th>Problems</th><th>Status</th><th>Next revision</th></tr></thead>
-      <tbody>${tr.topics.map((t, i) => { const st = tStatus(t); const nr = nextRevision(t); return `
-        <tr><td class="muted">${i + 1}</td><td><a href="#/topic/${t.key}" style="font-weight:500">${esc(t.title)}</a><div class="tiny muted">${esc(t.summary)}</div></td>
-        <td class="small">${t.problems.length ? `${t.problems.filter((p) => pStatus(p) !== 'todo').length}/${t.problems.length}` : '<span class="muted">—</span>'}</td>
-        <td>${pill(st)}</td><td class="small">${nr ? `<span class="${nr <= today() ? '' : 'muted'}">${relDays(nr)}</span>` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody>
-    </table></div></div>`;
+    ${(() => { const nx = tr.topics.find((t) => tStatus(t) === 'doing') || tr.topics.find((t) => tStatus(t) === 'todo'); return nx ? `<div class="row wrap mt"><a class="btn primary" href="#/topic/${nx.key}"><i class="ti ti-player-play"></i>${tStatus(nx) === 'doing' ? 'Continue' : (s.done ? 'Next lesson' : 'Start course')}: ${esc(nx.title)}</a></div>` : ''; })()}
+    <h2 class="mt">Lessons</h2>
+    <div class="syllabus">${tr.topics.map((t, i) => { const st = tStatus(t); const nr = nextRevision(t); const sp = t.problems.filter((p) => pStatus(p) !== 'todo').length; return `
+      <a class="lesson-card ${st}" href="#/topic/${t.key}">
+        <div class="lc-num">${st === 'done' ? '<i class="ti ti-check"></i>' : i + 1}</div>
+        <div class="grow" style="min-width:0">
+          <div class="row wrap" style="gap:8px"><span class="lc-title">${esc(t.title)}</span>${pill(st)}${window.Anim?.has(t.key) ? '<span class="pill s-anim"><i class="ti ti-player-play"></i>Animated</span>' : ''}</div>
+          <div class="small muted" style="margin-top:4px">${esc(t.summary)}</div>
+          <div class="lc-chips">${t.learn.slice(0, 5).map((l) => `<span>${esc(l)}</span>`).join('')}${t.learn.length > 5 ? `<span>+${t.learn.length - 5}</span>` : ''}</div>
+          <div class="tiny muted" style="margin-top:6px">${t.problems.length ? `<i class="ti ti-code"></i> ${sp}/${t.problems.length} problems` : ''}${nr ? ` · <i class="ti ti-repeat"></i> revise ${relDays(nr)}` : ''}</div>
+        </div>
+        <i class="ti ti-chevron-right lc-go"></i>
+      </a>`; }).join('')}</div>`;
+  }
+
+  // Prev/next stay inside the track; at the edges they hop to the neighbouring track.
+  function neighbours(t) {
+    const tr = t.track; const i = t.index;
+    const prevTrack = RM.tracks[tr.index - 1]; const nextTrack = RM.tracks[tr.index + 1];
+    const prev = i > 0 ? { t: tr.topics[i - 1] } : prevTrack ? { t: prevTrack.topics[prevTrack.topics.length - 1], cross: prevTrack } : null;
+    const next = i < tr.topics.length - 1 ? { t: tr.topics[i + 1] } : nextTrack ? { t: nextTrack.topics[0], cross: nextTrack } : null;
+    return { prev, next };
+  }
+  function pagerCards(t) {
+    const { prev, next } = neighbours(t);
+    const card = (n, dir) => n ? `<a class="pager-card ${dir}" href="#/topic/${n.t.key}">
+      <span class="tiny muted">${dir === 'prev' ? '<i class="ti ti-arrow-left"></i> Previous' : 'Next'}${n.cross ? ` · ${esc(n.cross.title)}` : ''}${dir === 'next' ? ' <i class="ti ti-arrow-right"></i>' : ''}</span>
+      <span class="pager-title">${esc(n.t.title)}</span></a>` : '<span></span>';
+    return `<div class="pager">${card(prev, 'prev')}${card(next, 'next')}</div>`;
   }
 
   async function pageTopic(trackId, topicId) {
@@ -251,13 +293,14 @@
     const learned = new Set(s.learned || []);
     const all = st === 'done';
     const nr = nextRevision(t);
-    const flat = topics; const idx = flat.indexOf(t);
-    const prev = flat[idx - 1]; const next = flat[idx + 1];
+    const { prev, next } = neighbours(t);
+    const hasAnim = window.Anim?.has(t.key);
     const notes = await fetchText(`content/${t.key}.md`);
     const solvedCount = t.problems.filter((p) => pStatus(p) !== 'todo').length;
     const kind = tr.id === 'sql' ? 'sql' : (tr.id === 'csharp' || tr.id === 'dsa') ? 'csharp' : null;
 
     setTimeout(() => {
+      if (hasAnim) window.Anim.mount($('#anim'), t.key);
       if (t.visual && window.Visuals?.[t.visual]) window.Visuals[t.visual]($('#visual'));
       if (kind === 'sql') window.Playground.sql($('#pg'), { title: 'Practice database', hint: 'Try the examples from the notes here. Tables: Employees, Departments, Projects, EmployeeProjects, Customers, Orders.' });
       if (kind === 'csharp') window.Playground.csharp($('#pg'), { title: 'C# scratchpad', code: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n` });
@@ -265,6 +308,13 @@
 
     return `
     <div class="crumbs"><a href="#/roadmap">Roadmap</a><i class="ti ti-chevron-right"></i><a href="#/track/${tr.id}">${esc(tr.title)}</a><i class="ti ti-chevron-right"></i>${esc(t.title)}</div>
+    <div class="topic-nav">
+      <span class="tiny muted">Lesson ${t.index + 1} of ${tr.topics.length}</span>
+      <div class="row" style="gap:6px">
+        ${prev ? `<a class="btn" href="#/topic/${prev.t.key}" title="Previous: ${esc(prev.t.title)} (←)"><i class="ti ti-arrow-left"></i>Prev</a>` : ''}
+        ${next ? `<a class="btn primary" href="#/topic/${next.t.key}" title="Next: ${esc(next.t.title)} (→)">${next.cross ? 'Next track' : 'Next'}<i class="ti ti-arrow-right"></i></a>` : ''}
+      </div>
+    </div>
     <div class="topic-head">${trackIcon(tr, 48)}<div style="flex:1"><h1>${esc(t.title)}</h1><div class="row wrap">${pill(st)}
       ${s.started ? `<span class="tiny muted">Started ${fmtDate(s.started)}</span>` : ''}
       ${s.completed ? `<span class="tiny muted">· Completed ${fmtDate(s.completed)}</span>` : ''}
@@ -272,6 +322,7 @@
       ${nr ? `<span class="pill ${nr <= today() ? 's-revisit' : 's-todo'}"><i class="ti ti-repeat"></i>Revise ${relDays(nr)}</span>` : ''}
     </div></div></div>
     <p class="muted" style="font-size:16px">${esc(t.summary)}</p>
+    ${hasAnim ? `<div class="card mt"><h3><i class="ti ti-player-play"></i>Watch it step by step <span class="tiny muted" style="font-weight:400;margin-left:auto">Space = play/pause · ← → = step · edit the input and Run</span></h3><div id="anim"></div></div>` : ''}
 
     <div class="layout-2 mt">
       <div class="stack" style="min-width:0">
@@ -281,15 +332,12 @@
         </div>
         ${kind ? `<div id="pg"></div>` : ''}
         ${t.problems.length ? `<div class="card"><h3><i class="ti ti-code"></i>Practice problems <span class="tiny muted" style="font-weight:400">${solvedCount}/${t.problems.length} solved</span></h3>${problemTable(t.problems, false)}</div>` : ''}
+        ${pagerCards(t)}
       </div>
       <aside class="aside-sticky">
         <div class="card"><h3><i class="ti ti-list-check"></i>What you'll learn</h3>
           <ul class="learn">${t.learn.map((l) => { const ok = all || learned.has(l); return `<li class="${ok ? 'ok' : ''}"><i class="ti ti-${ok ? 'circle-check-filled' : 'circle'}"></i>${esc(l)}</li>`; }).join('')}</ul></div>
         ${t.qa?.length ? `<div class="card"><h3><i class="ti ti-message-question"></i>Interview questions</h3><ul class="qa">${t.qa.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}
-        <div class="card small"><div class="row" style="justify-content:space-between">
-          ${prev ? `<a href="#/topic/${prev.key}"><i class="ti ti-arrow-left"></i> ${esc(prev.title)}</a>` : '<span></span>'}
-          ${next ? `<a href="#/topic/${next.key}" style="text-align:right">${esc(next.title)} <i class="ti ti-arrow-right"></i></a>` : ''}
-        </div></div>
       </aside>
     </div>`;
   }
@@ -414,6 +462,11 @@
   }
   function enhanceProse(root) {
     try { window.hljs?.registerAliases(['tsql', 'kusto', 'bicep'], { languageName: 'sql' }); } catch {}
+    root.querySelectorAll('.prose blockquote').forEach((bq) => {
+      const txt = bq.textContent.trim();
+      if (/^In real projects:/i.test(txt)) bq.classList.add('bq-real');
+      else if (/^Remember:/i.test(txt)) bq.classList.add('bq-remember');
+    });
     root.querySelectorAll('.prose pre code').forEach((el) => {
       if (window.hljs) { try { window.hljs.highlightElement(el); } catch {} }
       const pre = el.parentElement;
@@ -504,6 +557,15 @@
     }
     $('#updated').textContent = `Updated ${fmtDate(PR.updated)}`;
     setupSearch();
+    // ← / → move between lessons on a topic page
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || document.activeElement.closest('.CodeMirror, .anim')) return;
+      const m = location.hash.match(/^#\/topic\/([^/]+)\/([^/?]+)/);
+      const t = m && topicByKey[`${m[1]}/${m[2]}`]; if (!t) return;
+      const n = neighbours(t)[e.key === 'ArrowLeft' ? 'prev' : 'next'];
+      if (n) location.hash = `#/topic/${n.t.key}`;
+    });
     window.addEventListener('hashchange', route);
     route();
   }

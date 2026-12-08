@@ -10,9 +10,11 @@ The learner studies a topic with Claude, then everything covered is saved here a
 - `solutions/<track>/<number>-<slug>.<sql|cs>` — one file per solved problem.
 - `data/sql/practice.sql` — the practice database loaded in every SQL topic's playground (SQLite).
 - `assets/visuals.js` — interactive visuals, attached to a topic with `"visual": "<name>"` in roadmap.json.
+- `assets/anim/` — step-by-step animations (play/pause/step/scrub, editable input, highlighted code line). `engine.js` is the player; `dsa.js`, `sql.js`, `misc.js` register one or more per topic with `Anim.register('track/topic', { title, code, lang, input, parse, options, run })`. `run()` executes the real algorithm and returns frames; items keep their `id` between frames so they glide. A topic shows a "Watch it step by step" card automatically when it has one.
+- When you change anything in `assets/`, bump the `?v=N` query on the asset tags in `index.html` so browsers fetch the new files.
 
 ## After a session
-1. Notes: write or extend `content/<track>/<topic>.md`. Style: one `##` section per concept → 1–3 sentence plain-English note → one example (```sql / ```csharp) → a "> Remember:" one-liner. Call out SQL Server vs SQLite differences. End with an "Interview answers" section answering the topic's `qa` questions briefly.
+1. Notes: write or extend `content/<track>/<topic>.md`. Style: one `##` section per concept → 1–3 sentence plain-English note → one example (```sql / ```csharp) → a "> Remember:" one-liner → a "> **In real projects:** …" line saying where this is used in real apps (shown as a green callout). Call out SQL Server vs SQLite differences. End with an "Interview answers" section answering the topic's `qa` questions briefly.
 2. Each solved problem → its own file in `solutions/`:
    - SQL: header comments (`-- title:`, `-- note:` one-line key idea), then `-- @setup` (CREATE TABLE + INSERT so the browser playground can run it), `-- @solution`, optional `-- @explain` (comment lines, markdown).
    - C#: `// title:`, `// note:`, `// @starter` (method signature only), `// @solution`, optional `// @explain`.

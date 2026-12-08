@@ -10,6 +10,8 @@ app.Map("/health", b => b.Run(async ctx => await ctx.Response.WriteAsync("OK")))
 app.Run(async ctx => await ctx.Response.WriteAsync("end"));  // terminal: no next
 ```
 
+> **In real projects:** Adding a request-timing header or mapping `/health` to a lightweight endpoint.
+
 ## Order of built-in middleware
 ```csharp
 app.UseExceptionHandler();
@@ -22,6 +24,8 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapControllers();
 ```
+
+> **In real projects:** Putting UseAuthorization before UseRouting (or after endpoints) silently breaks security.
 
 ## Writing custom middleware
 ```csharp
@@ -37,8 +41,12 @@ public class CorrelationIdMiddleware(RequestDelegate next)
 app.UseMiddleware<CorrelationIdMiddleware>();
 ```
 
+> **In real projects:** Adding a correlation id to every request and log line.
+
 ## Short-circuiting
 A middleware that doesn't call `next` ends the pipeline — e.g. returning 401 or serving a cached response.
+
+> **In real projects:** Returning 503 during maintenance, or 429 when a client exceeds its rate limit, before hitting controllers.
 
 ## Interview answers
 - **Middleware vs filters?** Middleware runs for every request and knows nothing about MVC. Filters run inside the MVC pipeline around actions and can see action arguments, model state and results.

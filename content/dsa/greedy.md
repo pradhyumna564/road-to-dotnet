@@ -1,6 +1,8 @@
 ## When greedy works
 Greedy takes the best-looking choice now and never undoes it. It's only correct when you can prove a local best choice never hurts the final answer — try a counter-example before trusting it.
 
+> **In real projects:** Choosing the fewest coins for change, or scheduling the most meetings into one room.
+
 ## Kadane's algorithm
 Maximum subarray sum: extend the current run, or restart when it goes negative.
 
@@ -13,6 +15,8 @@ int MaxSubArray(int[] nums)
 }
 ```
 
+> **In real projects:** Finding the best period to have held a stock, or the most profitable run of days in sales data.
+
 ## Jump game reasoning
 Track the farthest index reachable so far. If you ever stand beyond it, you're stuck.
 
@@ -24,3 +28,5 @@ bool CanJump(int[] nums)
     return true;
 }
 ```
+
+> **In real projects:** Checking whether a delivery route can reach the destination with fuel stops along the way.

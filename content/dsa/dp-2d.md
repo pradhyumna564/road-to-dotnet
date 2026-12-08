@@ -11,6 +11,8 @@ int UniquePaths(int m, int n)
 }
 ```
 
+> **In real projects:** Counting or costing paths on a map grid — robot movement, warehouse picking routes.
+
 ## Two-string DP
 `dp[i][j]` = answer for the first `i` chars of A and the first `j` chars of B.
 
@@ -25,8 +27,14 @@ int LongestCommonSubsequence(string a, string b)
 }
 ```
 
+> **In real projects:** `git diff`, spell-checkers and fuzzy name matching use LCS and edit distance.
+
 ## 0/1 and unbounded knapsack
 0/1: each item used once — loop capacity **downwards** in a 1D array. Unbounded: items reusable (*Coin Change II*) — loop capacity **upwards**.
 
+> **In real projects:** Picking which ads, cargo or features fit a fixed budget to maximise value.
+
 ## Interval DP
 `dp[l][r]` = best answer for the sub-array `l..r`, built from smaller intervals (*Burst Balloons*). Usually O(n³).
+
+> **In real projects:** Optimal order of matrix multiplications in numeric libraries, or merging files at minimum cost.

@@ -11,8 +11,12 @@ void Rotate(int[][] m)
 ```
 Spiral: keep four boundaries (top, bottom, left, right) and shrink them after each side.
 
+> **In real projects:** Image rotation in photo apps, and rotating game boards.
+
 ## Modulo and overflow
 `int` max is ~2.1 billion. Use `long` for products, and `% 1_000_000_007` when a problem says "return the answer modulo 10⁹+7". `checked { }` throws on overflow instead of wrapping silently.
+
+> **In real projects:** Hash table bucket indexes, round-robin selection and avoiding int overflow in totals.
 
 ## Fast power
 x^n in O(log n): square the base and halve the exponent.
@@ -26,3 +30,5 @@ double MyPow(double x, long n)
     return res;
 }
 ```
+
+> **In real projects:** Modular exponentiation is at the heart of RSA encryption used by HTTPS.

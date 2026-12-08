@@ -10,6 +10,8 @@ int MaxSumOfK(int[] a, int k)
 }
 ```
 
+> **In real projects:** Moving averages of the last 7 days on a dashboard, or rate limiting per 60-second window.
+
 ## Variable-size window
 Expand right; while the window breaks the rule, shrink left.
 
@@ -28,10 +30,16 @@ int LengthOfLongestSubstring(string s)
 }
 ```
 
+> **In real projects:** Finding the shortest time span in logs that contains all error types.
+
 ## Window with a frequency map
 Keep counts of what's inside the window (`int[26]` for lowercase letters) to check "is this a permutation / has enough of each char".
+
+> **In real projects:** Spotting suspicious bursts — the same card used in many cities within a short window.
 
 ## Monotonic deque
 For "max in every window of size k", keep indexes in a deque whose values are decreasing; the front is the max. O(n).
 
 > Pattern hint: "longest/shortest substring/subarray such that…" → sliding window.
+
+> **In real projects:** Sliding-window maximum, e.g. peak CPU over the last 5 minutes on a monitor.

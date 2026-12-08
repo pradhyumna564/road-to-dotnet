@@ -6,6 +6,8 @@ Every example below runs in the playground on this page — press **Try it** on 
 
 > Remember: pick the join by asking "which side must I never lose rows from?"
 
+> **In real projects:** Normalised data lives in many tables; every screen showing "order with customer name and product titles" is a join.
+
 ## INNER JOIN
 
 Keeps only rows that match on both sides. Unmatched rows from either table disappear.
@@ -19,6 +21,8 @@ INNER JOIN Departments d ON e.dept_id = d.id;
 Ravi has no department and Research has no employees, so neither shows up. `JOIN` on its own means `INNER JOIN`.
 
 > Remember: INNER = intersection.
+
+> **In real projects:** An invoice page joins Orders, Customers and OrderLines — only orders that really have a customer appear.
 
 ## LEFT JOIN
 
@@ -34,6 +38,8 @@ Ravi now appears with `department = NULL`. This is the join you'll use most afte
 
 > Remember: LEFT = all of the left + matches from the right.
 
+> **In real projects:** "All customers and their order count, including those with zero" for a marketing re-engagement email.
+
 ## RIGHT JOIN
 
 The mirror image: keeps every row from the right table.
@@ -46,6 +52,8 @@ RIGHT JOIN Departments d ON e.dept_id = d.id;
 
 Research appears with `name = NULL`. In practice, people swap the table order and use LEFT JOIN — it reads more naturally.
 
+> **In real projects:** Rare in real code; most teams rewrite it as a LEFT JOIN with the tables swapped for readability.
+
 ## FULL OUTER JOIN
 
 Keeps everything from both sides: matches, unmatched left rows and unmatched right rows.
@@ -57,6 +65,8 @@ FULL OUTER JOIN Departments d ON e.dept_id = d.id;
 ```
 
 Both Ravi (no department) and Research (no employees) appear. Handy for reconciling two lists.
+
+> **In real projects:** Reconciling two systems: rows in the bank statement but not in our ledger, and vice versa.
 
 ## Anti-join: rows with no match
 
@@ -79,6 +89,8 @@ WHERE NOT EXISTS (SELECT 1 FROM Orders o WHERE o.customer_id = c.id);
 
 > Remember: filter on the right table's **primary key** being NULL, not on a column that can be NULL anyway.
 
+> **In real projects:** "Products never ordered" for a clearance sale, or "users who never logged in" for clean-up.
+
 ## CROSS JOIN
 
 Every row paired with every row — no `ON` clause. 10 employees × 5 projects = 50 rows.
@@ -90,6 +102,8 @@ CROSS JOIN Projects p;
 ```
 
 Useful for generating all combinations, then LEFT JOINing real data onto them (LeetCode 1280 *Students and Examinations* works exactly like this).
+
+> **In real projects:** Generating every size × colour combination when creating product variants, or a calendar × store grid for reports.
 
 ## SELF JOIN
 
@@ -110,6 +124,8 @@ JOIN Employees m ON e.manager_id = m.id
 WHERE e.salary > m.salary;
 ```
 
+> **In real projects:** Employee → manager names on an org page, or "customers referred by other customers".
+
 ## Joining three or more tables
 
 Chain joins one at a time. Each `ON` connects the new table to one you already have.
@@ -124,6 +140,8 @@ ORDER BY e.name;
 ```
 
 > Remember: once you LEFT JOIN, an INNER JOIN *after* it on that table can silently remove the rows you kept. Keep the chain LEFT, or move the condition into the `ON`.
+
+> **In real projects:** A typical order-details API joins Orders → OrderLines → Products → Categories in one query.
 
 ## ON vs WHERE with LEFT JOIN
 
@@ -144,10 +162,14 @@ LEFT JOIN Orders o ON o.customer_id = c.id
 WHERE o.status = 'Delivered';
 ```
 
+> **In real projects:** A classic production bug: a filter on the right table placed in WHERE silently turns a LEFT JOIN into an INNER JOIN and hides customers.
+
 ## SQL Server notes
 
 - Everything above is standard SQL and works the same in SQL Server.
 - SQL Server also has `CROSS APPLY` / `OUTER APPLY` — joins to a subquery or function that runs once per row (e.g. "top 2 orders per customer"). They're not in SQLite, so the playground can't run them.
+
+> **In real projects:** Reading the execution plan (Hash Match vs Nested Loops) explains why a join is slow before adding indexes.
 
 ## Interview answers
 

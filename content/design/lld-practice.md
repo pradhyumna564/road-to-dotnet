@@ -1,6 +1,8 @@
 ## Parking lot
 Classes: `ParkingLot` → `Level` → `Spot` (Small/Medium/Large), `Vehicle` (Bike/Car/Truck), `Ticket`, `PaymentStrategy`. Key rule: find the nearest free spot that fits the vehicle size; issue a ticket; compute the fee on exit with a pricing strategy.
 
+> **In real projects:** Teaches modelling entities, enums and pricing rules — the same skills as any booking system.
+
 ## LRU cache
 `Dictionary<key, LinkedListNode>` + doubly linked list. Get: move the node to the front. Put: add to the front; if over capacity, remove the tail. Both O(1). (LeetCode 146.)
 
@@ -23,11 +25,19 @@ public class LRUCache(int capacity)
 }
 ```
 
+> **In real projects:** The exact structure behind in-memory caches with a size limit.
+
 ## Elevator system
 `ElevatorController` assigns requests to `Elevator`s; each elevator has a state (MovingUp/MovingDown/Idle) and a sorted set of target floors (SCAN algorithm). Strategy pattern for the scheduling policy.
+
+> **In real projects:** Practises state machines and scheduling, like job dispatchers.
 
 ## Movie ticket booking
 `Movie`, `Theatre`, `Screen`, `Show`, `Seat`, `Booking`. The hard part is **concurrency**: lock seats temporarily (with expiry) during payment, using DB row locks or optimistic concurrency so two users can't book the same seat.
 
+> **In real projects:** Seat locking and concurrency — the same problem as event and flight bookings.
+
 ## Splitwise
 `User`, `Group`, `Expense` with a `SplitStrategy` (Equal / Exact / Percent), and a balance sheet `Dictionary<(from, to), amount>`. Bonus: simplify debts with a greedy max-creditor/max-debtor match.
+
+> **In real projects:** Balances and settlements — similar to ledgers in fintech apps.

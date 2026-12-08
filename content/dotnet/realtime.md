@@ -13,6 +13,8 @@ await hubContext.Clients.Group("order-42").SendAsync("StatusChanged", "Shipped")
 ```
 To scale across servers, use a backplane (Redis) or Azure SignalR Service.
 
+> **In real projects:** Live order-tracking, chat, notifications and dashboards that update without refreshing.
+
 ## gRPC services and protobuf
 Contract-first RPC over HTTP/2 with compact binary messages.
 
@@ -28,6 +30,8 @@ public class PricingService : Pricing.PricingBase
 }
 ```
 
+> **In real projects:** Fast internal service-to-service calls in microservices.
+
 ## REST vs gRPC
 | | REST (JSON) | gRPC |
 |---|---|---|
@@ -36,6 +40,8 @@ public class PricingService : Pricing.PricingBase
 | Streaming | limited | built-in, bidirectional |
 | Browser support | native | needs gRPC-Web |
 | Best for | public APIs | internal service-to-service |
+
+> **In real projects:** Public APIs stay REST/JSON for browsers; internal high-volume calls use gRPC.
 
 ## Interview answers
 - **When choose gRPC?** Internal microservice calls needing low latency and strong contracts, streaming, or polyglot services — not for public browser-facing APIs.

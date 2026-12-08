@@ -7,6 +7,8 @@ SELECT name, dept_id, salary,
 FROM Employees;
 ```
 
+> **In real projects:** Showing each sale next to its region's total on the same row, without losing the detail rows.
+
 ## ROW_NUMBER, RANK, DENSE_RANK
 ```sql
 SELECT name, salary,
@@ -17,6 +19,8 @@ FROM Employees;
 ```
 For ties at 100: ROW_NUMBER gives 1, 2; RANK gives 1, 1, then 3; DENSE_RANK gives 1, 1, then 2.
 
+> **In real projects:** Leaderboards, "latest address per customer" (ROW_NUMBER = 1) and de-duplicating imported rows.
+
 ## LAG and LEAD
 Look at the previous or next row.
 
@@ -26,12 +30,16 @@ SELECT id, order_date, amount,
 FROM Orders;
 ```
 
+> **In real projects:** Month-over-month growth: this month's revenue vs LAG(revenue) from last month.
+
 ## Running totals with SUM OVER
 ```sql
 SELECT order_date, amount,
        SUM(amount) OVER (ORDER BY order_date) AS running_total
 FROM Orders;
 ```
+
+> **In real projects:** A bank statement's running balance or cumulative sales toward a monthly target.
 
 ## NTILE and frames (ROWS BETWEEN)
 ```sql
@@ -40,6 +48,8 @@ SELECT order_date, amount,
        NTILE(4) OVER (ORDER BY amount) AS quartile
 FROM Orders;
 ```
+
+> **In real projects:** 7-day moving average of daily orders, or splitting customers into spending quartiles.
 
 ## Top N per group
 The most-asked window pattern:
@@ -52,6 +62,8 @@ WITH ranked AS (
 )
 SELECT * FROM ranked WHERE r <= 2;
 ```
+
+> **In real projects:** "Top 3 best-selling products in each category" for the home page.
 
 ## Interview answers
 - **RANK vs DENSE_RANK vs ROW_NUMBER?** ROW_NUMBER is always unique. RANK gives ties the same number and skips the following numbers. DENSE_RANK gives ties the same number without gaps.

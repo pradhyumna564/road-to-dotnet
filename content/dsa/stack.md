@@ -5,6 +5,8 @@ st.Push(1); st.Push(2);
 int top = st.Peek(); int popped = st.Pop();
 ```
 
+> **In real projects:** Undo/redo in editors and the browser back button.
+
 ## Matching brackets
 ```csharp
 bool IsValid(string s)
@@ -19,6 +21,8 @@ bool IsValid(string s)
     return st.Count == 0;
 }
 ```
+
+> **In real projects:** Code editors highlight matching braces and validate JSON/HTML nesting.
 
 ## Monotonic stack
 Keep the stack increasing or decreasing to find the "next greater/smaller element" in O(n).
@@ -36,7 +40,11 @@ int[] DailyTemperatures(int[] t)
 }
 ```
 
+> **In real projects:** Stock-span problems: "how many days until a warmer temperature / higher price".
+
 ## Expression evaluation
 Reverse Polish Notation: push numbers; on an operator, pop two, compute, push the result.
 
 > Pattern hint: brackets, "next greater", undo/history, nested structures → stack.
+
+> **In real projects:** Calculators, formula engines in spreadsheets and rule engines evaluate expressions with stacks.

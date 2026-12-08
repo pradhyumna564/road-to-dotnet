@@ -10,8 +10,12 @@ public class Order
 var o = new Order(1);
 ```
 
+> **In real projects:** Domain models like `Order`, `Customer` and `Invoice` with constructors that enforce valid state.
+
 ## Access modifiers
 `public` (anyone), `private` (this class), `protected` (this class + subclasses), `internal` (this assembly), `protected internal`, `private protected`.
+
+> **In real projects:** Keeping `Order.Total` setter private so only `AddLine()` can change it.
 
 ## Properties and auto-properties
 ```csharp
@@ -20,6 +24,8 @@ private int _age;
 public int Age { get => _age; set => _age = value < 0 ? 0 : value; } // with logic
 public required string Email { get; init; }      // must be set when created
 ```
+
+> **In real projects:** DTOs and EF Core entities are mostly auto-properties.
 
 ## Inheritance, virtual, override, sealed
 ```csharp
@@ -34,6 +40,8 @@ Shape s = new Circle { R = 2 };
 Console.WriteLine(s.Area());              // polymorphism: Circle's Area runs
 ```
 
+> **In real projects:** ASP.NET Core's `ControllerBase` and `BackgroundService` are base classes you inherit and override.
+
 ## Abstract classes vs interfaces
 ```csharp
 public abstract class Payment
@@ -45,6 +53,8 @@ public interface INotifier { void Send(string msg); }
 public class EmailNotifier : INotifier { public void Send(string msg) { } }
 ```
 
+> **In real projects:** `IEmailSender` lets you swap SMTP for SendGrid; an abstract `PaymentProvider` shares common retry logic.
+
 ## Static members, static classes
 Static members belong to the type, not an instance. A static class can't be instantiated — used for helpers.
 
@@ -52,8 +62,12 @@ Static members belong to the type, not an instance. A static class can't be inst
 public static class MathX { public static int Square(int x) => x * x; }
 ```
 
+> **In real projects:** Pure helpers like `Slug.From(title)` or extension method containers.
+
 ## Method hiding with new
 `new` hides a base method instead of overriding it — the version called depends on the variable's type, not the object's. Usually a sign of a design smell.
+
+> **In real projects:** Usually a warning sign in code review — it surprises callers using the base type.
 
 ## Interview answers
 - **Abstract class vs interface?** An abstract class can have state, constructors and shared code; a class can inherit only one. An interface is a contract; a class can implement many. Use interfaces for capabilities, abstract classes for a shared base with common logic.

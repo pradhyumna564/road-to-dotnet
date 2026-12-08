@@ -18,14 +18,22 @@ jobs:
 ```
 Use **OIDC federated credentials** (no long-lived secrets) for the Azure login.
 
+> **In real projects:** Every push builds, tests and deploys the API to a staging slot automatically.
+
 ## Azure DevOps pipelines
 YAML pipelines with stages (build → test → deploy dev → deploy prod), service connections, artifacts and Boards for work items. Still very common in Indian enterprise .NET shops.
+
+> **In real projects:** Many enterprises run multi-stage YAML pipelines in Azure DevOps with approvals.
 
 ## Environments and approvals
 Define `dev`, `staging`, `prod` environments; require manual approval or checks before prod; keep secrets per environment.
 
+> **In real projects:** Production deploys wait for a lead's approval while staging deploys automatically.
+
 ## Infrastructure as code in pipelines
 Run `az deployment group create -f main.bicep` (or Terraform) in the pipeline before deploying the app, so the infrastructure is versioned and reviewed like code.
+
+> **In real projects:** Bicep templates create identical dev, test and prod environments from code.
 
 ## Interview answers
 - **Walk through your CI/CD pipeline.** On every PR: restore, build, unit and integration tests, code analysis. On merge to main: build once, publish an artifact/container image, deploy to dev automatically, run smoke tests, then promote the same artifact to staging and production after approval, using deployment slots for zero downtime.

@@ -7,7 +7,7 @@ My roadmap to becoming a **.NET developer** — notes, solved problems, progress
 ```
 Overall   ░░░░░░░░░░░░░░░░░░░░ 0%
 Topics    0 / 120 completed
-Problems  0 / 242 solved
+Problems  0 / 249 solved
 Updated   2026-12-08
 ```
 
@@ -69,7 +69,7 @@ _Product companies and most service companies run at least one coding round._
 - ⬜ [Two pointers](content/dsa/two-pointers.md) — 0/12 problems
 - ⬜ [Sliding window](content/dsa/sliding-window.md) — 0/12 problems
 - ⬜ [Stack](content/dsa/stack.md) — 0/15 problems
-- ⬜ [Binary search](content/dsa/binary-search.md) — 0/7 problems
+- ⬜ [Binary search](content/dsa/binary-search.md) — 0/14 problems
 - ⬜ [Linked list](content/dsa/linked-list.md) — 0/11 problems
 - ⬜ [Recursion](content/dsa/recursion.md) — 0/5 problems
 - ⬜ [Sorting](content/dsa/sorting.md) — 0/4 problems

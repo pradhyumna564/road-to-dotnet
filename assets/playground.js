@@ -147,5 +147,126 @@
     });
   }
 
-  window.Playground = { sql, csharp, load: (code) => current?.setValue(code) };
+  /* ---------- shared language choice (C# / Java / Python) ---------- */
+  const LANGS = {
+    csharp: { label: 'C#', mode: 'text/x-csharp', icon: 'brand-c-sharp', runUrl: 'https://dotnetfiddle.net/', runName: '.NET Fiddle' },
+    java: { label: 'Java', mode: 'text/x-java', icon: 'coffee', runUrl: 'https://onecompiler.com/java', runName: 'OneCompiler' },
+    python: { label: 'Python', mode: 'python', icon: 'brand-python' },
+  };
+  const Lang = {
+    all: LANGS,
+    get() { const l = store.get('codeLang'); return LANGS[l] ? l : 'csharp'; },
+    set(l) { if (!LANGS[l] || l === Lang.get()) return; store.set('codeLang', l); window.dispatchEvent(new CustomEvent('codelang', { detail: l })); },
+  };
+
+  /* ---------- Python in the browser (Pyodide, loaded on first run) ---------- */
+  const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.26.4/full/';
+  let pyPromise = null;
+  function loadPy() {
+    if (pyPromise) return pyPromise;
+    pyPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script'); s.src = PYODIDE + 'pyodide.js';
+      s.onload = () => window.loadPyodide({ indexURL: PYODIDE }).then(resolve, reject);
+      s.onerror = () => { pyPromise = null; reject(new Error('Could not load Python. Check your internet connection.')); };
+      document.head.appendChild(s);
+    });
+    return pyPromise;
+  }
+  // LeetCode pre-imports these and defines ListNode / TreeNode, so solutions run unchanged
+  const PY_PRELUDE = `from typing import *
+import collections, heapq, math, bisect, itertools, functools, string, random
+from collections import *
+from heapq import *
+from functools import lru_cache, cache, reduce
+class ListNode:
+    def __init__(self, val=0, next=None): self.val = val; self.next = next
+    def __repr__(self):
+        out, n = [], self
+        while n and len(out) < 50: out.append(str(n.val)); n = n.next
+        return ' -> '.join(out)
+class TreeNode:
+    def __init__(self, val=0, left=None, right=None): self.val = val; self.left = left; self.right = right
+def build_list(vals):
+    head = None
+    for v in reversed(vals): head = ListNode(v, head)
+    return head
+def build_tree(vals):
+    if not vals or vals[0] is None: return None
+    root = TreeNode(vals[0]); q = deque([root]); i = 1
+    while q and i < len(vals):
+        n = q.popleft()
+        if i < len(vals) and vals[i] is not None: n.left = TreeNode(vals[i]); q.append(n.left)
+        i += 1
+        if i < len(vals) and vals[i] is not None: n.right = TreeNode(vals[i]); q.append(n.right)
+        i += 1
+    return root
+`;
+  async function runPython(code) {
+    const py = await loadPy();
+    const out = [];
+    py.setStdout({ batched: (s) => out.push(s) }); py.setStderr({ batched: (s) => out.push(s) });
+    try { await py.runPythonAsync(PY_PRELUDE + '\n' + code); return { ok: true, text: out.join('\n') }; } catch (e) { return { ok: false, text: (out.join('\n') + '\n' + String(e.message || e)).trim() }; }
+  }
+
+  /* ---------- multi-language editor for practice problems ----------
+     opts: { id, title, starters: {csharp, java, python}, solutions: {…}, leetcodeUrl } */
+  function code(host, opts) {
+    let lang = Lang.get(); let cm = null;
+    const avail = Object.keys(LANGS).filter((l) => opts.starters?.[l] || opts.solutions?.[l]);
+    if (!avail.includes(lang)) lang = avail[0] || 'csharp';
+    const key = (l) => `draft:${l}:${opts.id}`;
+    host.innerHTML = `
+      <div class="pg">
+        <div class="pg-head">
+          <div class="title"><i class="ti ti-code"></i>${esc(opts.title || 'Your solution')}</div>
+          <div class="lang-tabs" data-r="tabs">${avail.map((l) => `<button data-l="${l}">${LANGS[l].label}</button>`).join('')}</div>
+        </div>
+        <div data-r="ed"></div>
+        <div class="pg-head pg-actions">
+          ${opts.leetcodeUrl ? '<button class="btn primary" data-a="lc" title="Copies your code and opens the problem on LeetCode to submit"><i class="ti ti-send"></i>Copy & submit on LeetCode</button>' : ''}
+          <button class="btn" data-a="run"><i class="ti ti-player-play"></i><span data-r="runlbl">Run</span></button>
+          <button class="btn ghost" data-a="copy"><i class="ti ti-copy"></i>Copy</button>
+          <button class="btn ghost" data-a="reset" title="Back to the empty starter"><i class="ti ti-refresh"></i>Reset</button>
+        </div>
+        <div class="pg-out" data-r="out"></div>
+      </div>`;
+    const q = (s) => host.querySelector(s);
+    const out = q('[data-r="out"]');
+    const info = () => {
+      const L = LANGS[lang];
+      out.innerHTML = lang === 'python'
+        ? `<div class="pg-msg info"><i class="ti ti-info-circle"></i>Python runs right here in your browser. Add a test line at the bottom, e.g. <code>print(Solution().method(...))</code>. <code>build_list([1,2])</code> and <code>build_tree([1,None,2])</code> are available.</div>`
+        : `<div class="pg-msg info"><i class="ti ti-info-circle"></i>Browsers can't compile ${L.label}. <b>Submit on LeetCode</b> runs the real tests, or <b>Run</b> copies your code and opens ${L.runName} (add a <code>main</code> to call it). Your draft is saved in this browser.</div>`;
+      q('[data-r="runlbl"]').textContent = lang === 'python' ? 'Run here' : `Run on ${L.runName}`;
+    };
+    const mount = () => {
+      q('[data-r="ed"]').innerHTML = '';
+      cm = editor(q('[data-r="ed"]'), LANGS[lang].mode, store.get(key(lang)) ?? opts.starters?.[lang] ?? '', () => q('[data-a="run"]').click());
+      cm.on('change', () => store.set(key(lang), cm.getValue()));
+      current = cm;
+      host.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', b.dataset.l === lang));
+      info();
+    };
+    const copy = async () => { try { await navigator.clipboard.writeText(cm.getValue()); window.toast?.('Code copied'); } catch { window.toast?.('Select the code and copy it manually'); } };
+    q('[data-r="tabs"]').addEventListener('click', (e) => { const l = e.target.closest('[data-l]')?.dataset.l; if (l) Lang.set(l); if (l && l !== lang) { lang = l; mount(); } });
+    const onLang = (e) => { if (!host.isConnected) { window.removeEventListener('codelang', onLang); return; } if (avail.includes(e.detail) && e.detail !== lang) { lang = e.detail; mount(); } };
+    window.addEventListener('codelang', onLang);
+    host.querySelector('.pg-actions').addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'copy') copy();
+      if (a === 'lc') { await copy(); window.open(opts.leetcodeUrl, '_blank', 'noopener'); }
+      if (a === 'reset') { if (confirm('Clear your draft and go back to the starter code?')) { store.del(key(lang)); cm.setValue(opts.starters?.[lang] ?? ''); } }
+      if (a === 'run') {
+        if (lang !== 'python') { await copy(); window.open(LANGS[lang].runUrl, '_blank', 'noopener'); return; }
+        out.innerHTML = '<div class="pg-msg info"><i class="ti ti-loader-2"></i>Running… (the first run downloads Python, about 10 MB)</div>';
+        try {
+          const r = await runPython(cm.getValue());
+          out.innerHTML = `<div class="pg-msg ${r.ok ? 'ok' : 'err'}"><i class="ti ti-${r.ok ? 'circle-check' : 'alert-triangle'}"></i>${r.ok ? (r.text ? 'Output' : 'Ran without errors. Add print(...) to see results.') : 'Error'}</div>${r.text ? `<pre class="pg-console">${esc(r.text)}</pre>` : ''}`;
+        } catch (err) { out.innerHTML = `<div class="pg-msg err"><i class="ti ti-alert-triangle"></i>${esc(err.message)}</div>`; }
+      }
+    });
+    mount();
+  }
+
+  window.Playground = { sql, csharp, code, Lang, load: (code) => current?.setValue(code) };
 })();

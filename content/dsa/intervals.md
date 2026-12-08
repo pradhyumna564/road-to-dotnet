@@ -19,6 +19,31 @@ int[][] Merge(int[][] iv)
 }
 ```
 
+```java
+int[][] merge(int[][] iv) {
+    Arrays.sort(iv, (a, b) -> Integer.compare(a[0], b[0]));
+    List<int[]> res = new ArrayList<>();
+    for (int[] cur : iv) {
+        if (!res.isEmpty() && cur[0] <= res.get(res.size() - 1)[1])
+            res.get(res.size() - 1)[1] = Math.max(res.get(res.size() - 1)[1], cur[1]);
+        else res.add(cur);
+    }
+    return res.toArray(new int[0][]);
+}
+```
+
+```python
+def merge(iv):
+    iv.sort(key=lambda x: x[0])
+    res = [iv[0]]
+    for cur in iv[1:]:
+        if cur[0] <= res[-1][1]:
+            res[-1][1] = max(res[-1][1], cur[1])
+        else:
+            res.append(cur)
+    return res
+```
+
 > **In real projects:** Combining overlapping maintenance windows or booked time slots into free/busy blocks.
 
 ## Overlap detection

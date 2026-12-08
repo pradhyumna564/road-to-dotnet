@@ -303,7 +303,12 @@
       if (hasAnim) window.Anim.mount($('#anim'), t.key);
       if (t.visual && window.Visuals?.[t.visual]) window.Visuals[t.visual]($('#visual'));
       if (kind === 'sql') window.Playground.sql($('#pg'), { title: 'Practice database', hint: 'Try the examples from the notes here. Tables: Employees, Departments, Projects, EmployeeProjects, Customers, Orders.' });
-      if (kind === 'csharp') window.Playground.csharp($('#pg'), { title: 'C# scratchpad', code: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n` });
+      if (kind === 'csharp' && tr.id === 'dsa') window.Playground.code($('#pg'), { id: `scratch:${t.key}`, title: 'Scratchpad', starters: {
+        csharp: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n`,
+        java: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, ${t.title.replace(/"/g, '')}!");\n    }\n}\n`,
+        python: `# Practise ${t.title} here. Press "Run here".\nnums = [3, 1, 2]\nprint(sorted(nums))\n`,
+      } });
+      else if (kind === 'csharp') window.Playground.csharp($('#pg'), { title: 'C# scratchpad', code: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n` });
     });
 
     return `
@@ -368,9 +373,71 @@
     </div>${list.length ? problemTable(list, true) : '<div class="empty">No problems match these filters.</div>'}</div>`;
   }
 
+  /* DSA problems: solutions/dsa/<num>-<slug>.md holds the problem in own words, 3 hints,
+     starter code and the solution in C#, Java and Python. */
+  function parseProblemMd(txt) {
+    const out = { note: '', sections: {}, hints: [] };
+    out.note = (txt.match(/^note:\s*(.+)$/m) || [])[1] || '';
+    const parts = txt.split(/^## /m).slice(1);
+    for (const part of parts) {
+      const nl = part.indexOf('\n'); const name = part.slice(0, nl).trim().toLowerCase(); const body = part.slice(nl + 1).trim();
+      if (/^hint/.test(name)) out.hints.push(body); else out.sections[name] = body;
+    }
+    const blocks = (s) => { const o = {}; for (const m of (s || '').matchAll(/```(\w+)\n([\s\S]*?)```/g)) o[m[1]] = m[2].replace(/\s+$/, ''); return o; };
+    out.starter = blocks(out.sections.starter); out.solution = blocks(out.sections.solution);
+    return out;
+  }
+
+  async function pageDsaProblem(p) {
+    const s = PR.problems[p.id] || {}; const ps = pStatus(p);
+    const file = `solutions/dsa/${p.num}-${p.slug}.md`;
+    const txt = await fetchText(file);
+    const d = txt ? parseProblemMd(txt) : null;
+    const nb = p.topic.problems; const i = nb.indexOf(p);
+    const hk = `hints:${p.id}`; let shown = 0; try { shown = +(localStorage.getItem(hk) || 0); } catch {}
+    setTimeout(() => {
+      if (!d) return;
+      window.Playground.code($('#pg'), { id: p.id, title: 'Your solution', starters: d.starter, solutions: d.solution, leetcodeUrl: lcUrl(p) });
+      const paint = () => {
+        document.querySelectorAll('.hint').forEach((el, k) => { el.classList.toggle('open', k < shown); el.querySelector('button').disabled = k > shown; });
+        try { localStorage.setItem(hk, shown); } catch {}
+      };
+      document.querySelectorAll('.hint button').forEach((b, k) => { b.onclick = () => { shown = Math.max(shown, k + 1); paint(); }; });
+      $('#revealSol').onclick = () => {
+        if (shown < d.hints.length && !confirm(`You've used ${shown} of ${d.hints.length} hints. Show the full solution anyway?`)) return;
+        $('#solBody').hidden = false; $('#revealSol').hidden = true;
+      };
+      paint();
+    });
+    const solMd = Object.entries(d?.solution || {}).map(([l, c]) => '```' + l + '\n' + c + '\n```').join('\n\n');
+    return `
+    <div class="crumbs"><a href="#/track/${p.track.id}">${esc(p.track.title)}</a><i class="ti ti-chevron-right"></i><a href="#/topic/${p.topic.key}">${esc(p.topic.title)}</a><i class="ti ti-chevron-right"></i>${esc(p.num)}</div>
+    <h1>${esc(p.num)}. ${esc(p.title)}</h1>
+    <div class="row wrap">${diffPill(p.diff)}${pill(ps, PSTATUS)}${s.date ? `<span class="tiny muted">Solved ${fmtDate(s.date)}</span>` : ''}
+      <a class="btn" href="${lcUrl(p)}" target="_blank" rel="noopener" style="margin-left:auto"><i class="ti ti-external-link"></i>Open on LeetCode</a></div>
+    ${d ? `<div class="stack mt">
+      ${d.sections.problem ? `<div class="card"><h3><i class="ti ti-file-description"></i>The problem <span class="tiny muted" style="font-weight:400;margin-left:auto">in short — full statement and examples on LeetCode</span></h3><div class="prose">${renderMd(d.sections.problem)}</div></div>` : ''}
+      <div class="card"><h3><i class="ti ti-bulb"></i>Hints <span class="tiny muted" style="font-weight:400;margin-left:auto">open one at a time — try again after each</span></h3>
+        <div class="hints">${d.hints.map((hnt, k) => `<div class="hint"><button class="btn"><i class="ti ti-bulb"></i>Hint ${k + 1}</button><div class="hint-body prose">${renderMd(hnt)}</div></div>`).join('')}</div></div>
+      <div id="pg"></div>
+      <div class="card"><h3><i class="ti ti-lock-open"></i>Solution</h3>
+        <button class="btn" id="revealSol"><i class="ti ti-eye"></i>Reveal the solution</button>
+        <div id="solBody" hidden>
+          ${d.note ? `<div class="prose"><blockquote class="bq-remember"><p><strong>Key idea:</strong> ${renderMd(d.note).replace(/^<p>|<\/p>\s*$/g, '')}</p></blockquote></div>` : ''}
+          <div class="prose">${renderMd(solMd)}</div>
+          ${d.sections.explain ? `<div class="prose">${renderMd(d.sections.explain)}</div>` : ''}
+        </div></div>
+    </div>` : `<div class="card mt"><div class="empty"><i class="ti ti-pencil"></i>Hints and solutions for this problem haven't been added yet.</div></div>`}
+    <div class="row mt" style="justify-content:space-between">
+      ${nb[i - 1] ? `<a href="#/problem/${nb[i - 1].id}"><i class="ti ti-arrow-left"></i> ${esc(nb[i - 1].title)}</a>` : '<span></span>'}
+      ${nb[i + 1] ? `<a href="#/problem/${nb[i + 1].id}">${esc(nb[i + 1].title)} <i class="ti ti-arrow-right"></i></a>` : ''}
+    </div>`;
+  }
+
   async function pageProblem(id) {
     const p = problemById[id];
     if (!p) return notFound();
+    if (p.track.id === 'dsa') return pageDsaProblem(p);
     const s = PR.problems[p.id] || {};
     const ps = pStatus(p);
     const kind = p.track.id === 'sql' ? 'sql' : 'csharp';
@@ -467,6 +534,7 @@
       if (/^In real projects:/i.test(txt)) bq.classList.add('bq-real');
       else if (/^Remember:/i.test(txt)) bq.classList.add('bq-remember');
     });
+    groupCodeByLanguage(root);
     root.querySelectorAll('.prose pre code').forEach((el) => {
       if (window.hljs) { try { window.hljs.highlightElement(el); } catch {} }
       const pre = el.parentElement;
@@ -482,6 +550,36 @@
       }
     });
   }
+  // Adjacent code blocks in C# / Java / Python become one block with language tabs,
+  // showing the language picked in the top bar.
+  const langOf = (pre) => { const m = pre.querySelector('code')?.className.match(/language-(csharp|java|python)\b/); return m ? m[1] : null; };
+  function groupCodeByLanguage(root) {
+    const L = window.Playground.Lang;
+    root.querySelectorAll('.prose pre').forEach((pre) => {
+      if (pre.closest('.code-tabs') || !langOf(pre)) return;
+      const run = [pre]; let n = pre.nextElementSibling;
+      while (n && n.tagName === 'PRE' && langOf(n) && !run.some((x) => langOf(x) === langOf(n))) { run.push(n); n = n.nextElementSibling; }
+      if (run.length < 2) return;
+      const box = document.createElement('div'); box.className = 'code-tabs';
+      box.innerHTML = `<div class="lang-tabs">${run.map((x) => `<button data-l="${langOf(x)}">${L.all[langOf(x)].label}</button>`).join('')}</div>`;
+      pre.before(box); run.forEach((x) => box.appendChild(x));
+      box.querySelector('.lang-tabs').onclick = (e) => { const l = e.target.closest('[data-l]')?.dataset.l; if (l) { L.set(l); showLang(box, l); } };
+      showLang(box, L.get());
+    });
+  }
+  function showLang(box, l) {
+    const pres = [...box.querySelectorAll(':scope > pre')]; const has = pres.some((p) => langOf(p) === l); const pick = has ? l : langOf(pres[0]);
+    pres.forEach((p) => { p.hidden = langOf(p) !== pick; });
+    box.querySelectorAll('.lang-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.l === pick));
+  }
+  function setupLangSwitch() {
+    const L = window.Playground.Lang; const el = $('#langSwitch');
+    const paint = () => { el.innerHTML = Object.entries(L.all).map(([k, v]) => `<button data-l="${k}" class="${L.get() === k ? 'on' : ''}" title="Show code in ${v.label}">${v.label}</button>`).join(''); };
+    el.onclick = (e) => { const l = e.target.closest('[data-l]')?.dataset.l; if (l) L.set(l); };
+    window.addEventListener('codelang', (e) => { paint(); document.querySelectorAll('.code-tabs').forEach((b) => showLang(b, e.detail)); });
+    paint();
+  }
+
   window.toast = (msg) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); };
 
   /* ---------- search ---------- */
@@ -557,6 +655,7 @@
     }
     $('#updated').textContent = `Updated ${fmtDate(PR.updated)}`;
     setupSearch();
+    setupLangSwitch();
     // ← / → move between lessons on a topic page
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;

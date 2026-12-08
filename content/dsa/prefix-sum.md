@@ -6,6 +6,17 @@ int[] prefix = new int[nums.Length + 1];
 for (int i = 0; i < nums.Length; i++) prefix[i + 1] = prefix[i] + nums[i];
 ```
 
+```java
+int[] prefix = new int[nums.length + 1];
+for (int i = 0; i < nums.length; i++) prefix[i + 1] = prefix[i] + nums[i];
+```
+
+```python
+prefix = [0]
+for x in nums:
+    prefix.append(prefix[-1] + x)      # or: list(itertools.accumulate(nums, initial=0))
+```
+
 > **In real projects:** Pre-computing cumulative daily sales once so any date range total is instant.
 
 ## Range sum queries
@@ -29,6 +40,31 @@ int SubarraySum(int[] nums, int k)
     }
     return result;
 }
+```
+
+```java
+int subarraySum(int[] nums, int k) {
+    Map<Integer, Integer> count = new HashMap<>();
+    count.put(0, 1);
+    int sum = 0, result = 0;
+    for (int n : nums) {
+        sum += n;
+        result += count.getOrDefault(sum - k, 0);
+        count.merge(sum, 1, Integer::sum);
+    }
+    return result;
+}
+```
+
+```python
+def subarray_sum(nums, k):
+    count = Counter({0: 1})
+    total = result = 0
+    for n in nums:
+        total += n
+        result += count[total - k]
+        count[total] += 1
+    return result
 ```
 
 > Pattern hint: "subarray sum equals", "range sum", "balance point" → prefix sums.

@@ -8,6 +8,22 @@ public class LegacySmsAdapter(LegacySmsApi api) : INotifier
 }
 ```
 
+```java
+public class LegacySmsAdapter implements Notifier {
+    private final LegacySmsApi api;
+    public LegacySmsAdapter(LegacySmsApi api) { this.api = api; }
+    public void send(String msg) { api.sendText("...", msg); }
+}
+```
+
+```python
+class LegacySmsAdapter:                    # satisfies the Notifier interface
+    def __init__(self, api: "LegacySmsApi"):
+        self.api = api
+    def send(self, msg: str) -> None:
+        self.api.send_text(phone="...", body=msg)
+```
+
 > **In real projects:** Wrapping a legacy SOAP service or a third-party SDK behind your own clean interface.
 
 ## Decorator
@@ -18,6 +34,25 @@ public class CachedProductRepo(IProductRepo inner, IMemoryCache cache) : IProduc
 {
     public Task<Product?> Get(int id) => cache.GetOrCreateAsync($"p:{id}", _ => inner.Get(id));
 }
+```
+
+```java
+public class CachedProductRepo implements ProductRepo {
+    private final ProductRepo inner;
+    private final Map<Integer, Product> cache = new ConcurrentHashMap<>();
+    public CachedProductRepo(ProductRepo inner) { this.inner = inner; }
+    public Product get(int id) { return cache.computeIfAbsent(id, inner::get); }
+}
+```
+
+```python
+class CachedProductRepo:                   # same interface as the repo it wraps
+    def __init__(self, inner):
+        self.inner, self.cache = inner, {}
+    def get(self, id: int):
+        if id not in self.cache:
+            self.cache[id] = self.inner.get(id)
+        return self.cache[id]
 ```
 Middleware, `DelegatingHandler` and Polly policies are decorators.
 

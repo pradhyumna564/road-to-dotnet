@@ -9,6 +9,24 @@ void Rotate(int[][] m)
     foreach (var row in m) Array.Reverse(row);
 }
 ```
+
+```java
+void rotate(int[][] m) {
+    int n = m.length;
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) { int t = m[i][j]; m[i][j] = m[j][i]; m[j][i] = t; }
+    for (int[] row : m) for (int l = 0, r = n - 1; l < r; l++, r--) { int t = row[l]; row[l] = row[r]; row[r] = t; }
+}
+```
+
+```python
+def rotate(m):
+    n = len(m)
+    for i in range(n):
+        for j in range(i + 1, n):
+            m[i][j], m[j][i] = m[j][i], m[i][j]
+    for row in m:
+        row.reverse()
+```
 Spiral: keep four boundaries (top, bottom, left, right) and shrink them after each side.
 
 > **In real projects:** Image rotation in photo apps, and rotating game boards.
@@ -29,6 +47,28 @@ double MyPow(double x, long n)
     while (n > 0) { if ((n & 1) == 1) res *= x; x *= x; n >>= 1; }
     return res;
 }
+```
+
+```java
+double myPow(double x, long n) {
+    if (n < 0) { x = 1 / x; n = -n; }
+    double res = 1;
+    while (n > 0) { if ((n & 1) == 1) res *= x; x *= x; n >>= 1; }
+    return res;
+}
+```
+
+```python
+def my_pow(x, n):
+    if n < 0:
+        x, n = 1 / x, -n
+    res = 1.0
+    while n:
+        if n & 1:
+            res *= x
+        x *= x
+        n >>= 1
+    return res
 ```
 
 > **In real projects:** Modular exponentiation is at the heart of RSA encryption used by HTTPS.

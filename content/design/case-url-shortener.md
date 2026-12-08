@@ -11,6 +11,22 @@ const string Chars = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUV
 string ToBase62(long n) { var sb = new StringBuilder(); do { sb.Insert(0, Chars[(int)(n % 62)]); n /= 62; } while (n > 0); return sb.ToString(); }
 ```
 
+```java
+static final String CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+static String toBase62(long n) { StringBuilder sb = new StringBuilder(); do { sb.insert(0, CHARS.charAt((int) (n % 62))); n /= 62; } while (n > 0); return sb.toString(); }
+```
+
+```python
+CHARS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+def to_base62(n: int) -> str:
+    out = ""
+    while True:
+        n, r = divmod(n, 62)
+        out = CHARS[r] + out
+        if n == 0:
+            return out
+```
+
 > **In real projects:** bit.ly-style short codes come from encoding a unique numeric id.
 
 ## Storage and caching

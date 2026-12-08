@@ -25,6 +25,32 @@ public class LRUCache(int capacity)
 }
 ```
 
+```java
+class LRUCache extends LinkedHashMap<Integer, Integer> {
+    private final int capacity;
+    LRUCache(int capacity) { super(16, 0.75f, true); this.capacity = capacity; }   // true = access order
+    public int get(int k) { return getOrDefault(k, -1); }
+    public void put(int k, int v) { super.put(k, v); }
+    @Override protected boolean removeEldestEntry(Map.Entry<Integer, Integer> e) { return size() > capacity; }
+}
+```
+
+```python
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.capacity, self.data = capacity, OrderedDict()
+    def get(self, k: int) -> int:
+        if k not in self.data:
+            return -1
+        self.data.move_to_end(k)
+        return self.data[k]
+    def put(self, k: int, v: int) -> None:
+        self.data[k] = v
+        self.data.move_to_end(k)
+        if len(self.data) > self.capacity:
+            self.data.popitem(last=False)
+```
+
 > **In real projects:** The exact structure behind in-memory caches with a size limit.
 
 ## Elevator system

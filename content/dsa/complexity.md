@@ -16,6 +16,18 @@
 int Sum(int[] a) { int s = 0; foreach (var x in a) s += x; return s; }   // O(n) time, O(1) space
 ```
 
+```java
+int sum(int[] a) { int s = 0; for (int x : a) s += x; return s; }   // O(n) time, O(1) space
+```
+
+```python
+def total(a):                        # O(n) time, O(1) space
+    s = 0
+    for x in a:
+        s += x
+    return s
+```
+
 > Remember: about 10⁸ simple operations take ~1 second. Use the input limits to guess the expected complexity.
 
 > **In real projects:** A nested loop that's fine on 100 test rows times out on 100,000 production rows.

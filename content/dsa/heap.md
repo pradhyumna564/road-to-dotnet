@@ -11,6 +11,20 @@ pq.Dequeue();                                        // "a"
 var maxHeap = new PriorityQueue<int, int>(Comparer<int>.Create((x, y) => y.CompareTo(x)));
 ```
 
+```java
+PriorityQueue<Integer> pq = new PriorityQueue<>();                      // min-heap
+pq.add(2); pq.add(1);
+pq.poll();                                                              // 1
+PriorityQueue<Integer> maxHeap = new PriorityQueue<>(Collections.reverseOrder());
+```
+
+```python
+pq = []                                    # heapq: a min-heap on a plain list
+heapq.heappush(pq, (2, "b")); heapq.heappush(pq, (1, "a"))
+heapq.heappop(pq)                          # (1, "a")
+max_heap = []; heapq.heappush(max_heap, -5)   # no max-heap built in: store negatives
+```
+
 > **In real projects:** Processing support tickets by priority, or retrying failed jobs by next-attempt time.
 
 ## Top-K pattern
@@ -23,6 +37,24 @@ int FindKthLargest(int[] nums, int k)
     foreach (var n in nums) { pq.Enqueue(n, n); if (pq.Count > k) pq.Dequeue(); }
     return pq.Peek();
 }
+```
+
+```java
+int findKthLargest(int[] nums, int k) {
+    PriorityQueue<Integer> pq = new PriorityQueue<>();
+    for (int n : nums) { pq.add(n); if (pq.size() > k) pq.poll(); }
+    return pq.peek();
+}
+```
+
+```python
+def find_kth_largest(nums, k):
+    pq = []
+    for n in nums:
+        heapq.heappush(pq, n)
+        if len(pq) > k:
+            heapq.heappop(pq)
+    return pq[0]
 ```
 
 > **In real projects:** "Top 10 trending products" from millions of events without sorting everything.

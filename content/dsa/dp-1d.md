@@ -10,6 +10,22 @@ int ClimbStairs(int n)
 }
 ```
 
+```java
+int[] memo;
+int climbStairs(int n) { memo = new int[n + 1]; return go(n); }
+int go(int i) {
+    if (i <= 1) return 1;
+    if (memo[i] != 0) return memo[i];
+    return memo[i] = go(i - 1) + go(i - 2);
+}
+```
+
+```python
+@functools.lru_cache(maxsize=None)
+def climb_stairs(n):
+    return 1 if n <= 1 else climb_stairs(n - 1) + climb_stairs(n - 2)
+```
+
 > **In real projects:** Caching results of an expensive pricing calculation per input — same idea as memoizing recursion.
 
 ## Bottom-up tabulation
@@ -23,6 +39,24 @@ int Rob(int[] nums)
     for (int i = 2; i <= nums.Length; i++) dp[i] = Math.Max(dp[i - 1], dp[i - 2] + nums[i - 1]);
     return dp[nums.Length];
 }
+```
+
+```java
+int rob(int[] nums) {
+    int[] dp = new int[nums.length + 1];
+    dp[1] = nums[0];
+    for (int i = 2; i <= nums.length; i++) dp[i] = Math.max(dp[i - 1], dp[i - 2] + nums[i - 1]);
+    return dp[nums.length];
+}
+```
+
+```python
+def rob(nums):
+    dp = [0] * (len(nums) + 1)
+    dp[1] = nums[0]
+    for i in range(2, len(nums) + 1):
+        dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
+    return dp[-1]
 ```
 
 > **In real projects:** Computing the cheapest way to make change for a payment, building from small amounts up.

@@ -11,6 +11,24 @@ int UniquePaths(int m, int n)
 }
 ```
 
+```java
+int uniquePaths(int m, int n) {
+    int[][] dp = new int[m][n];
+    for (int r = 0; r < m; r++) for (int c = 0; c < n; c++)
+        dp[r][c] = (r == 0 || c == 0) ? 1 : dp[r - 1][c] + dp[r][c - 1];
+    return dp[m - 1][n - 1];
+}
+```
+
+```python
+def unique_paths(m, n):
+    dp = [[1] * n for _ in range(m)]
+    for r in range(1, m):
+        for c in range(1, n):
+            dp[r][c] = dp[r - 1][c] + dp[r][c - 1]
+    return dp[m - 1][n - 1]
+```
+
 > **In real projects:** Counting or costing paths on a map grid — robot movement, warehouse picking routes.
 
 ## Two-string DP
@@ -25,6 +43,25 @@ int LongestCommonSubsequence(string a, string b)
             dp[i, j] = a[i - 1] == b[j - 1] ? dp[i - 1, j - 1] + 1 : Math.Max(dp[i - 1, j], dp[i, j - 1]);
     return dp[a.Length, b.Length];
 }
+```
+
+```java
+int longestCommonSubsequence(String a, String b) {
+    int[][] dp = new int[a.length() + 1][b.length() + 1];
+    for (int i = 1; i <= a.length(); i++)
+        for (int j = 1; j <= b.length(); j++)
+            dp[i][j] = a.charAt(i - 1) == b.charAt(j - 1) ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1]);
+    return dp[a.length()][b.length()];
+}
+```
+
+```python
+def lcs(a, b):
+    dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            dp[i][j] = dp[i - 1][j - 1] + 1 if a[i - 1] == b[j - 1] else max(dp[i - 1][j], dp[i][j - 1])
+    return dp[len(a)][len(b)]
 ```
 
 > **In real projects:** `git diff`, spell-checkers and fuzzy name matching use LCS and edit distance.

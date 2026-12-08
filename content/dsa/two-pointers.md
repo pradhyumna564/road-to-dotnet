@@ -16,6 +16,34 @@ bool IsPalindrome(string s)
 }
 ```
 
+```java
+boolean isPalindrome(String s) {
+    int l = 0, r = s.length() - 1;
+    while (l < r) {
+        if (!Character.isLetterOrDigit(s.charAt(l))) { l++; continue; }
+        if (!Character.isLetterOrDigit(s.charAt(r))) { r--; continue; }
+        if (Character.toLowerCase(s.charAt(l)) != Character.toLowerCase(s.charAt(r))) return false;
+        l++; r--;
+    }
+    return true;
+}
+```
+
+```python
+def is_palindrome(s):
+    l, r = 0, len(s) - 1
+    while l < r:
+        if not s[l].isalnum():
+            l += 1
+        elif not s[r].isalnum():
+            r -= 1
+        elif s[l].lower() != s[r].lower():
+            return False
+        else:
+            l, r = l + 1, r - 1
+    return True
+```
+
 > **In real projects:** Checking palindromes, or pairing items from two ends of a sorted price list.
 
 ## Fast and slow pointers

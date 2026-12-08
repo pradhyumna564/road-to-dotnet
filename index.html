@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
-  <link rel="stylesheet" href="assets/app.css?v=3">
+  <link rel="stylesheet" href="assets/app.css?v=5">
   <script>
     try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
   </script>
@@ -28,6 +28,7 @@
           <div class="search-results" id="searchResults"></div>
         </div>
         <div class="spacer"></div>
+        <div class="lang-switch" id="langSwitch" role="group" aria-label="Code language"></div>
         <span class="updated" id="updated"></span>
         <button class="icon-btn" id="themeBtn" aria-label="Toggle theme"><i class="ti ti-moon"></i></button>
       </header>
@@ -41,12 +42,13 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/sql/sql.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js"></script>
-  <script src="assets/anim/engine.js?v=3"></script>
-  <script src="assets/anim/dsa.js?v=3"></script>
-  <script src="assets/anim/sql.js?v=3"></script>
-  <script src="assets/anim/misc.js?v=3"></script>
-  <script src="assets/visuals.js?v=3"></script>
-  <script src="assets/playground.js?v=3"></script>
-  <script src="assets/app.js?v=3"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js"></script>
+  <script src="assets/anim/engine.js?v=5"></script>
+  <script src="assets/anim/dsa.js?v=5"></script>
+  <script src="assets/anim/sql.js?v=5"></script>
+  <script src="assets/anim/misc.js?v=5"></script>
+  <script src="assets/visuals.js?v=5"></script>
+  <script src="assets/playground.js?v=5"></script>
+  <script src="assets/app.js?v=5"></script>
 </body>
 </html>

@@ -16,6 +16,37 @@ int[] Dijkstra(List<(int to, int w)>[] g, int src)
 }
 ```
 
+```java
+int[] dijkstra(List<int[]>[] g, int src) {          // g[u] = list of {to, weight}
+    int[] dist = new int[g.length];
+    Arrays.fill(dist, Integer.MAX_VALUE); dist[src] = 0;
+    PriorityQueue<int[]> pq = new PriorityQueue<>((a, b) -> a[1] - b[1]);   // {node, dist}
+    pq.add(new int[] { src, 0 });
+    while (!pq.isEmpty()) {
+        int[] top = pq.poll(); int u = top[0], d = top[1];
+        if (d > dist[u]) continue;
+        for (int[] e : g[u])
+            if (d + e[1] < dist[e[0]]) { dist[e[0]] = d + e[1]; pq.add(new int[] { e[0], dist[e[0]] }); }
+    }
+    return dist;
+}
+```
+
+```python
+def dijkstra(g, src):                  # g[u] = list of (to, weight)
+    dist = [float("inf")] * len(g); dist[src] = 0
+    pq = [(0, src)]
+    while pq:
+        d, u = heapq.heappop(pq)
+        if d > dist[u]:
+            continue
+        for v, w in g[u]:
+            if d + w < dist[v]:
+                dist[v] = d + w
+                heapq.heappush(pq, (dist[v], v))
+    return dist
+```
+
 > **In real projects:** Google Maps-style routing, cheapest flight search and network packet routing all find lowest-cost paths.
 
 ## Bellman-Ford

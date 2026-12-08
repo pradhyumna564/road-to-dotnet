@@ -13,6 +13,32 @@ int Search(int[] a, int target)
 }
 ```
 
+```java
+int search(int[] a, int target) {
+    int lo = 0, hi = a.length - 1;
+    while (lo <= hi) {
+        int mid = lo + (hi - lo) / 2;          // avoids overflow
+        if (a[mid] == target) return mid;
+        if (a[mid] < target) lo = mid + 1; else hi = mid - 1;
+    }
+    return -1;
+}
+```
+
+```python
+def search(a, target):
+    lo, hi = 0, len(a) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2             # Python ints don't overflow
+        if a[mid] == target:
+            return mid
+        if a[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+```
+
 > **In real projects:** Finding a version in a sorted release list, or `git bisect` finding the commit that broke the build.
 
 ## Lower and upper bound

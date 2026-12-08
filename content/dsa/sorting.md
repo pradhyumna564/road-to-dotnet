@@ -19,6 +19,34 @@ void MergeSort(int[] a, int l, int r)
 }
 ```
 
+```java
+void mergeSort(int[] a, int l, int r) {
+    if (l >= r) return;
+    int m = (l + r) / 2;
+    mergeSort(a, l, m); mergeSort(a, m + 1, r);
+    int[] tmp = new int[r - l + 1]; int i = l, j = m + 1, k = 0;
+    while (i <= m && j <= r) tmp[k++] = a[i] <= a[j] ? a[i++] : a[j++];
+    while (i <= m) tmp[k++] = a[i++];
+    while (j <= r) tmp[k++] = a[j++];
+    System.arraycopy(tmp, 0, a, l, tmp.length);
+}
+```
+
+```python
+def merge_sort(a):
+    if len(a) <= 1:
+        return a
+    m = len(a) // 2
+    left, right = merge_sort(a[:m]), merge_sort(a[m:])
+    out, i, j = [], 0, 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:
+            out.append(left[i]); i += 1
+        else:
+            out.append(right[j]); j += 1
+    return out + left[i:] + right[j:]
+```
+
 > **In real projects:** Stable sorting keeps equal items in order — sorting orders by date keeps the earlier sort by customer intact. Also used for external sorts of files too big for memory.
 
 ## Quick sort
@@ -41,6 +69,18 @@ When values are small integers: count each value, then rebuild. O(n + k). *Sort 
 Array.Sort(nums);                                        // introsort: quick + heap + insertion
 people.Sort((a, b) => a.Age.CompareTo(b.Age));
 var ordered = people.OrderBy(p => p.Age).ThenBy(p => p.Name);   // stable
+```
+
+```java
+Arrays.sort(nums);                                       // primitives: dual-pivot quicksort
+people.sort(Comparator.comparingInt(p -> p.age));        // objects: TimSort, stable
+people.sort(Comparator.comparingInt((Person p) -> p.age).thenComparing(p -> p.name));
+```
+
+```python
+nums.sort()                                              # TimSort: stable, O(n log n)
+people.sort(key=lambda p: p.age)
+ordered = sorted(people, key=lambda p: (p.age, p.name))  # new list, stable
 ```
 
 > **In real projects:** Sorting products by price then name with `OrderBy(...).ThenBy(...)` or an IComparer.

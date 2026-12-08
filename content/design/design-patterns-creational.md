@@ -10,6 +10,24 @@ public sealed class AppClock
 }
 ```
 
+```java
+public final class AppClock {
+    private AppClock() { }
+    private static class Holder { static final AppClock INSTANCE = new AppClock(); }   // lazy, thread-safe (class init)
+    public static AppClock getInstance() { return Holder.INSTANCE; }
+}
+```
+
+```python
+class AppClock:
+    _instance = None
+    def __new__(cls):
+        if cls._instance is None:          # add a threading.Lock if created from many threads
+            cls._instance = super().__new__(cls)
+        return cls._instance
+# Simplest in Python: a module-level object — modules are imported once.
+```
+
 > **In real projects:** One shared configuration or connection-multiplexer (Redis) per app — in .NET usually via DI singleton lifetime.
 
 ## Factory method
@@ -24,6 +42,24 @@ public static INotifier Create(string channel) => channel switch
 };
 ```
 
+```java
+public static Notifier create(String channel) {
+    return switch (channel) {
+        case "email" -> new EmailNotifier();
+        case "sms" -> new SmsNotifier();
+        default -> throw new IllegalArgumentException(channel);
+    };
+}
+```
+
+```python
+def create(channel: str) -> "Notifier":
+    factories = {"email": EmailNotifier, "sms": SmsNotifier}
+    if channel not in factories:
+        raise ValueError(channel)
+    return factories[channel]()
+```
+
 > **In real projects:** Creating the right payment provider (`Stripe`, `PayPal`) from a setting without `if` chains everywhere.
 
 ## Abstract factory
@@ -36,6 +72,19 @@ Build complex objects step by step.
 
 ```csharp
 var req = new HttpRequestMessageBuilder().Get("/api/orders").WithHeader("X-Id", "42").WithTimeout(5).Build();
+```
+
+```java
+HttpRequest req = HttpRequest.newBuilder()            // java.net.http uses a real builder
+    .uri(URI.create("https://shop.example/api/orders")).header("X-Id", "42")
+    .timeout(Duration.ofSeconds(5)).GET().build();
+```
+
+```python
+# Python usually uses keyword arguments instead of builders…
+req = requests.Request("GET", "/api/orders", headers={"X-Id": "42"})
+# …but a fluent builder is easy when steps are optional or ordered:
+req = RequestBuilder().get("/api/orders").with_header("X-Id", "42").with_timeout(5).build()
 ```
 .NET examples: `WebApplication.CreateBuilder`, `StringBuilder`, `UriBuilder`.
 

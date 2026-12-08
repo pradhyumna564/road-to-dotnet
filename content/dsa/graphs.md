@@ -7,6 +7,17 @@ foreach (var (a, b) in edges)
     graph[a].Add(b);
 }
 ```
+
+```java
+Map<Integer, List<Integer>> graph = new HashMap<>();   // adjacency list: O(V + E) space — usual choice
+for (int[] e : edges) graph.computeIfAbsent(e[0], k -> new ArrayList<>()).add(e[1]);
+```
+
+```python
+graph = defaultdict(list)            # adjacency list: O(V + E) space — usual choice
+for a, b in edges:
+    graph[a].append(b)
+```
 A matrix `bool[V,V]` gives O(1) edge checks but O(V²) space.
 
 > **In real projects:** Social networks store "follows" as adjacency lists because most people follow few others.
@@ -34,6 +45,37 @@ int NumIslands(char[][] g)
             if (g[r][c] == '1') { count++; Sink(r, c); }
     return count;
 }
+```
+
+```java
+int numIslands(char[][] g) {
+    int count = 0;
+    for (int r = 0; r < g.length; r++)
+        for (int c = 0; c < g[0].length; c++)
+            if (g[r][c] == '1') { count++; sink(g, r, c); }
+    return count;
+}
+void sink(char[][] g, int r, int c) {
+    if (r < 0 || c < 0 || r >= g.length || c >= g[0].length || g[r][c] != '1') return;
+    g[r][c] = '0';
+    sink(g, r + 1, c); sink(g, r - 1, c); sink(g, r, c + 1); sink(g, r, c - 1);
+}
+```
+
+```python
+def num_islands(g):
+    def sink(r, c):
+        if r < 0 or c < 0 or r >= len(g) or c >= len(g[0]) or g[r][c] != "1":
+            return
+        g[r][c] = "0"
+        sink(r + 1, c); sink(r - 1, c); sink(r, c + 1); sink(r, c - 1)
+    count = 0
+    for r in range(len(g)):
+        for c in range(len(g[0])):
+            if g[r][c] == "1":
+                count += 1
+                sink(r, c)
+    return count
 ```
 
 > **In real projects:** Flood fill in paint tools, finding connected regions in images or maps.

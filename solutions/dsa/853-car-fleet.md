@@ -1,17 +1,45 @@
 # 853. Car Fleet
-note: Sort by position (closest to target first); a car whose arrival time isn't later than the fleet ahead joins it.
+note: Sort cars by position (closest to target first) and compute arrival times; a car that would arrive no later than the fleet ahead joins it, otherwise it starts a new fleet.
+tags: Array, Stack, Sorting, Monotonic Stack
 
 ## Problem
-Cars drive toward a target on a one-lane road; a faster car that catches a slower one slows down and they move as a single fleet. Count how many fleets reach the target.
+`n` cars drive along a one-lane road towards `target`. Car `i` starts at `position[i]` with speed `speed[i]`. A car can't pass the car in front: when it catches up, it slows down and they drive on together as one **fleet** (at the slower speed). A car that catches up exactly at `target` still counts as joining. Return how many fleets arrive at the target.
+
+## Examples
+**Example 1**
+```text
+Input:  target = 10, position = [0, 4, 2], speed = [2, 1, 3]
+Output: 1
+```
+Alone, the cars would arrive at times 5 (from 0), 6 (from 4) and 2.67 (from 2). The car at 4 is in front and slowest (6), so the others catch it before the target.
+
+**Example 2**
+```text
+Input:  target = 10, position = [8, 5, 1], speed = [1, 1, 4]
+Output: 2
+```
+Times are 2, 5 and 2.25. The car at 5 can't catch the car at 8 (5 > 2), so it leads a second fleet; the car at 1 (2.25 ≤ 5) catches it.
+
+**Example 3**
+```text
+Input:  target = 7, position = [3], speed = [2]
+Output: 1
+```
+
+## Constraints
+- 1 ≤ n ≤ 10^5
+- 0 < target ≤ 10^6
+- 0 ≤ position[i] < target, and all positions are distinct.
+- 0 < speed[i] ≤ 10^6
 
 ## Hint 1
-Work out each car's arrival time if it drove alone: (target − position) / speed.
+Only the car directly ahead can block a car. Which car should you look at first?
 
 ## Hint 2
-Process cars from the one nearest the target backwards. A car can only be blocked by fleets in front of it.
+Process cars from the one closest to the target backwards. For each, compute the time it would take to arrive alone: `(target − position) / speed`.
 
 ## Hint 3
-If a car would arrive no later than the fleet in front, it merges into it. Otherwise it starts a new fleet, whose time becomes the new "front" time.
+If a car's time is ≤ the time of the fleet just ahead, it catches up and merges (the fleet keeps the slower time). Otherwise it becomes a new fleet with its own time.
 
 ## Starter
 ```csharp
@@ -36,16 +64,82 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `Solution().carFleet(10, [0, 4, 2], [2, 1, 3])` => `1`
+- `Solution().carFleet(10, [8, 5, 1], [1, 1, 4])` => `2`
+- `Solution().carFleet(7, [3], [2])` => `1`
+- `Solution().carFleet(12, [10, 8, 0, 5, 3], [2, 4, 1, 1, 3])` => `3`
+- `Solution().carFleet(10, [0, 2, 4, 6], [4, 3, 2, 1])` => `1`
+
+## Understanding
+Simulating the cars minute by minute is unnecessary. A car merges with the fleet directly in front exactly when it would reach the target **no later** than that fleet alone, since catching up before (or at) the target is the same as arriving at the same moment. After merging, the fleet's arrival time is the slower one, which stays on top.
+
+## Approach 1: Sort + stack of fleet times
+### Algorithm
+1. Pair up cars and sort them by position, descending (closest to the target first).
+2. For each car, compute `t = (target − pos) / speed`. If the stack is empty or `t > top`, push `t` (new fleet); otherwise it merges, so push nothing.
+3. Return the stack's size.
+
 ```csharp
 public class Solution {
     public int CarFleet(int target, int[] position, int[] speed) {
-        var order = Enumerable.Range(0, position.Length).OrderByDescending(i => position[i]);
+        int n = position.Length;
+        var idx = Enumerable.Range(0, n).OrderByDescending(i => position[i]).ToArray();
+        var st = new Stack<double>();
+        foreach (int i in idx) {
+            double t = (double)(target - position[i]) / speed[i];
+            if (st.Count == 0 || t > st.Peek()) st.Push(t);
+        }
+        return st.Count;
+    }
+}
+```
+
+```java
+class Solution {
+    public int carFleet(int target, int[] position, int[] speed) {
+        int n = position.length;
+        Integer[] idx = new Integer[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
+        Arrays.sort(idx, (a, b) -> position[b] - position[a]);
+        Deque<Double> st = new ArrayDeque<>();
+        for (int i : idx) {
+            double t = (double) (target - position[i]) / speed[i];
+            if (st.isEmpty() || t > st.peek()) st.push(t);
+        }
+        return st.size();
+    }
+}
+```
+
+```python
+class Solution:
+    def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
+        st = []
+        for p, s in sorted(zip(position, speed), reverse=True):
+            t = (target - p) / s
+            if not st or t > st[-1]:
+                st.append(t)
+        return len(st)
+```
+
+### Complexity
+- **Time:** O(n log n) for the sort.
+- **Space:** O(n)
+
+## Approach 2: Sort + running slowest time
+### Intuition
+Only the stack's **top** is ever read, so a single variable, the arrival time of the fleet just ahead, is enough.
+
+```csharp
+public class Solution {
+    public int CarFleet(int target, int[] position, int[] speed) {
+        var cars = position.Zip(speed).OrderByDescending(c => c.First);
         int fleets = 0;
-        double front = 0;
-        foreach (var i in order) {
-            double time = (double)(target - position[i]) / speed[i];
-            if (time > front) { fleets++; front = time; }   // can't catch up: new fleet
+        double ahead = 0;
+        foreach (var (p, s) in cars) {
+            double t = (double)(target - p) / s;
+            if (t > ahead) { fleets++; ahead = t; }
         }
         return fleets;
     }
@@ -56,14 +150,14 @@ public class Solution {
 class Solution {
     public int carFleet(int target, int[] position, int[] speed) {
         int n = position.length;
-        Integer[] order = new Integer[n];
-        for (int i = 0; i < n; i++) order[i] = i;
-        Arrays.sort(order, (a, b) -> position[b] - position[a]);
+        int[][] cars = new int[n][];
+        for (int i = 0; i < n; i++) cars[i] = new int[]{position[i], speed[i]};
+        Arrays.sort(cars, (a, b) -> b[0] - a[0]);
         int fleets = 0;
-        double front = 0;
-        for (int i : order) {
-            double time = (double) (target - position[i]) / speed[i];
-            if (time > front) { fleets++; front = time; }
+        double ahead = 0;
+        for (int[] c : cars) {
+            double t = (double) (target - c[0]) / c[1];
+            if (t > ahead) { fleets++; ahead = t; }
         }
         return fleets;
     }
@@ -73,14 +167,25 @@ class Solution {
 ```python
 class Solution:
     def carFleet(self, target: int, position: List[int], speed: List[int]) -> int:
-        fleets, front = 0, 0.0
+        fleets, ahead = 0, 0.0
         for p, s in sorted(zip(position, speed), reverse=True):
-            time = (target - p) / s
-            if time > front:  # can't catch the fleet ahead
+            t = (target - p) / s
+            if t > ahead:
                 fleets += 1
-                front = time
+                ahead = t
         return fleets
 ```
 
+### Dry run — `target = 10`, `position = [8, 5, 1]`, `speed = [1, 1, 4]`
+| car (pos) | time | vs fleet ahead | fleets | ahead |
+|-----------|------|----------------|--------|-------|
+| 8 | 2 | new | 1 | 2 |
+| 5 | 5 | 5 > 2 → new | 2 | 5 |
+| 1 | 2.25 | 2.25 ≤ 5 → joins | 2 | 5 |
+
+### Complexity
+- **Time:** O(n log n). Because positions are distinct and below `target`, a counting sort over positions would make it O(n + target).
+- **Space:** O(n)
+
 ## Explain
-**Time** O(n log n) for the sort, **space** O(n). You only need the slowest arrival time seen so far — a stack of times works the same way.
+Either approach is fine. Explain the key insight, "merge iff my solo time ≤ the time of the fleet ahead", and why you sort by position, not by time. The stack version shows the monotonic structure: fleet times increase from the front car backwards. To avoid floating point, compare `(target − p1) · s2` with `(target − p2) · s1` using 64-bit integers.

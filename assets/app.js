@@ -1,0 +1,510 @@
+/* dotnet-path — learner site. Data: data/roadmap.json (what to learn) + data/progress.json (what is done). */
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const DAY = 86400000;
+  const REVISION_GAPS = [1, 3, 7, 14, 30, 60, 120];
+  const DIFF = { E: 'Easy', M: 'Medium', H: 'Hard' };
+  const STATUS = {
+    todo: { label: 'Not started', cls: 's-todo', icon: 'circle' },
+    doing: { label: 'In progress', cls: 's-doing', icon: 'progress' },
+    done: { label: 'Completed', cls: 's-done', icon: 'circle-check' },
+  };
+  const PSTATUS = {
+    todo: { label: 'To do', cls: 's-todo', icon: 'circle' },
+    solved: { label: 'Solved', cls: 's-done', icon: 'circle-check' },
+    revisit: { label: 'Revisit', cls: 's-revisit', icon: 'repeat' },
+  };
+
+  let RM, PR;
+  const topics = []; // flat list
+  const topicByKey = {};
+  const problems = []; // flat list
+  const problemById = {};
+
+  const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const parseDate = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const fmtDate = (s) => s ? parseDate(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+  const isoDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const relDays = (d) => { const n = Math.round((d - today()) / DAY); if (n === 0) return 'today'; if (n === 1) return 'tomorrow'; if (n === -1) return 'yesterday'; return n < 0 ? `${-n} days ago` : `in ${n} days`; };
+  const slugify = (t) => t.toLowerCase().replace(/[^a-z0-9 -]/g, '').trim().replace(/\s+/g, '-').replace(/-+/g, '-');
+  const hue = (t) => `var(--hue-${t.hue})`;
+
+  /* ---------- data ---------- */
+  async function load() {
+    const bust = `?v=${Date.now()}`;
+    const [rm, pr] = await Promise.all([
+      fetch('data/roadmap.json' + bust).then((r) => r.json()),
+      fetch('data/progress.json' + bust).then((r) => r.json()),
+    ]);
+    RM = rm; PR = pr;
+    PR.topics ||= {}; PR.problems ||= {}; PR.log ||= [];
+    RM.tracks.forEach((track, ti) => {
+      track.index = ti;
+      track.topics.forEach((t, i) => {
+        t.track = track; t.key = `${track.id}/${t.id}`; t.index = i;
+        t.problems = (t.problems || []).map(([id, title, d, slug]) => {
+          const p = { id: `lc-${id}`, num: id, title, diff: d, slug: slug || slugify(title), topic: t, track };
+          problems.push(p); problemById[p.id] = p; return p;
+        });
+        topics.push(t); topicByKey[t.key] = t;
+      });
+    });
+  }
+
+  const tStatus = (t) => PR.topics[t.key]?.status || 'todo';
+  const pStatus = (p) => PR.problems[p.id]?.status || 'todo';
+  const lcUrl = (p) => `https://leetcode.com/problems/${p.slug}/`;
+
+  function trackStats(track) {
+    const ts = track.topics;
+    const done = ts.filter((t) => tStatus(t) === 'done').length;
+    const doing = ts.filter((t) => tStatus(t) === 'doing').length;
+    const ps = ts.flatMap((t) => t.problems);
+    const solved = ps.filter((p) => pStatus(p) !== 'todo').length;
+    return { total: ts.length, done, doing, pTotal: ps.length, solved, pct: ts.length ? Math.round((done / ts.length) * 100) : 0 };
+  }
+  function overall() {
+    const done = topics.filter((t) => tStatus(t) === 'done').length;
+    const doing = topics.filter((t) => tStatus(t) === 'doing').length;
+    const solved = problems.filter((p) => pStatus(p) !== 'todo').length;
+    return { total: topics.length, done, doing, solved, pTotal: problems.length, pct: Math.round((done / topics.length) * 100) };
+  }
+
+  // Spaced repetition: next revision = last touch + gap[number of revisions so far]
+  function nextRevision(t) {
+    const s = PR.topics[t.key];
+    if (!s || s.status !== 'done' || !s.completed) return null;
+    const revs = s.revisions || [];
+    const last = revs.length ? revs[revs.length - 1] : s.completed;
+    const gap = REVISION_GAPS[Math.min(revs.length, REVISION_GAPS.length - 1)];
+    return new Date(parseDate(last).getTime() + gap * DAY);
+  }
+  const dueTopics = () => topics.map((t) => ({ t, due: nextRevision(t) })).filter((x) => x.due && x.due <= today()).sort((a, b) => a.due - b.due);
+  const upcomingTopics = (days) => topics.map((t) => ({ t, due: nextRevision(t) })).filter((x) => x.due && x.due > today() && x.due - today() <= days * DAY).sort((a, b) => a.due - b.due);
+
+  function activityDates() {
+    const m = {};
+    const add = (d) => { if (d) m[d] = (m[d] || 0) + 1; };
+    PR.log.forEach((l) => add(l.date));
+    Object.values(PR.topics).forEach((s) => { add(s.started); add(s.completed); (s.revisions || []).forEach(add); });
+    Object.values(PR.problems).forEach((s) => { add(s.date); (s.revisions || []).forEach(add); });
+    return m;
+  }
+  function streak(act) {
+    let n = 0; let d = today();
+    if (!act[isoDate(d)]) d = new Date(d.getTime() - DAY);
+    while (act[isoDate(d)]) { n++; d = new Date(d.getTime() - DAY); }
+    return n;
+  }
+  function nextUp() {
+    const doing = topics.filter((t) => tStatus(t) === 'doing');
+    if (doing.length) return doing.slice(0, 4);
+    const out = [];
+    for (const track of RM.tracks) {
+      if (track.optional) continue;
+      const t = track.topics.find((x) => tStatus(x) === 'todo');
+      if (t) out.push(t);
+      if (out.length >= 4) break;
+    }
+    return out;
+  }
+
+  /* ---------- small renderers ---------- */
+  const pill = (s, map = STATUS) => `<span class="pill ${map[s].cls}"><i class="ti ti-${map[s].icon}"></i>${map[s].label}</span>`;
+  const diffPill = (d) => `<span class="pill d-${d}">${DIFF[d]}</span>`;
+  const trackIcon = (track, size) => `<span class="track-icon" style="background:${hue(track)}${size ? `;width:${size}px;height:${size}px` : ''}"><i class="ti ti-${track.icon}"></i></span>`;
+  const bar = (s) => `<div class="bar"><span class="d" style="width:${(s.done / s.total) * 100}%"></span><span class="p" style="width:${(s.doing / s.total) * 100}%"></span></div>`;
+  const topicStatusIcon = (s) => s === 'done' ? `<i class="ti ti-circle-check-filled ic" style="color:var(--done)"></i>` : s === 'doing' ? `<i class="ti ti-progress ic" style="color:var(--doing)"></i>` : `<i class="ti ti-circle ic" style="color:var(--text-3)"></i>`;
+
+  function topicRow(t, right = '') {
+    return `<a class="list-item" href="#/topic/${t.key}">${topicStatusIcon(tStatus(t))}<div class="grow"><div class="title">${esc(t.title)}</div><div class="tiny muted">${esc(t.track.title)}</div></div>${right || pill(tStatus(t))}</a>`;
+  }
+
+  /* ---------- sidebar ---------- */
+  function renderSide(route) {
+    const due = dueTopics().length + problems.filter((p) => pStatus(p) === 'revisit').length;
+    const nav = [
+      ['', 'layout-dashboard', 'Dashboard'],
+      ['roadmap', 'route', 'Roadmap'],
+      ['problems', 'code', 'Problems'],
+      ['revise', 'repeat', 'Revision', due],
+      ['journal', 'notebook', 'Journal'],
+    ];
+    const cur = route[0] || '';
+    $('#side').innerHTML = `
+      <a class="brand" href="#/"><span class="logo">.N</span>${esc(RM.title)}</a>
+      <nav class="nav">${nav.map(([r, ic, label, n]) => `<a href="#/${r}" class="${cur === r ? 'active' : ''}"><i class="ti ti-${ic}"></i>${label}${n ? `<span class="count">${n}</span>` : ''}</a>`).join('')}</nav>
+      <div class="side-label">Tracks</div>
+      ${RM.tracks.map((tr) => { const s = trackStats(tr); const active = (cur === 'track' && route[1] === tr.id) || (cur === 'topic' && route[1] === tr.id); return `
+        <a class="side-track ${active ? 'active' : ''}" href="#/track/${tr.id}">
+          <div class="row"><i class="ti ti-${tr.icon}" style="color:${hue(tr)}"></i>${esc(tr.title)}<span class="pct">${s.done}/${s.total}</span></div>
+          <div class="mini-bar"><span style="width:${s.pct}%;background:${hue(tr)}"></span></div>
+        </a>`; }).join('')}
+      <div class="side-foot">Started ${fmtDate(PR.started)}<br>Progress is updated from <code>data/progress.json</code>.</div>`;
+  }
+
+  /* ---------- pages ---------- */
+  function pageDashboard() {
+    const o = overall();
+    const act = activityDates();
+    const due = dueTopics();
+    const revisitProblems = problems.filter((p) => pStatus(p) === 'revisit');
+    const up = nextUp();
+    const recent = [...PR.log].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+    const days = Math.max(1, Math.round((today() - parseDate(PR.started)) / DAY) + 1);
+    const week = Math.min(RM.weeks, Math.ceil(days / 7));
+    return `
+    <div class="card hero">
+      <div class="ring" style="--p:${o.pct}"><div><b>${o.pct}%</b><span>complete</span></div></div>
+      <div>
+        <h1>Your road to .NET developer</h1>
+        <p class="muted" style="margin:0 0 12px">Week ${week} of ${RM.weeks} · ${o.done} of ${o.total} topics done · ${o.solved} of ${o.pTotal} problems solved</p>
+        <div class="row wrap">
+          ${up[0] ? `<a class="btn primary" href="#/topic/${up[0].key}"><i class="ti ti-player-play"></i>${tStatus(up[0]) === 'doing' ? 'Continue' : 'Start'}: ${esc(up[0].title)}</a>` : ''}
+          <a class="btn" href="#/roadmap"><i class="ti ti-route"></i>View roadmap</a>
+          ${due.length ? `<a class="btn" href="#/revise"><i class="ti ti-repeat"></i>${due.length} due for revision</a>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="grid g4 mt">
+      <div class="stat"><div class="label"><i class="ti ti-circle-check"></i>Topics completed</div><div class="value">${o.done}<span class="muted small"> / ${o.total}</span></div><div class="sub">${o.doing} in progress</div></div>
+      <div class="stat"><div class="label"><i class="ti ti-code"></i>Problems solved</div><div class="value">${o.solved}<span class="muted small"> / ${o.pTotal}</span></div><div class="sub">LeetCode + SQL</div></div>
+      <div class="stat"><div class="label"><i class="ti ti-flame"></i>Day streak</div><div class="value">${streak(act)}</div><div class="sub">${Object.keys(act).length} active days total</div></div>
+      <div class="stat"><div class="label"><i class="ti ti-repeat"></i>Due for revision</div><div class="value">${due.length + revisitProblems.length}</div><div class="sub">${upcomingTopics(7).length} more this week</div></div>
+    </div>
+
+    <div class="grid g2 mt">
+      <div class="card"><h3><i class="ti ti-player-play"></i>Up next</h3><div class="list">${up.map((t) => topicRow(t)).join('') || '<div class="empty">Everything is done. Time for mock interviews.</div>'}</div></div>
+      <div class="card"><h3><i class="ti ti-repeat"></i>Revise today</h3><div class="list">${due.slice(0, 5).map(({ t, due: d }) => topicRow(t, `<span class="pill s-revisit">due ${relDays(d)}</span>`)).join('') || '<div class="empty"><i class="ti ti-mood-smile"></i>Nothing due. Completed topics come back here on a 1, 3, 7, 14, 30 day schedule.</div>'}</div></div>
+    </div>
+
+    <div class="card mt"><h3><i class="ti ti-calendar-stats"></i>Activity</h3>${heatmap(act)}</div>
+
+    <h2 class="mt">Tracks</h2>
+    <div class="grid g3">${RM.tracks.map((tr) => { const s = trackStats(tr); return `
+      <a class="track-card" href="#/track/${tr.id}">
+        <div class="row">${trackIcon(tr)}<div><div style="font-weight:600">${esc(tr.title)}</div><div class="tiny muted">${esc(tr.weeks)}</div></div></div>
+        <div style="margin-top:14px">${bar(s)}</div>
+        <div class="bar-label"><span>${s.done}/${s.total} topics</span><span>${s.pTotal ? `${s.solved}/${s.pTotal} problems` : `${s.pct}%`}</span></div>
+      </a>`; }).join('')}</div>
+
+    <div class="card mt"><h3><i class="ti ti-notebook"></i>Recent activity</h3><div class="list">${recent.map((l) => `<div class="list-item"><i class="ti ti-point-filled" style="color:var(--accent)"></i><div class="grow">${esc(l.text)}</div><span class="tiny muted">${fmtDate(l.date)}</span></div>`).join('')}</div><div class="mt-s"><a href="#/journal" class="small">Open journal</a></div></div>`;
+  }
+
+  function heatmap(act) {
+    const weeks = 26; const end = today();
+    const start = new Date(end.getTime() - (weeks * 7 - 1) * DAY - end.getDay() * DAY);
+    let cells = '';
+    for (let d = new Date(start); d <= end; d = new Date(d.getTime() + DAY)) {
+      const n = act[isoDate(d)] || 0;
+      const l = n === 0 ? 0 : n < 2 ? 1 : n < 4 ? 2 : 3;
+      cells += `<span data-l="${l}" title="${isoDate(d)}: ${n} activit${n === 1 ? 'y' : 'ies'}"></span>`;
+    }
+    return `<div class="heat">${cells}</div><div class="tiny muted mt-s">Last 6 months · each square is a day</div>`;
+  }
+
+  function pageRoadmap(q) {
+    const f = q.get('status') || 'all';
+    const chips = [['all', 'All'], ['todo', 'Not started'], ['doing', 'In progress'], ['done', 'Completed']];
+    return `
+    <div class="row wrap" style="justify-content:space-between;margin-bottom:22px">
+      <div><h1>Roadmap</h1><p class="muted" style="margin:0">${RM.tracks.length} tracks · ${topics.length} topics · ${problems.length} practice problems · about ${RM.weeks} weeks</p></div>
+      <div class="filters">${chips.map(([k, l]) => `<a class="chip ${f === k ? 'on' : ''}" href="#/roadmap?status=${k}">${l}</a>`).join('')}</div>
+    </div>
+    ${RM.tracks.map((tr) => { const s = trackStats(tr); const ts = tr.topics.filter((t) => f === 'all' || tStatus(t) === f); if (!ts.length) return ''; return `
+      <section class="rm-track">
+        <div class="rm-head">${trackIcon(tr)}<div><h2><a href="#/track/${tr.id}" style="color:inherit">${esc(tr.title)}</a>${tr.optional ? ' <span class="pill s-todo">optional</span>' : ''}</h2><div class="small muted">${esc(tr.weeks)} · ${s.done}/${s.total} done · ${esc(tr.why)}</div></div></div>
+        <div class="rm-topics">${ts.map((t) => { const st = tStatus(t); return `
+          <a class="rm-topic ${st}" href="#/topic/${t.key}">${topicStatusIcon(st)}<div><div>${esc(t.title)}</div><div class="meta">${t.problems.length ? `${t.problems.filter((p) => pStatus(p) !== 'todo').length}/${t.problems.length} problems` : esc(STATUS[st].label)}</div></div></a>`; }).join('')}</div>
+      </section>`; }).join('')}`;
+  }
+
+  function pageTrack(id) {
+    const tr = RM.tracks.find((x) => x.id === id);
+    if (!tr) return notFound();
+    const s = trackStats(tr);
+    return `
+    <div class="crumbs"><a href="#/roadmap">Roadmap</a><i class="ti ti-chevron-right"></i>${esc(tr.title)}</div>
+    <div class="card hero">
+      ${trackIcon(tr, 64)}
+      <div style="flex:1">
+        <h1>${esc(tr.title)}</h1>
+        <p class="muted" style="margin:0 0 12px">${esc(tr.why)} · ${esc(tr.weeks)}</p>
+        ${bar(s)}<div class="bar-label"><span>${s.done} completed · ${s.doing} in progress · ${s.total - s.done - s.doing} not started</span><span>${s.pTotal ? `${s.solved}/${s.pTotal} problems` : ''}</span></div>
+      </div>
+    </div>
+    <div class="card mt"><div class="table-wrap"><table class="table">
+      <thead><tr><th style="width:36px">#</th><th>Topic</th><th>Problems</th><th>Status</th><th>Next revision</th></tr></thead>
+      <tbody>${tr.topics.map((t, i) => { const st = tStatus(t); const nr = nextRevision(t); return `
+        <tr><td class="muted">${i + 1}</td><td><a href="#/topic/${t.key}" style="font-weight:500">${esc(t.title)}</a><div class="tiny muted">${esc(t.summary)}</div></td>
+        <td class="small">${t.problems.length ? `${t.problems.filter((p) => pStatus(p) !== 'todo').length}/${t.problems.length}` : '<span class="muted">—</span>'}</td>
+        <td>${pill(st)}</td><td class="small">${nr ? `<span class="${nr <= today() ? '' : 'muted'}">${relDays(nr)}</span>` : '<span class="muted">—</span>'}</td></tr>`; }).join('')}</tbody>
+    </table></div></div>`;
+  }
+
+  async function pageTopic(trackId, topicId) {
+    const t = topicByKey[`${trackId}/${topicId}`];
+    if (!t) return notFound();
+    const tr = t.track; const st = tStatus(t); const s = PR.topics[t.key] || {};
+    const learned = new Set(s.learned || []);
+    const all = st === 'done';
+    const nr = nextRevision(t);
+    const flat = topics; const idx = flat.indexOf(t);
+    const prev = flat[idx - 1]; const next = flat[idx + 1];
+    const notes = await fetchText(`content/${t.key}.md`);
+    const solvedCount = t.problems.filter((p) => pStatus(p) !== 'todo').length;
+    const kind = tr.id === 'sql' ? 'sql' : (tr.id === 'csharp' || tr.id === 'dsa') ? 'csharp' : null;
+
+    setTimeout(() => {
+      if (t.visual && window.Visuals?.[t.visual]) window.Visuals[t.visual]($('#visual'));
+      if (kind === 'sql') window.Playground.sql($('#pg'), { title: 'Practice database', hint: 'Try the examples from the notes here. Tables: Employees, Departments, Projects, EmployeeProjects, Customers, Orders.' });
+      if (kind === 'csharp') window.Playground.csharp($('#pg'), { title: 'C# scratchpad', code: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n` });
+    });
+
+    return `
+    <div class="crumbs"><a href="#/roadmap">Roadmap</a><i class="ti ti-chevron-right"></i><a href="#/track/${tr.id}">${esc(tr.title)}</a><i class="ti ti-chevron-right"></i>${esc(t.title)}</div>
+    <div class="topic-head">${trackIcon(tr, 48)}<div style="flex:1"><h1>${esc(t.title)}</h1><div class="row wrap">${pill(st)}
+      ${s.started ? `<span class="tiny muted">Started ${fmtDate(s.started)}</span>` : ''}
+      ${s.completed ? `<span class="tiny muted">· Completed ${fmtDate(s.completed)}</span>` : ''}
+      ${s.revisions?.length ? `<span class="tiny muted">· Revised ${s.revisions.length}×</span>` : ''}
+      ${nr ? `<span class="pill ${nr <= today() ? 's-revisit' : 's-todo'}"><i class="ti ti-repeat"></i>Revise ${relDays(nr)}</span>` : ''}
+    </div></div></div>
+    <p class="muted" style="font-size:16px">${esc(t.summary)}</p>
+
+    <div class="layout-2 mt">
+      <div class="stack" style="min-width:0">
+        ${t.visual ? `<div class="card"><h3><i class="ti ti-eye"></i>See it</h3><div id="visual"></div></div>` : ''}
+        <div class="card"><h3><i class="ti ti-notes"></i>Notes</h3>
+          ${notes ? `<div class="prose" id="notes">${renderMd(notes)}</div>` : `<div class="empty"><i class="ti ti-pencil"></i>Notes appear here once you study this topic. Each session adds a short explanation and a worked example for every concept.</div>`}
+        </div>
+        ${kind ? `<div id="pg"></div>` : ''}
+        ${t.problems.length ? `<div class="card"><h3><i class="ti ti-code"></i>Practice problems <span class="tiny muted" style="font-weight:400">${solvedCount}/${t.problems.length} solved</span></h3>${problemTable(t.problems, false)}</div>` : ''}
+      </div>
+      <aside class="aside-sticky">
+        <div class="card"><h3><i class="ti ti-list-check"></i>What you'll learn</h3>
+          <ul class="learn">${t.learn.map((l) => { const ok = all || learned.has(l); return `<li class="${ok ? 'ok' : ''}"><i class="ti ti-${ok ? 'circle-check-filled' : 'circle'}"></i>${esc(l)}</li>`; }).join('')}</ul></div>
+        ${t.qa?.length ? `<div class="card"><h3><i class="ti ti-message-question"></i>Interview questions</h3><ul class="qa">${t.qa.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}
+        <div class="card small"><div class="row" style="justify-content:space-between">
+          ${prev ? `<a href="#/topic/${prev.key}"><i class="ti ti-arrow-left"></i> ${esc(prev.title)}</a>` : '<span></span>'}
+          ${next ? `<a href="#/topic/${next.key}" style="text-align:right">${esc(next.title)} <i class="ti ti-arrow-right"></i></a>` : ''}
+        </div></div>
+      </aside>
+    </div>`;
+  }
+
+  function problemTable(list, showTopic) {
+    return `<div class="table-wrap"><table class="table">
+      <thead><tr><th style="width:64px">#</th><th>Problem</th>${showTopic ? '<th>Topic</th>' : ''}<th>Level</th><th>Status</th><th></th></tr></thead>
+      <tbody>${list.map((p) => { const ps = pStatus(p); const s = PR.problems[p.id]; return `
+        <tr><td class="muted">${esc(p.num)}</td>
+        <td><a href="#/problem/${p.id}" style="font-weight:500">${esc(p.title)}</a>${s?.note ? `<div class="tiny muted">${esc(s.note)}</div>` : ''}</td>
+        ${showTopic ? `<td class="small"><a href="#/topic/${p.topic.key}" class="muted">${esc(p.topic.title)}</a></td>` : ''}
+        <td>${diffPill(p.diff)}</td><td>${pill(ps, PSTATUS)}</td>
+        <td style="text-align:right;white-space:nowrap"><a class="btn ghost" href="${lcUrl(p)}" target="_blank" rel="noopener" title="Open on LeetCode"><i class="ti ti-external-link"></i>LeetCode</a></td></tr>`; }).join('')}</tbody></table></div>`;
+  }
+
+  function pageProblems(q) {
+    const tr = q.get('track') || 'all'; const d = q.get('diff') || 'all'; const s = q.get('status') || 'all';
+    const list = problems.filter((p) => (tr === 'all' || p.track.id === tr) && (d === 'all' || p.diff === d) && (s === 'all' || pStatus(p) === s));
+    const set = (k, v) => { const n = new URLSearchParams(q); n.set(k, v); return `#/problems?${n}`; };
+    const tracksWith = RM.tracks.filter((x) => x.topics.some((t) => t.problems.length));
+    return `
+    <h1>Problems</h1>
+    <p class="muted">${problems.filter((p) => pStatus(p) !== 'todo').length} of ${problems.length} solved. Each solved problem links to your saved solution with a short note.</p>
+    <div class="card"><div class="row wrap" style="gap:16px;margin-bottom:12px">
+      <div class="filters"><a class="chip ${tr === 'all' ? 'on' : ''}" href="${set('track', 'all')}">All tracks</a>${tracksWith.map((x) => `<a class="chip ${tr === x.id ? 'on' : ''}" href="${set('track', x.id)}">${esc(x.title.split(' ')[0])}</a>`).join('')}</div>
+      <div class="filters">${['all', 'E', 'M', 'H'].map((k) => `<a class="chip ${d === k ? 'on' : ''}" href="${set('diff', k)}">${k === 'all' ? 'Any level' : DIFF[k]}</a>`).join('')}</div>
+      <div class="filters">${['all', 'todo', 'solved', 'revisit'].map((k) => `<a class="chip ${s === k ? 'on' : ''}" href="${set('status', k)}">${k === 'all' ? 'Any status' : PSTATUS[k].label}</a>`).join('')}</div>
+    </div>${list.length ? problemTable(list, true) : '<div class="empty">No problems match these filters.</div>'}</div>`;
+  }
+
+  async function pageProblem(id) {
+    const p = problemById[id];
+    if (!p) return notFound();
+    const s = PR.problems[p.id] || {};
+    const ps = pStatus(p);
+    const kind = p.track.id === 'sql' ? 'sql' : 'csharp';
+    const file = s.file ? await fetchText(s.file) : null;
+    const parsed = file ? parseSolution(file) : null;
+    setTimeout(() => {
+      if (!parsed) return;
+      if (kind === 'sql') window.Playground.sql($('#pg'), { title: 'Solve it again', setup: parsed.setup, solution: parsed.solution, hint: 'Write your query, run it, then check it against the saved solution.', blank: true });
+      else window.Playground.csharp($('#pg'), { title: 'Solve it again', code: parsed.starter || '// Write your solution here\n', solution: parsed.solution });
+    });
+    const nb = p.topic.problems; const i = nb.indexOf(p);
+    return `
+    <div class="crumbs"><a href="#/problems">Problems</a><i class="ti ti-chevron-right"></i><a href="#/topic/${p.topic.key}">${esc(p.topic.title)}</a><i class="ti ti-chevron-right"></i>${esc(p.num)}</div>
+    <h1>${esc(p.num)}. ${esc(p.title)}</h1>
+    <div class="row wrap">${diffPill(p.diff)}${pill(ps, PSTATUS)}${s.date ? `<span class="tiny muted">Solved ${fmtDate(s.date)}</span>` : ''}
+      <a class="btn" href="${lcUrl(p)}" target="_blank" rel="noopener" style="margin-left:auto"><i class="ti ti-external-link"></i>Open on LeetCode</a></div>
+    <div class="stack mt">
+      ${parsed ? `
+        ${parsed.note || s.note ? `<div class="card"><h3><i class="ti ti-bulb"></i>Key idea</h3><div class="prose">${renderMd(parsed.note || s.note)}</div></div>` : ''}
+        <div id="pg"></div>
+        ${parsed.explain ? `<div class="card"><h3><i class="ti ti-notes"></i>Explanation</h3><div class="prose">${renderMd(parsed.explain)}</div></div>` : ''}
+        <div class="small muted">Saved at <code>${esc(s.file)}</code></div>`
+      : `<div class="card"><div class="empty"><i class="ti ti-lock-open"></i>Not solved yet. Solve it on LeetCode or in a study session — the solution, a short note and a replay editor will show up here.</div></div>`}
+      <div class="row" style="justify-content:space-between">
+        ${nb[i - 1] ? `<a href="#/problem/${nb[i - 1].id}"><i class="ti ti-arrow-left"></i> ${esc(nb[i - 1].title)}</a>` : '<span></span>'}
+        ${nb[i + 1] ? `<a href="#/problem/${nb[i + 1].id}">${esc(nb[i + 1].title)} <i class="ti ti-arrow-right"></i></a>` : ''}
+      </div>
+    </div>`;
+  }
+
+  // Solution files use markers: "-- @setup", "-- @solution", "// @starter", "// @solution"; header lines "-- note:" / "// note:"
+  function parseSolution(txt) {
+    const out = { note: '', explain: '', setup: '', starter: '', solution: '' };
+    let cur = 'head';
+    const buf = { head: [], setup: [], starter: [], solution: [], explain: [] };
+    for (const line of txt.split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:--|\/\/)\s*@(setup|starter|solution|explain)\s*$/);
+      if (m) { cur = m[1]; continue; }
+      buf[cur].push(line);
+    }
+    const notes = buf.head.map((l) => l.replace(/^\s*(--|\/\/)\s?/, '')).filter((l) => !/^title:/i.test(l));
+    out.note = notes.map((l) => l.replace(/^note:\s*/i, '')).join('\n').trim();
+    out.explain = buf.explain.map((l) => l.replace(/^\s*(--|\/\/)\s?/, '')).join('\n').trim();
+    out.setup = buf.setup.join('\n').trim();
+    out.starter = buf.starter.join('\n').trim();
+    out.solution = buf.solution.join('\n').trim();
+    if (!out.solution && !out.setup && !out.starter) out.solution = txt.trim();
+    return out;
+  }
+
+  function pageRevise() {
+    const due = dueTopics();
+    const up = upcomingTopics(14);
+    const rp = problems.filter((p) => pStatus(p) === 'revisit');
+    const solved = problems.filter((p) => pStatus(p) === 'solved');
+    return `
+    <h1>Revision</h1>
+    <p class="muted">Completed topics come back on a 1 → 3 → 7 → 14 → 30 → 60 day schedule. Tell Claude "I revised X" and the next date moves out.</p>
+    <div class="grid g2">
+      <div class="card"><h3><i class="ti ti-alarm"></i>Due now</h3><div class="list">${due.map(({ t, due: d }) => topicRow(t, `<span class="pill s-revisit">due ${relDays(d)}</span>`)).join('') || '<div class="empty"><i class="ti ti-mood-smile"></i>Nothing due right now.</div>'}</div></div>
+      <div class="card"><h3><i class="ti ti-calendar"></i>Coming up (14 days)</h3><div class="list">${up.map(({ t, due: d }) => topicRow(t, `<span class="tiny muted">${relDays(d)}</span>`)).join('') || '<div class="empty">Nothing scheduled yet.</div>'}</div></div>
+    </div>
+    <div class="card mt"><h3><i class="ti ti-repeat"></i>Problems marked to revisit</h3>${rp.length ? problemTable(rp, true) : '<div class="empty">No problems flagged. Problems you found tricky get flagged here.</div>'}</div>
+    <div class="card mt"><h3><i class="ti ti-dice-5"></i>Random re-solve</h3>
+      ${solved.length + rp.length ? `<p class="muted small">Pick a random problem you already solved and try it again from scratch.</p><button class="btn primary" id="randomBtn"><i class="ti ti-dice-5"></i>Give me one</button>` : '<div class="empty">Solve a few problems first, then this picks one at random for you to redo.</div>'}
+    </div>`;
+  }
+
+  function pageJournal() {
+    const log = [...PR.log].sort((a, b) => b.date.localeCompare(a.date));
+    const byDate = {};
+    log.forEach((l) => (byDate[l.date] ||= []).push(l));
+    return `<h1>Journal</h1><p class="muted">Every study session, in order.</p>
+    ${Object.entries(byDate).map(([d, items]) => `<div class="card mt-s"><div class="tiny muted" style="margin-bottom:6px">${fmtDate(d)}</div>${items.map((l) => `<div class="row" style="align-items:flex-start;padding:3px 0"><i class="ti ti-point-filled" style="color:var(--accent);margin-top:4px"></i><div>${esc(l.text)}${l.links ? `<div class="tiny">${l.links.map((k) => topicByKey[k] ? `<a href="#/topic/${k}">${esc(topicByKey[k].title)}</a>` : problemById[k] ? `<a href="#/problem/${k}">${esc(problemById[k].title)}</a>` : '').join(' · ')}</div>` : ''}</div></div>`).join('')}</div>`).join('')}`;
+  }
+
+  const notFound = () => `<div class="card"><h2>Page not found</h2><p><a href="#/">Back to dashboard</a></p></div>`;
+
+  /* ---------- helpers ---------- */
+  const textCache = {};
+  async function fetchText(path) {
+    if (path in textCache) return textCache[path];
+    try { const r = await fetch(path + `?v=${Date.now()}`); textCache[path] = r.ok ? await r.text() : null; } catch { textCache[path] = null; }
+    return textCache[path];
+  }
+  function renderMd(md) {
+    const html = window.marked ? window.marked.parse(md, { mangle: false, headerIds: true }) : `<pre>${esc(md)}</pre>`;
+    return html;
+  }
+  function enhanceProse(root) {
+    root.querySelectorAll('.prose pre code').forEach((el) => {
+      if (window.hljs) { try { window.hljs.highlightElement(el); } catch {} }
+      const pre = el.parentElement;
+      if (pre.querySelector('.copy-btn')) return;
+      const b = document.createElement('button'); b.className = 'copy-btn'; b.textContent = 'Copy';
+      b.onclick = () => { navigator.clipboard?.writeText(el.innerText); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1200); };
+      pre.appendChild(b);
+      // SQL snippets get a "Try it" button that sends them to the playground
+      if (el.className.includes('language-sql') && $('#pg')) {
+        const tb = document.createElement('button'); tb.className = 'copy-btn'; tb.style.right = '64px'; tb.textContent = 'Try it';
+        tb.onclick = () => { window.Playground.load?.(el.innerText); $('#pg').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+        pre.appendChild(tb);
+      }
+    });
+  }
+  window.toast = (msg) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 1800); };
+
+  /* ---------- search ---------- */
+  function setupSearch() {
+    const input = $('#search'); const box = $('#searchResults');
+    let sel = 0; let items = [];
+    const run = () => {
+      const q = input.value.trim().toLowerCase();
+      if (!q) { box.classList.remove('open'); return; }
+      const ts = topics.filter((t) => (t.title + ' ' + t.summary + ' ' + t.learn.join(' ')).toLowerCase().includes(q)).slice(0, 8).map((t) => ({ href: `#/topic/${t.key}`, html: `${topicStatusIcon(tStatus(t))}${esc(t.title)}<span class="kind">${esc(t.track.title)}</span>` }));
+      const ps = problems.filter((p) => (p.num + ' ' + p.title).toLowerCase().includes(q)).slice(0, 8).map((p) => ({ href: `#/problem/${p.id}`, html: `<i class="ti ti-code"></i>${esc(p.num)}. ${esc(p.title)}<span class="kind">${DIFF[p.diff]}</span>` }));
+      items = [...ts, ...ps]; sel = 0;
+      box.innerHTML = items.length ? items.map((it, i) => `<a href="${it.href}" class="${i === sel ? 'sel' : ''}">${it.html}</a>`).join('') : '<div class="empty">No matches</div>';
+      box.classList.add('open');
+    };
+    input.addEventListener('input', run);
+    input.addEventListener('keydown', (e) => {
+      if (!items.length) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; box.querySelectorAll('a').forEach((a, i) => a.classList.toggle('sel', i === sel)); }
+      if (e.key === 'Enter') { location.hash = items[sel].href; input.value = ''; box.classList.remove('open'); input.blur(); }
+      if (e.key === 'Escape') { box.classList.remove('open'); input.blur(); }
+    });
+    box.addEventListener('click', () => { input.value = ''; box.classList.remove('open'); });
+    document.addEventListener('click', (e) => { if (!e.target.closest('.search')) box.classList.remove('open'); });
+    document.addEventListener('keydown', (e) => { if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && !document.activeElement.closest('.CodeMirror')) { e.preventDefault(); input.focus(); } });
+  }
+
+  /* ---------- router ---------- */
+  async function route() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    const [path, qs] = raw.split('?');
+    const parts = path.split('/').filter(Boolean);
+    const q = new URLSearchParams(qs || '');
+    renderSide(parts);
+    $('#side').classList.remove('open');
+    let html;
+    switch (parts[0]) {
+      case undefined: html = pageDashboard(); break;
+      case 'roadmap': html = pageRoadmap(q); break;
+      case 'track': html = pageTrack(parts[1]); break;
+      case 'topic': html = await pageTopic(parts[1], parts[2]); break;
+      case 'problems': html = pageProblems(q); break;
+      case 'problem': html = await pageProblem(parts[1]); break;
+      case 'revise': html = pageRevise(); break;
+      case 'journal': html = pageJournal(); break;
+      default: html = notFound();
+    }
+    const view = $('#view');
+    view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
+    view.innerHTML = html;
+    enhanceProse(view);
+    const rb = $('#randomBtn');
+    if (rb) rb.onclick = () => { const pool = problems.filter((p) => pStatus(p) !== 'todo'); location.hash = `#/problem/${pool[Math.floor(Math.random() * pool.length)].id}`; };
+    const titleBit = view.querySelector('h1')?.textContent;
+    document.title = titleBit && parts[0] ? `${titleBit} · ${RM.title}` : RM.title;
+    window.scrollTo(0, 0);
+  }
+
+  function setupTheme() {
+    const btn = $('#themeBtn');
+    const isDark = () => document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    const paint = () => { btn.innerHTML = `<i class="ti ti-${isDark() ? 'sun' : 'moon'}"></i>`; };
+    btn.onclick = () => { const t = isDark() ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch {} paint(); };
+    paint();
+  }
+
+  async function start() {
+    setupTheme();
+    $('#menuBtn').onclick = () => $('#side').classList.toggle('open');
+    try { await load(); } catch (e) {
+      $('#view').innerHTML = `<div class="card"><h2>Could not load data</h2><p class="muted">Open this site through a web server (GitHub Pages, or <code>node tools/serve.js</code> locally), not as a file.</p><pre>${esc(e.message)}</pre></div>`;
+      return;
+    }
+    $('#updated').textContent = `Updated ${fmtDate(PR.updated)}`;
+    setupSearch();
+    window.addEventListener('hashchange', route);
+    route();
+  }
+  start();
+})();

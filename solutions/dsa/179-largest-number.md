@@ -1,17 +1,43 @@
 # 179. Largest Number
 note: Sort numbers as strings with the rule "a before b if a+b > b+a", then join (and turn "000" into "0").
+tags: Array, String, Greedy, Sorting
 
 ## Problem
-Arrange a list of non-negative integers so that, written side by side, they form the largest possible number. Return it as a string.
+Given a list of non-negative integers, arrange them so that concatenating them forms the **largest possible number**. Return it as a string, since it can be far larger than any integer type.
+
+## Examples
+**Example 1**
+```text
+Input:  nums = [10,2]
+Output: "210"
+```
+
+**Example 2**
+```text
+Input:  nums = [3,30,34,5,9]
+Output: "9534330"
+```
+Note that 3 must come before 30, because "330" > "303".
+
+**Example 3**
+```text
+Input:  nums = [0,0]
+Output: "0"
+```
+Not "00".
+
+## Constraints
+- 1 ≤ nums.length ≤ 100
+- 0 ≤ nums[i] ≤ 10^9
 
 ## Hint 1
-Sorting by numeric value fails: 9 should come before 30 even though 30 is bigger.
+Sorting by numeric value fails (10 before 2 is wrong), and so does plain string order in some cases (`"3"` vs `"30"`).
 
 ## Hint 2
-Compare two numbers by which concatenation is bigger: does "9"+"30" beat "30"+"9"?
+Decide the order of just **two** numbers `a` and `b`: which concatenation is larger, `ab` or `ba`?
 
 ## Hint 3
-Sort with that comparator and join. If the first item is "0", every item is 0 — return "0".
+Sort the numbers as strings with the comparer "a goes first if a + b > b + a", join them, and if the result starts with `'0'`, return `"0"`.
 
 ## Starter
 ```csharp
@@ -36,11 +62,89 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `Solution().largestNumber([10, 2])` => `"210"`
+- `Solution().largestNumber([3, 30, 34, 5, 9])` => `"9534330"`
+- `Solution().largestNumber([0, 0])` => `"0"`
+- `Solution().largestNumber([1])` => `"1"`
+- `Solution().largestNumber([432, 43243])` => `"43243432"`
+
+## Understanding
+It's a sorting problem where the hard part is the **comparer**. The pairwise rule `a + b > b + a` is consistent (transitive), which is what makes sorting with it valid. The all-zeros case is the classic edge.
+
+## Approach 1: Try every order
+### Intuition
+Generate every permutation, concatenate, and keep the largest (comparing equal-length strings lexicographically). It's correct but O(n!·n), so only for tiny inputs; it's here to check your intuition.
+
 ```csharp
 public class Solution {
     public string LargestNumber(int[] nums) {
-        var s = nums.Select(n => n.ToString()).ToArray();
+        var s = nums.Select(x => x.ToString()).ToArray();
+        string best = null;
+        void Permute(int i) {
+            if (i == s.Length) {
+                var cand = string.Concat(s);
+                if (best == null || string.CompareOrdinal(cand, best) > 0) best = cand;
+                return;
+            }
+            for (int j = i; j < s.Length; j++) {
+                (s[i], s[j]) = (s[j], s[i]);
+                Permute(i + 1);
+                (s[i], s[j]) = (s[j], s[i]);
+            }
+        }
+        Permute(0);
+        return best[0] == '0' ? "0" : best;
+    }
+}
+```
+
+```java
+class Solution {
+    private String best;
+    public String largestNumber(int[] nums) {
+        String[] s = new String[nums.length];
+        for (int i = 0; i < nums.length; i++) s[i] = String.valueOf(nums[i]);
+        best = null;
+        permute(s, 0);
+        return best.charAt(0) == '0' ? "0" : best;
+    }
+    private void permute(String[] s, int i) {
+        if (i == s.length) {
+            String cand = String.join("", s);
+            if (best == null || cand.compareTo(best) > 0) best = cand;
+            return;
+        }
+        for (int j = i; j < s.length; j++) {
+            String t = s[i]; s[i] = s[j]; s[j] = t;
+            permute(s, i + 1);
+            t = s[i]; s[i] = s[j]; s[j] = t;
+        }
+    }
+}
+```
+
+```python
+class Solution:
+    def largestNumber(self, nums: List[int]) -> str:
+        best = max(''.join(p) for p in itertools.permutations(map(str, nums)))
+        return '0' if best[0] == '0' else best
+```
+
+### Complexity
+- **Time:** O(n! · L), where L is the total number of digits.
+- **Space:** O(n + L)
+
+## Approach 2: Sort with the concatenation comparer
+### Algorithm
+1. Convert every number to a string.
+2. Sort with `compare(a, b) = (b + a) vs (a + b)` so that `a` comes first when `a + b` is bigger.
+3. Join; if the first character is `'0'`, return `"0"`.
+
+```csharp
+public class Solution {
+    public string LargestNumber(int[] nums) {
+        var s = nums.Select(x => x.ToString()).ToArray();
         Array.Sort(s, (a, b) => string.CompareOrdinal(b + a, a + b));
         return s[0] == "0" ? "0" : string.Concat(s);
     }
@@ -61,10 +165,23 @@ class Solution {
 ```python
 class Solution:
     def largestNumber(self, nums: List[int]) -> str:
-        s = [str(n) for n in nums]
-        s.sort(key=functools.cmp_to_key(lambda a, b: (b + a > a + b) - (b + a < a + b)))
-        return "0" if s[0] == "0" else "".join(s)
+        s = list(map(str, nums))
+        s.sort(key=functools.cmp_to_key(lambda a, b: (a + b < b + a) - (a + b > b + a)))
+        return '0' if s[0] == '0' else ''.join(s)
 ```
 
+### Dry run — `[3, 30, 34, 5, 9]`
+| pair | ab vs ba | order |
+|------|----------|-------|
+| 3, 30 | "330" > "303" | 3 first |
+| 34, 3 | "343" > "334" | 34 first |
+| 9, 5 | "95" > "59" | 9 first |
+
+Sorted: 9, 5, 34, 3, 30 → **"9534330"**
+
+### Complexity
+- **Time:** O(n log n · L), where each comparison costs O(L) for the string lengths.
+- **Space:** O(n · L)
+
 ## Explain
-**Time** O(n log n · L) where L is the digit length, **space** O(n · L). The comparator is transitive, so sorting with it is valid.
+Give Approach 2 and justify the comparer: if `ab > ba` then `a` must come before `b` in an optimal answer (an exchange argument), and the relation is transitive, so sorting is valid. Don't forget the all-zero case. Note the comparer uses ordinal string comparison, which is fine because `a + b` and `b + a` have the same length.

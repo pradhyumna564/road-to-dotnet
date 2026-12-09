@@ -30,6 +30,7 @@
   /* ================= C# ================= */
   R('csharp/value-reference', {
     title: 'Stack, heap and references', lang: 'csharp',
+    about: "Where value types and reference types live in memory, and what copying a variable really copies.",
     code: `int a = 5;
 int b = a;            // copies the VALUE
 b = 10;               // a is still 5
@@ -62,6 +63,7 @@ p2 = new Point { X = 7 };       // p2 now points elsewhere`,
 
   R('csharp/collections', {
     title: 'How a Dictionary finds keys', lang: 'csharp',
+    about: "How a Dictionary hashes a key to a bucket, and handles two keys landing in the same bucket.",
     code: `var d = new Dictionary<string, int>();
 d["apple"] = 3;     // hash(key) % buckets → bucket index
 d["kiwi"]  = 7;
@@ -91,6 +93,7 @@ int n = d["plum"];  // hash again → jump to the bucket → compare keys`,
 
   R('csharp/linq', {
     title: 'Deferred execution pipeline', lang: 'csharp',
+    about: "How a LINQ query runs lazily: nothing happens until you enumerate it, then each item flows through Where and Select one at a time.",
     code: `var query = nums
     .Where(n => n % 2 == 0)    // nothing runs yet!
     .Select(n => n * 10)
@@ -128,6 +131,7 @@ foreach (var x in query)        // pulling starts here
 
   R('csharp/async-await', {
     title: 'Threads with and without await', lang: 'csharp',
+    about: "What a thread does while it waits for I/O: blocked with .Result, or released to do other work with await.",
     options: { label: 'Code', values: ['async / await', 'Blocking (sync)'] },
     code: (o) => o === 'async / await' ? `public async Task<IActionResult> Get(int id) {
     var order = await db.Orders.FindAsync(id); // thread goes back to the pool
@@ -170,6 +174,7 @@ foreach (var x in query)        // pulling starts here
 
   R('csharp/memory-gc', {
     title: 'Generational garbage collection', lang: 'csharp',
+    about: "How the .NET garbage collector cleans short-lived objects in Gen 0 and promotes survivors to Gen 1 and Gen 2.",
     code: `// most objects die young → collect the young area often
 var temp = new StringBuilder();    // short-lived → dies in Gen 0
 _cache = new List<Order>();        // long-lived → promoted to Gen 2
@@ -202,6 +207,7 @@ _cache = new List<Order>();        // long-lived → promoted to Gen 2
 
   R('csharp/multithreading', {
     title: 'Race condition vs lock', lang: 'csharp',
+    about: "Two threads updating one counter: without a lock updates get lost, with a lock they take turns.",
     options: { label: 'Version', values: ['No lock (race)', 'With lock'] },
     code: (o) => o === 'With lock' ? `private readonly object _gate = new();
 // both threads run:
@@ -240,6 +246,7 @@ count++;     // really three steps:
 
   R('csharp/exceptions', {
     title: 'Stack unwinding', lang: 'csharp',
+    about: "How an exception travels up the call stack until a catch block handles it, running finally blocks on the way.",
     code: `void Main() {
     try { A(); }
     catch (InvalidOperationException ex) { Log(ex); }  // handled here
@@ -271,6 +278,7 @@ void C() { throw new InvalidOperationException("boom"); }`,
 
   R('csharp/delegates-events', {
     title: 'Events and subscribers', lang: 'csharp',
+    about: "How an event calls every subscribed handler in order, and what happens when one unsubscribes.",
     code: `public event EventHandler<Order>? OrderPlaced;
 
 shop.OrderPlaced += email.Send;      // subscribe
@@ -301,6 +309,7 @@ shop.OrderPlaced -= audit.Log;       // unsubscribe (avoid memory leaks)`,
   /* ================= .NET ================= */
   R('dotnet/middleware', {
     title: 'Request pipeline', lang: 'csharp',
+    about: "How an HTTP request passes through each ASP.NET Core middleware and the response comes back through them in reverse.",
     options: { label: 'Request', values: ['Valid token', 'No token → 401'] },
     code: `var app = builder.Build();
 app.UseExceptionHandler("/error");   // outermost: catches what's below
@@ -337,6 +346,7 @@ app.Run();`,
 
   R('dotnet/dependency-injection', {
     title: 'Service lifetimes', lang: 'csharp',
+    about: "Which instance you get from dependency injection for Singleton, Scoped and Transient services across requests.",
     code: `builder.Services.AddSingleton<IClock, Clock>();     // one for the whole app
 builder.Services.AddScoped<AppDbContext>();         // one per HTTP request
 builder.Services.AddTransient<IEmailBuilder, EmailBuilder>(); // new every time
@@ -368,6 +378,7 @@ builder.Services.AddTransient<IEmailBuilder, EmailBuilder>(); // new every time
 
   R('dotnet/efcore-advanced', {
     title: 'N+1 queries vs Include', lang: 'csharp',
+    about: "Why loading related data in a loop sends one query per row, and how Include fetches it in one query.",
     options: { label: 'Code', values: ['N+1 (lazy loop)', 'Include (one query)'] },
     code: (o) => o.startsWith('N+1') ? `var blogs = db.Blogs.ToList();          // 1 query
 foreach (var b in blogs)
@@ -396,6 +407,7 @@ foreach (var b in blogs)
 
   const CACHE = {
     title: 'Cache-aside pattern', lang: 'csharp',
+    about: "Read from the cache first; on a miss, load from the database and store the result in the cache.",
     code: `public async Task<Product> Get(int id) {
     var key = $"product:{id}";
     var p = await cache.GetAsync<Product>(key);
@@ -421,6 +433,7 @@ foreach (var b in blogs)
 
   R('dotnet/http-resilience', {
     title: 'Retry and circuit breaker', lang: 'csharp',
+    about: "Retries absorb brief failures; a circuit breaker stops calling a service that keeps failing, then tests it again later.",
     options: { label: 'Scenario', values: ['Retry with backoff', 'Circuit breaker'] },
     code: `builder.Services.AddHttpClient<PaymentsClient>()
     .AddStandardResilienceHandler();
@@ -450,6 +463,7 @@ foreach (var b in blogs)
 
   R('dotnet/auth', {
     title: 'JWT login and API call', lang: 'csharp',
+    about: "Logging in returns a signed JWT; each API call sends it and the server checks the signature without a database lookup.",
     code: `// 1. login: check the password, issue a signed token
 var token = new JwtSecurityToken(issuer, audience,
     claims: new[] { new Claim("sub", user.Id), new Claim("role", "admin") },
@@ -476,6 +490,7 @@ builder.Services.AddAuthentication().AddJwtBearer();  // validates signature, ex
   /* ================= system design ================= */
   R('design/load-balancing', {
     title: 'Load balancing algorithms', lang: 'csharp',
+    about: "How round robin, least connections and other strategies spread requests across servers.",
     options: { label: 'Algorithm', values: ['Round robin', 'Least connections'] },
     code: (o) => o === 'Round robin' ? `// next server in turn, ignoring how busy it is
 int next = Interlocked.Increment(ref _i) % servers.Length;
@@ -504,6 +519,7 @@ return servers.MinBy(s => s.ActiveConnections);`,
 
   const MSG = {
     title: 'Queue with retries and dead-letter', lang: 'csharp',
+    about: "Messages wait in a queue for workers; failed ones are retried, and ones that keep failing go to a dead-letter queue.",
     code: `// producer
 await sender.SendMessageAsync(new ServiceBusMessage(orderJson));
 
@@ -539,6 +555,7 @@ processor.ProcessMessageAsync += async args => {
 
   R('design/databases', {
     title: 'Sharding by key', lang: 'csharp',
+    about: "How a shard key decides which database server stores each row.",
     code: `int ShardFor(int userId) => userId % 3;     // hash/mod routing
 
 // lookup by the shard key → one shard
@@ -565,6 +582,7 @@ var hits = shards.SelectMany(s => s.Users.Where(u => u.City == "Pune"));`,
 
   R('design/case-rate-limiter', {
     title: 'Token bucket', lang: 'csharp',
+    about: "A rate limiter: tokens refill at a steady rate, and each request spends one or is rejected.",
     code: `builder.Services.AddRateLimiter(o => o.AddTokenBucketLimiter("api", b => {
     b.TokenLimit = 4;                          // bucket size (burst)
     b.TokensPerPeriod = 1;                     // refill rate
@@ -593,6 +611,7 @@ var hits = shards.SelectMany(s => s.Users.Where(u => u.City == "Pune"));`,
 
   R('design/case-url-shortener', {
     title: 'Base62 short codes', lang: 'csharp',
+    about: "Turns a numeric ID into a short code of letters and digits, the core of a URL shortener.",
     code: `const string Alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 string Encode(long id) {
     var sb = new StringBuilder();
@@ -623,6 +642,7 @@ string Encode(long id) {
   /* ================= foundations ================= */
   R('foundations/how-web-works', {
     title: 'What happens when you open a URL', lang: 'csharp',
+    about: "The steps from typing a URL to seeing the page: DNS, TCP and TLS, the HTTP request, then the response.",
     code: `// you type https://shop.example.com/products
 // 1. DNS:   name → IP address
 // 2. TCP:   3-way handshake (SYN, SYN-ACK, ACK)
@@ -649,6 +669,7 @@ string Encode(long id) {
 
   R('foundations/git', {
     title: 'Merge vs rebase', lang: 'csharp',
+    about: "How merge joins two branches with a merge commit, while rebase replays your commits on top for a straight history.",
     options: { label: 'Command', values: ['git merge', 'git rebase'] },
     code: (o) => o === 'git merge' ? `git switch main
 git merge feature      # new merge commit with two parents

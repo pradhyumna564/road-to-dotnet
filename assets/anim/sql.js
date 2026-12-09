@@ -35,6 +35,7 @@
   /* ---------------- rdbms basics: keys ---------------- */
   R('sql/rdbms-basics', {
     title: 'Primary and foreign keys', lang: 'sql',
+    about: "How a primary key identifies each row and a foreign key points at a row in another table.",
     code: `CREATE TABLE Customers (
   id   INT PRIMARY KEY,           -- unique + not null
   name NVARCHAR(50) NOT NULL,
@@ -72,6 +73,7 @@ INSERT INTO Customers VALUES (1, 'Dev', 'Goa'); -- id 1 taken`,
   /* ---------------- select basics: logical order ---------------- */
   R('sql/select-basics', {
     title: 'How SELECT really runs', lang: 'sql',
+    about: "The order SQL actually evaluates a query: FROM, WHERE, SELECT, ORDER BY, and so on.",
     code: `SELECT TOP (3) name, salary   -- ⑤ pick columns  ⑥ keep 3
 FROM Employees                -- ① get the rows
 WHERE salary > 55000          -- ② filter rows
@@ -99,6 +101,7 @@ ${t} JOIN Departments d
     ON e.dept_id = d.id;`;
   R('sql/joins', {
     title: 'Join row by row', lang: 'sql',
+    about: "Matches rows of two tables one pair at a time to show what INNER, LEFT and other joins return.",
     options: { label: 'Join type', values: ['INNER', 'LEFT', 'RIGHT', 'FULL'] },
     code: (o) => JOIN_SQL(o),
     run(_, type) {
@@ -136,6 +139,7 @@ ${t} JOIN Departments d
   /* ---------------- aggregates: GROUP BY ---------------- */
   R('sql/aggregates', {
     title: 'GROUP BY and HAVING', lang: 'sql',
+    about: "Groups rows, computes an aggregate per group, then filters the groups with HAVING.",
     code: `SELECT dept, COUNT(*) AS cnt, AVG(salary) AS avg_sal
 FROM Employees
 GROUP BY dept               -- one bucket per dept
@@ -164,6 +168,7 @@ ORDER BY avg_sal DESC;`,
   /* ---------------- subqueries: correlated ---------------- */
   R('sql/subqueries', {
     title: 'Correlated subquery', lang: 'sql',
+    about: "Re-runs the inner query once for every row of the outer query.",
     code: `-- employees who earn more than their department's average
 SELECT e.name, e.dept, e.salary
 FROM Employees e
@@ -196,6 +201,7 @@ WHERE e.salary > (
   /* ---------------- CTEs: recursive ---------------- */
   R('sql/ctes', {
     title: 'Recursive CTE (org chart)', lang: 'sql',
+    about: "Builds a reporting chain level by level with a recursive CTE.",
     code: `WITH Chain AS (
     SELECT id, name, 0 AS lvl            -- anchor: the boss
     FROM Employees WHERE manager_id IS NULL
@@ -238,6 +244,7 @@ SELECT * FROM Chain ORDER BY lvl;`,
   };
   R('sql/window-functions', {
     title: 'Window functions', lang: 'sql',
+    about: "Computes a value for every row over its partition without collapsing the rows the way GROUP BY does.",
     options: { label: 'Function', values: Object.keys(WF) },
     code: (o) => `SELECT name, dept, salary,\n       ${WF[o]}\nFROM Employees;`,
     run(_, fn) {
@@ -267,6 +274,7 @@ SELECT * FROM Chain ORDER BY lvl;`,
   /* ---------------- normalization ---------------- */
   R('sql/normalization', {
     title: 'Split a messy table', lang: 'sql',
+    about: "Normalizes a table with repeated data into separate Customers, Products and Orders tables.",
     code: `-- before: one wide table, customer facts repeated
 -- OrderLines(order_id, customer, city, product, price)
 
@@ -301,6 +309,7 @@ CREATE TABLE Orders    (order_id INT PRIMARY KEY,
   /* ---------------- indexes: scan vs seek ---------------- */
   R('sql/indexes', {
     title: 'Table scan vs index seek', lang: 'sql',
+    about: "Compares reading every row (a scan) with jumping straight to the row through an index (a seek).",
     options: { label: 'Access path', values: ['Index seek', 'Table scan (no index)'] },
     code: (o) => o === 'Index seek' ? `CREATE INDEX IX_Customers_Id ON Customers(id);
 
@@ -336,6 +345,7 @@ SELECT name FROM Customers WHERE id = 50;
   /* ---------------- transactions ---------------- */
   R('sql/transactions', {
     title: 'Commit and rollback', lang: 'sql',
+    about: "How a transaction's changes stay private until COMMIT, and disappear on ROLLBACK.",
     options: { label: 'Scenario', values: ['Success → COMMIT', 'Error → ROLLBACK'] },
     code: `BEGIN TRANSACTION;
 UPDATE Accounts SET balance = balance - 500 WHERE id = 'A';

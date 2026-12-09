@@ -7,6 +7,7 @@
   /* ---------------- complexity ---------------- */
   R('dsa/complexity', {
     title: 'How work grows with n', lang: 'csharp',
+    about: "How many steps O(1), O(log n), O(n), O(n log n) and O(n²) code take as the input grows.",
     code: `// O(1): same work for any n
 int first = arr[0];
 
@@ -41,6 +42,7 @@ for (int i = 0; i < n; i++)
   /* ---------------- arrays & hashing: Two Sum ---------------- */
   R('dsa/arrays-hashing', {
     title: 'Two Sum with a hash map', lang: 'csharp',
+    about: "Solves Two Sum: find two numbers that add up to the target, remembering each number you have seen in a hash map so one pass is enough.",
     code: `var seen = new Dictionary<int, int>(); // value → index
 for (int i = 0; i < nums.Length; i++) {
     int need = target - nums[i];
@@ -76,6 +78,7 @@ return Array.Empty<int>();`,
   /* ---------------- prefix sum ---------------- */
   R('dsa/prefix-sum', {
     title: 'Prefix sums and range queries', lang: 'csharp',
+    about: "Builds a prefix-sum array, then answers \"sum of nums[l..r]\" with one subtraction instead of a loop.",
     code: `int[] p = new int[nums.Length + 1];
 for (int i = 0; i < nums.Length; i++)
     p[i + 1] = p[i] + nums[i];
@@ -107,6 +110,7 @@ int Sum(int l, int r) => p[r + 1] - p[l];`,
   /* ---------------- two pointers ---------------- */
   R('dsa/two-pointers', {
     title: 'Two Sum II (sorted array)', lang: 'csharp',
+    about: "Solves Two Sum II: in a sorted array, move a left and a right pointer towards each other until the pair hits the target.",
     code: `int l = 0, r = nums.Length - 1;
 while (l < r) {
     int sum = nums[l] + nums[r];
@@ -139,6 +143,7 @@ return Array.Empty<int>();`,
   /* ---------------- sliding window ---------------- */
   R('dsa/sliding-window', {
     title: 'Longest substring without repeats', lang: 'csharp',
+    about: "Solves Longest Substring Without Repeating Characters: the window grows to the right and its left edge jumps past a repeated letter.",
     code: `var seen = new HashSet<char>();
 int left = 0, best = 0;
 for (int right = 0; right < s.Length; right++) {
@@ -175,6 +180,7 @@ return best;`,
   /* ---------------- stack: valid parentheses ---------------- */
   R('dsa/stack', {
     title: 'Valid parentheses', lang: 'csharp',
+    about: "Solves Valid Parentheses: openers go on a stack, and each closer must match the bracket on top.",
     code: `var stack = new Stack<char>();
 foreach (char c in s) {
     if (c is '(' or '[' or '{') { stack.Push(c); continue; }
@@ -214,6 +220,7 @@ return stack.Count == 0;                    // leftovers = unclosed`,
   /* ---------------- binary search ---------------- */
   R('dsa/binary-search', {
     title: 'Binary search', lang: 'csharp',
+    about: "Finds a target in a sorted array by checking the middle and throwing away the half that cannot contain it.",
     code: `int lo = 0, hi = nums.Length - 1;
 while (lo <= hi) {
     int mid = lo + (hi - lo) / 2;          // avoids overflow
@@ -246,6 +253,7 @@ return -1;`,
   /* ---------------- linked list: reverse ---------------- */
   R('dsa/linked-list', {
     title: 'Reverse a linked list', lang: 'csharp',
+    about: "Reverses a linked list in place by turning each next pointer around with prev / curr / next.",
     code: `ListNode prev = null, curr = head;
 while (curr != null) {
     ListNode next = curr.next;  // save the rest of the list
@@ -281,6 +289,7 @@ return prev;                    // new head`,
   /* ---------------- recursion: fibonacci call tree ---------------- */
   R('dsa/recursion', {
     title: 'Fibonacci call tree', lang: 'csharp',
+    about: "Shows the recursive calls fib(n) makes, and how memoization stops it from repeating the same calls.",
     options: { label: 'Version', values: ['Plain recursion', 'With memo'] },
     code: (o) => o === 'With memo' ? `int Fib(int n) {
     if (n <= 1) return n;                          // base case
@@ -360,6 +369,7 @@ return prev;                    // new head`,
   };
   R('dsa/sorting', {
     title: 'Sorting algorithms', lang: 'csharp',
+    about: "Runs a sorting algorithm on your numbers step by step, comparing and swapping elements. Pick the algorithm from the menu.",
     options: { label: 'Algorithm', values: Object.keys(SORT_CODE) },
     code: (o) => SORT_CODE[o],
     input: { label: 'values', value: '38,27,43,3,9,82,10', hint: 'up to 10 numbers, 1–99' },
@@ -486,6 +496,7 @@ while (q.Count > 0) {
   };
   R('dsa/trees', {
     title: 'Binary search tree', lang: 'csharp',
+    about: "Inserts values into a binary search tree and searches it: go left when smaller, right when bigger.",
     options: { label: 'Show', values: Object.keys(BST_CODE) },
     code: (o) => BST_CODE[o],
     input: { label: 'insert order', value: '50,30,70,20,40,60,80,35', hint: 'up to 12 distinct numbers' },
@@ -537,6 +548,7 @@ while (q.Count > 0) {
   /* ---------------- heap ---------------- */
   R('dsa/heap', {
     title: 'Min-heap: push and pop', lang: 'csharp',
+    about: "Pushes values into a min-heap (bubble up) and pops the smallest (sift down), keeping the heap order.",
     code: `// array layout: children of i are 2i+1 and 2i+2
 void Push(int v) {
     a.Add(v); int i = a.Count - 1;
@@ -584,6 +596,7 @@ int Pop() {
   /* ---------------- backtracking: subsets ---------------- */
   R('dsa/backtracking', {
     title: 'Subsets (choose / explore / un-choose)', lang: 'csharp',
+    about: "Generates every subset with backtracking: choose an element, explore, then undo the choice.",
     code: `void Backtrack(int start, List<int> path) {
     result.Add(new List<int>(path));             // every path is a subset
     for (int i = start; i < nums.Length; i++) {
@@ -627,6 +640,7 @@ int Pop() {
   /* ---------------- tries ---------------- */
   R('dsa/tries', {
     title: 'Trie insert and prefix search', lang: 'csharp',
+    about: "Inserts words into a trie letter by letter, then checks whether a prefix exists.",
     code: `class Node { public Dictionary<char, Node> Kids = new(); public bool End; }
 
 void Insert(string w) {
@@ -681,6 +695,7 @@ bool StartsWith(string p) {
   /* ---------------- graphs: islands + BFS ---------------- */
   R('dsa/graphs', {
     title: 'Number of islands (DFS)', lang: 'csharp',
+    about: "Solves Number of Islands: scan the grid, and each time you find unvisited land, flood-fill the whole island with DFS.",
     code: `int count = 0;
 for (int r = 0; r < rows; r++)
     for (int c = 0; c < cols; c++)
@@ -716,6 +731,7 @@ void Sink(int r, int c) {
   const GE = [['A', 'B'], ['A', 'C'], ['B', 'D'], ['C', 'D'], ['B', 'E'], ['D', 'F'], ['E', 'G'], ['F', 'G']];
   R('dsa/graphs', {
     title: 'Breadth-first search', lang: 'csharp',
+    about: "Explores a graph level by level from a start node using a queue, which gives the shortest path in unweighted graphs.",
     code: `var dist = new Dictionary<char, int> { [start] = 0 };
 var q = new Queue<char>();
 q.Enqueue(start);
@@ -756,6 +772,7 @@ while (q.Count > 0) {
   const DE = [['A', 'B', 4], ['A', 'C', 2], ['B', 'C', 1], ['B', 'D', 5], ['C', 'E', 10], ['C', 'D', 8], ['D', 'E', 2], ['D', 'F', 6], ['E', 'F', 3]];
   R('dsa/advanced-graphs', {
     title: "Dijkstra's shortest paths", lang: 'csharp',
+    about: "Finds the shortest distance from a start node to every node in a weighted graph, always expanding the closest node next.",
     code: `var dist = nodes.ToDictionary(n => n, n => int.MaxValue);
 dist[src] = 0;
 var pq = new PriorityQueue<char, int>();
@@ -797,6 +814,7 @@ while (pq.TryDequeue(out var u, out var d)) {
   /* ---------------- dp 1d: house robber ---------------- */
   R('dsa/dp-1d', {
     title: 'House robber', lang: 'csharp',
+    about: "Solves House Robber with 1D dynamic programming: at each house, take it plus the best two back, or skip it.",
     code: `// dp[i] = best loot using houses 0..i
 dp[0] = nums[0];
 dp[1] = Math.Max(nums[0], nums[1]);
@@ -830,6 +848,7 @@ return dp[n - 1];`,
   /* ---------------- dp 2d: LCS ---------------- */
   R('dsa/dp-2d', {
     title: 'Longest common subsequence', lang: 'csharp',
+    about: "Fills the 2D DP table for Longest Common Subsequence cell by cell, then reads the answer from the corner.",
     code: `int[,] dp = new int[m + 1, n + 1];
 for (int i = 1; i <= m; i++)
     for (int j = 1; j <= n; j++)
@@ -864,6 +883,7 @@ return dp[m, n];`,
   /* ---------------- greedy: Kadane ---------------- */
   R('dsa/greedy', {
     title: "Maximum subarray (Kadane)", lang: 'csharp',
+    about: "Solves Maximum Subarray with Kadane's algorithm: extend the current run or restart it, whichever is bigger.",
     code: `int cur = nums[0], best = nums[0];
 for (int i = 1; i < nums.Length; i++) {
     // greedy choice: extend the run, or start fresh here?
@@ -894,6 +914,7 @@ return best;`,
   /* ---------------- intervals: merge ---------------- */
   R('dsa/intervals', {
     title: 'Merge intervals', lang: 'csharp',
+    about: "Sorts intervals by start, then merges each one into the last if they overlap.",
     code: `intervals.Sort((a, b) => a[0].CompareTo(b[0]));   // by start
 var res = new List<int[]> { intervals[0] };
 foreach (var cur in intervals.Skip(1)) {
@@ -932,6 +953,7 @@ foreach (var cur in intervals.Skip(1)) {
   /* ---------------- math & matrix: rotate ---------------- */
   R('dsa/math-matrix', {
     title: 'Rotate a matrix 90°', lang: 'csharp',
+    about: "Rotates a square matrix 90° clockwise in place: transpose it, then reverse each row.",
     options: { label: 'Size', values: ['3 × 3', '4 × 4'] },
     code: `// 1. transpose: swap across the main diagonal
 for (int i = 0; i < n; i++)
@@ -957,6 +979,7 @@ foreach (var row in m) Array.Reverse(row);
   /* ---------------- bit manipulation: XOR ---------------- */
   R('dsa/bit-manipulation', {
     title: 'Single number with XOR', lang: 'csharp',
+    about: "Finds the number that appears once by XOR-ing everything: pairs cancel to 0.",
     code: `int x = 0;
 foreach (int n in nums)
     x ^= n;          // a ^ a = 0, a ^ 0 = a

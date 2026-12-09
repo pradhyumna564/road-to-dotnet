@@ -122,6 +122,8 @@
   }
 
   /* ---------- sidebar ---------- */
+  // "All tracks" in course mode only swaps the sidebar to the full list; the open page stays until you pick something.
+  let sideBrowseAll = false;
   function renderSide(route) {
     const due = dueTopics().length + problems.filter((p) => pStatus(p) === 'revisit').length;
     const nav = [
@@ -134,12 +136,12 @@
     const cur = route[0] || '';
     // Course mode: inside a track, the sidebar becomes that track's lesson list
     const courseTrack = (cur === 'track' || cur === 'topic') && RM.tracks.find((x) => x.id === route[1]);
-    if (courseTrack) {
+    if (courseTrack && !sideBrowseAll) {
       const tr = courseTrack; const s = trackStats(tr);
       const activeKey = cur === 'topic' ? `${route[1]}/${route[2]}` : null;
       $('#side').innerHTML = `
         <a class="brand" href="#/"><span class="logo">.N</span>${esc(RM.title)}</a>
-        <div class="course-back"><a href="#/roadmap"><i class="ti ti-arrow-left"></i>All tracks</a><a href="#/" title="Dashboard"><i class="ti ti-layout-dashboard"></i></a></div>
+        <div class="course-back"><a href="javascript:void 0" id="sideAll" title="Show all tracks (this page stays open)"><i class="ti ti-arrow-left"></i>All tracks</a><a href="#/" title="Dashboard"><i class="ti ti-layout-dashboard"></i></a></div>
         <a class="course-head ${cur === 'track' ? 'active' : ''}" href="#/track/${tr.id}">
           ${trackIcon(tr, 36)}<div class="grow"><div class="course-title">${esc(tr.title)}</div><div class="tiny muted">${s.done}/${s.total} lessons · ${s.pct}%</div></div>
         </a>
@@ -150,10 +152,12 @@
           </a></li>`; }).join('')}</ol>
         <div class="side-foot">${tr.optional ? 'Optional track · ' : ''}${esc(tr.weeks)}</div>`;
       setTimeout(() => $('#side .lesson.active')?.scrollIntoView({ block: 'nearest' }));
+      $('#sideAll').onclick = () => { sideBrowseAll = true; renderSide(route); $('#side').scrollTop = 0; };
       return;
     }
     $('#side').innerHTML = `
       <a class="brand" href="#/"><span class="logo">.N</span>${esc(RM.title)}</a>
+      ${courseTrack ? `<div class="course-back"><a href="javascript:void 0" id="sideBack" title="Back to this track's lessons"><i class="ti ti-arrow-left"></i>${esc(courseTrack.title)} lessons</a></div>` : ''}
       <nav class="nav">${nav.map(([r, ic, label, n]) => `<a href="#/${r}" class="${cur === r ? 'active' : ''}"><i class="ti ti-${ic}"></i>${label}${n ? `<span class="count">${n}</span>` : ''}</a>`).join('')}</nav>
       <div class="side-label">Tracks</div>
       ${RM.tracks.map((tr) => { const s = trackStats(tr); const active = (cur === 'track' && route[1] === tr.id) || (cur === 'topic' && route[1] === tr.id); return `
@@ -162,6 +166,7 @@
           <div class="mini-bar"><span style="width:${s.pct}%;background:${hue(tr)}"></span></div>
         </a>`; }).join('')}
       <div class="side-foot">Started ${fmtDate(PR.started)}<br>Progress is updated from <code>data/progress.json</code>.</div>`;
+    if (courseTrack) $('#sideBack').onclick = () => { sideBrowseAll = false; renderSide(route); };
   }
 
   /* ---------- pages ---------- */
@@ -319,7 +324,12 @@
     const kind = tr.id === 'sql' ? 'sql' : (tr.id === 'csharp' || tr.id === 'dsa') ? 'csharp' : null;
 
     setTimeout(() => {
-      if (hasAnim) window.Anim.mount($('#anim'), t.key);
+      if (hasAnim) {
+        // Show the animation after the lesson's first section, once the idea has been explained
+        const secondH2 = document.querySelectorAll('#notes > h2')[1];
+        if (secondH2) secondH2.before($('#animCard'));
+        window.Anim.mount($('#anim'), t.key);
+      }
       buildToc();
       if (t.visual && window.Visuals?.[t.visual]) window.Visuals[t.visual]($('#visual'));
       if (kind === 'sql') window.Playground.sql($('#pg'), { title: 'Practice database', hint: 'Try the examples from the notes here. Tables: Employees, Departments, Projects, EmployeeProjects, Customers, Orders.' });
@@ -347,10 +357,10 @@
       ${nr ? `<span class="pill ${nr <= today() ? 's-revisit' : 's-todo'}"><i class="ti ti-repeat"></i>Revise ${relDays(nr)}</span>` : ''}
     </div></div></div>
     <p class="muted" style="font-size:16px">${esc(t.summary)}</p>
-    ${hasAnim ? `<div class="card mt"><h3><i class="ti ti-player-play"></i>Watch it step by step <span class="tiny muted" style="font-weight:400;margin-left:auto">Space = play/pause · ← → = step · edit the input and Run</span></h3><div id="anim"></div></div>` : ''}
-
     <div class="layout-2 mt">
       <div class="stack" style="min-width:0">
+        ${hasAnim ? `<div class="card anim-card" id="animCard"><h3><i class="ti ti-player-play"></i>See it in action</h3><div id="anim"></div>
+          <p class="tiny muted anim-help">Press <i class="ti ti-player-play-filled"></i> to play, or step with ← →. Change the input and press Run to try your own example.</p></div>` : ''}
         ${t.visual ? `<div class="card"><h3><i class="ti ti-eye"></i>See it</h3><div id="visual"></div></div>` : ''}
         <div class="card"><h3><i class="ti ti-notes"></i>Notes ${st === 'done' ? '' : '<span class="tiny muted" style="font-weight:400;margin-left:auto">Starter notes, refined as you study</span>'}</h3>
           ${notes ? `<div class="prose" id="notes">${renderMd(notes)}</div>` : `<div class="empty"><i class="ti ti-pencil"></i>Notes appear here once you study this topic. Each session adds a short explanation and a worked example for every concept.</div>`}
@@ -690,6 +700,7 @@
     const [path, qs] = raw.split('?');
     const parts = path.split('/').filter(Boolean);
     const q = new URLSearchParams(qs || '');
+    sideBrowseAll = false;                 // picking anything goes back to normal sidebar behaviour
     renderSide(parts);
     $('#side').classList.remove('open');
     let html;

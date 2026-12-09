@@ -427,7 +427,17 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 .anim-code .cl.on { background: var(--accent-bg); border-left-color: var(--accent); }
 .anim-code .ln { flex: none; width: 30px; text-align: right; padding-right: 10px; color: var(--text-3); user-select: none; }
 .anim-code .cx { white-space: pre-wrap; overflow-wrap: anywhere; padding-left: 1.5em; text-indent: -1.5em; }
-.anim-msg { margin-top: 12px; min-height: 46px; padding: 10px 14px; border-radius: 10px; background: var(--accent-bg); color: var(--text); font-size: 14px; }
+.anim-about { margin: 0 0 12px; font-size: 14px; line-height: 1.55; color: var(--text-2); }
+.anim-about b { color: var(--text); }
+.anim-help { margin: 10px 0 0; }
+.anim-help .ti { font-size: 12px; }
+/* the card can sit inside the lesson notes — keep the notes' prose styles out of it */
+.prose .anim-card { margin: 1.6em 0; font-size: 14px; line-height: 1.5; border: 1px solid var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.prose .anim-card h3 { margin-top: 0; }
+.prose .anim-card pre.anim-code { padding: 8px 0; line-height: 1.55; border-radius: 10px; }
+.prose .anim-card p { margin: 0 0 12px; }
+.prose .anim-card .anim-help { margin: 10px 0 0; }
+.anim-msg { margin-bottom: 12px; min-height: 46px; padding: 10px 14px; border-radius: 10px; background: var(--accent-bg); color: var(--text); font-size: 14px; }
 .anim-msg code { background: var(--panel); padding: 1px 5px; border-radius: 4px; }
 .anim-ctl { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
 .anim-ctl .icon-btn.play { background: var(--accent); color: #fff; border-color: var(--accent); }

@@ -131,15 +131,16 @@
     let inputStr = spec.input?.value ?? '';
     let frames = [], i = 0, playing = false, timer = null, speed = +(localStorage.getItem('anim:speed') || 1);
     host.innerHTML = `
+      ${spec.about ? `<p class="anim-about"><b>${esc(spec.title)}.</b> ${esc(spec.about)}</p>` : ''}
       ${spec.input || spec.options ? `<div class="anim-in">
         ${spec.input ? `<label>${esc(spec.input.label)}<input class="anim-input" spellcheck="false" value="${esc(inputStr)}" placeholder="${esc(spec.input.hint || '')}"></label><button class="btn anim-go"><i class="ti ti-player-play"></i>Run</button>` : ''}
         ${spec.options ? `<label>${esc(spec.options.label)}<select class="anim-opt">${spec.options.values.map((v) => `<option>${esc(v)}</option>`).join('')}</select></label>` : ''}
         <span class="anim-err"></span></div>` : ''}
+      <div class="anim-msg"></div>
       <div class="anim-body">
         <div class="anim-stage-wrap"><div class="anim-stage"></div><div class="anim-vars"></div></div>
         ${spec.code ? `<pre class="anim-code"></pre>` : ''}
       </div>
-      <div class="anim-msg"></div>
       <div class="anim-ctl">
         <button class="icon-btn" data-a="first" title="Restart"><i class="ti ti-player-skip-back"></i></button>
         <button class="icon-btn" data-a="prev" title="Step back (←)"><i class="ti ti-chevron-left"></i></button>

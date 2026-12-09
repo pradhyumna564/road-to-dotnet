@@ -1,24 +1,52 @@
 # 208. Implement Trie (Prefix Tree)
-note: Each node has up to 26 children and an end-of-word flag; insert/search/startsWith walk one character per level.
+note: Each node has 26 child links and an isWord flag; insert creates the path, search walks it and checks isWord, startsWith only checks that the walk succeeds.
+tags: Hash Table, String, Design, Trie
 
 ## Problem
-Implement a prefix tree with insert(word), search(word) — is this exact word stored? — and startsWith(prefix) — does any stored word begin with it?
+Implement a trie with:
+- `insert(word)`: add `word`;
+- `search(word)`: return `true` if `word` was inserted before;
+- `startsWith(prefix)`: return `true` if some inserted word starts with `prefix`.
+
+## Examples
+**Example 1**
+```text
+Input:  insert("apple"), search("apple"), search("app"), startsWith("app"), insert("app"), search("app")
+Output: null, true, false, true, null, true
+```
+`app` is a prefix of `apple` but isn't a word until it's inserted.
+
+## Constraints
+- 1 ≤ word.length, prefix.length ≤ 2000
+- Lowercase English letters only.
+- At most 3 × 10^4 calls in total.
 
 ## Hint 1
-Store words character by character in a tree: the path from the root spells a prefix.
+Words that share a prefix should share storage for it. Picture a tree where each edge is one letter.
 
 ## Hint 2
-Each node needs links to children (array of 26 or a dictionary) and a flag saying "a word ends here".
+A node needs links to up to 26 children and a flag for "a word ends here".
 
 ## Hint 3
-search and startsWith walk the same way; the only difference is that search also requires the end flag on the last node.
+`search` and `startsWith` both walk from the root, following one letter per step. They only differ in what they check at the end.
 
 ## Starter
 ```csharp
 public class Trie {
-    public Trie() { }
+
+    public Trie() {
+        
+    }
 
     public void Insert(string word) {
+        
+    }
+
+    public bool Search(string word) {
+        
+    }
+
+    public bool StartsWith(string prefix) {
         
     }
 }
@@ -26,7 +54,10 @@ public class Trie {
 
 ```java
 class Trie {
-    public Trie() { }
+
+    public Trie() {
+        
+    }
 
     public void insert(String word) {
         
@@ -55,72 +86,119 @@ class Trie:
 
     def startsWith(self, prefix: str) -> bool:
         pass
-
-    def _walk(self, s):
-        pass
 ```
 
-## Solution
+## Tests
+- `(lambda t: [t.insert("apple"), t.search("apple"), t.search("app"), t.startsWith("app"), t.insert("app"), t.search("app")])(Trie())` => `[None, True, False, True, None, True]`
+- `(lambda t: [t.search("a"), t.startsWith("a"), t.insert("a"), t.search("a"), t.startsWith("ab")])(Trie())` => `[False, False, None, True, False]`
+- `(lambda t: [t.insert("car"), t.insert("card"), t.search("car"), t.search("ca"), t.startsWith("card"), t.startsWith("cards")])(Trie())` => `[None, None, True, False, True, False]`
+
+## Understanding
+Everything is O(L) for a string of length L, independent of how many words are stored. The classic bug is treating "the path exists" as "the word exists": that's `startsWith`, not `search`.
+
+## Approach 1: Hash sets of words and prefixes
+### Intuition
+Store every word in one set and every prefix of every word in another. Lookups are O(L), but insert is O(L²) (it creates L prefix strings), and memory is much larger.
+
 ```csharp
 public class Trie {
-    private class Node { public Node[] Next = new Node[26]; public bool End; }
-    private readonly Node root = new();
-
+    private readonly HashSet<string> words = new(), prefixes = new();
     public Trie() { }
-
     public void Insert(string word) {
-        var n = root;
-        foreach (var c in word) n = n.Next[c - 'a'] ??= new Node();
-        n.End = true;
+        words.Add(word);
+        for (int i = 0; i <= word.Length; i++) prefixes.Add(word[..i]);
     }
+    public bool Search(string word) => words.Contains(word);
+    public bool StartsWith(string prefix) => prefixes.Contains(prefix);
+}
+```
 
-    public bool Search(string word) => Walk(word)?.End == true;
+```java
+class Trie {
+    private final Set<String> words = new HashSet<>(), prefixes = new HashSet<>();
+    public Trie() { }
+    public void insert(String word) {
+        words.add(word);
+        for (int i = 0; i <= word.length(); i++) prefixes.add(word.substring(0, i));
+    }
+    public boolean search(String word) { return words.contains(word); }
+    public boolean startsWith(String prefix) { return prefixes.contains(prefix); }
+}
+```
 
+```python
+class Trie:
+    def __init__(self):
+        self.words, self.prefixes = set(), set()
+
+    def insert(self, word: str) -> None:
+        self.words.add(word)
+        for i in range(len(word) + 1):
+            self.prefixes.add(word[:i])
+
+    def search(self, word: str) -> bool:
+        return word in self.words
+
+    def startsWith(self, prefix: str) -> bool:
+        return prefix in self.prefixes
+```
+
+### Complexity
+- **Time:** O(L²) insert, O(L) queries.
+- **Space:** O(L²) per word
+
+## Approach 2: Trie nodes
+### Algorithm
+1. `Node` = 26 child links + `isWord`.
+2. `insert`: walk from the root, creating missing children; mark the last node `isWord`.
+3. `walk(s)`: follow `s` letter by letter; return the node, or null if a link is missing.
+4. `search` = `walk(word)` is not null **and** `isWord`; `startsWith` = `walk(prefix)` is not null.
+
+```csharp
+public class Trie {
+    private class Node { public Node[] Next = new Node[26]; public bool IsWord; }
+    private readonly Node root = new();
+    public Trie() { }
+    public void Insert(string word) {
+        var cur = root;
+        foreach (char ch in word) cur = cur.Next[ch - 'a'] ??= new Node();
+        cur.IsWord = true;
+    }
+    public bool Search(string word) { var n = Walk(word); return n != null && n.IsWord; }
     public bool StartsWith(string prefix) => Walk(prefix) != null;
-
     private Node Walk(string s) {
-        var n = root;
-        foreach (var c in s) {
-            n = n.Next[c - 'a'];
-            if (n == null) return null;
+        var cur = root;
+        foreach (char ch in s) {
+            cur = cur.Next[ch - 'a'];
+            if (cur == null) return null;
         }
-        return n;
+        return cur;
     }
 }
 ```
 
 ```java
 class Trie {
-    private static class Node { Node[] next = new Node[26]; boolean end; }
+    private static class Node { Node[] next = new Node[26]; boolean isWord; }
     private final Node root = new Node();
-
     public Trie() { }
-
     public void insert(String word) {
-        Node n = root;
-        for (char c : word.toCharArray()) {
-            if (n.next[c - 'a'] == null) n.next[c - 'a'] = new Node();
-            n = n.next[c - 'a'];
+        Node cur = root;
+        for (char ch : word.toCharArray()) {
+            if (cur.next[ch - 'a'] == null) cur.next[ch - 'a'] = new Node();
+            cur = cur.next[ch - 'a'];
         }
-        n.end = true;
+        cur.isWord = true;
     }
-
-    public boolean search(String word) {
-        Node n = walk(word);
-        return n != null && n.end;
-    }
-
-    public boolean startsWith(String prefix) {
-        return walk(prefix) != null;
-    }
-
+    public boolean search(String word) { Node n = walk(word); return n != null && n.isWord; }
+    public boolean startsWith(String prefix) { return walk(prefix) != null; }
     private Node walk(String s) {
-        Node n = root;
-        for (char c : s.toCharArray()) {
-            n = n.next[c - 'a'];
-            if (n == null) return null;
+        Node cur = root;
+        for (char ch : s.toCharArray()) {
+            cur = cur.next[ch - 'a'];
+            if (cur == null) return null;
         }
-        return n;
+        return cur;
     }
 }
 ```
@@ -128,29 +206,41 @@ class Trie {
 ```python
 class Trie:
     def __init__(self):
-        self.root = {}  # char -> child dict; "$" marks the end of a word
+        self.root = {}                          # char -> child; "$" marks a word end
 
     def insert(self, word: str) -> None:
-        n = self.root
-        for c in word:
-            n = n.setdefault(c, {})
-        n["$"] = True
+        cur = self.root
+        for ch in word:
+            cur = cur.setdefault(ch, {})
+        cur["$"] = True
 
     def search(self, word: str) -> bool:
-        n = self._walk(word)
-        return n is not None and "$" in n
+        node = self._walk(word)
+        return node is not None and "$" in node
 
     def startsWith(self, prefix: str) -> bool:
         return self._walk(prefix) is not None
 
     def _walk(self, s):
-        n = self.root
-        for c in s:
-            if c not in n:
+        cur = self.root
+        for ch in s:
+            if ch not in cur:
                 return None
-            n = n[c]
-        return n
+            cur = cur[ch]
+        return cur
 ```
 
+### Dry run — insert "car", "card"; query
+| call | walk | result |
+|------|------|--------|
+| search("car") | c → a → r (isWord) | **true** |
+| search("ca") | c → a (not a word end) | **false** |
+| startsWith("card") | c → a → r → d | **true** |
+| startsWith("cards") | … → d → no "s" child | **false** |
+
+### Complexity
+- **Time:** O(L) for each operation.
+- **Space:** O(total characters inserted) nodes, each with 26 links.
+
 ## Explain
-**Time** O(L) per operation for a word of length L, **space** O(total characters inserted). Used for autocomplete and spell-check.
+Give Approach 2 and point out the shared `walk` helper: `search` and `startsWith` differ only in the `isWord` check. Mention the trade-off: a 26-array is fastest for lowercase letters; a hash map per node saves memory for large alphabets.

@@ -1,21 +1,50 @@
 # 98. Validate Binary Search Tree
-note: Pass down an allowed (low, high) range; every node must fit strictly inside its range.
+note: Pass down the open range (low, high) each node must fall in — going left tightens high, going right tightens low; use long or nullable bounds.
+tags: Tree, Depth-First Search, Binary Search Tree, Binary Tree
 
 ## Problem
-Check whether a binary tree is a valid binary search tree: every node's left subtree holds only smaller values, its right subtree only larger values, and both subtrees are BSTs too.
+Given the `root` of a binary tree, return `true` if it's a valid **binary search tree**: for every node, all values in its left subtree are strictly smaller, all values in its right subtree are strictly larger, and both subtrees are BSTs themselves.
+
+## Examples
+**Example 1**
+```text
+Input:  root = [2,1,3]
+Output: true
+```
+
+**Example 2**
+```text
+Input:  root = [5,1,4,null,null,3,6]
+Output: false
+```
+The root's right child 4 is smaller than 5.
+
+**Example 3**
+```text
+Input:  root = [5,4,6,null,null,3,7]
+Output: false
+```
+Every parent–child pair looks fine, but 3 sits in 5's right subtree and is smaller than 5.
+
+## Constraints
+- 1 ≤ number of nodes ≤ 10^4
+- −2^31 ≤ Node.val ≤ 2^31 − 1
 
 ## Hint 1
-Comparing a node only with its direct children isn't enough — a deep node can break the rule with an ancestor.
+Comparing each node only with its own children isn't enough; see Example 3.
 
 ## Hint 2
-Each node has a range it must fall into, set by its ancestors. The root's range is (−∞, +∞).
+Each node must lie in a range determined by its ancestors. The root can be anything; its left child must be below the root's value; and so on.
 
 ## Hint 3
-Going left, the upper bound becomes the parent's value; going right, the lower bound does. Use 64-bit bounds (or null) so extreme int values work.
+`Valid(node, low, high)`: the node's value must satisfy `low < val < high`; recurse left with `(low, val)` and right with `(val, high)`. Alternatively, an inorder traversal must be strictly increasing.
 
 ## Starter
 ```csharp
 public class Solution {
+    public bool IsValidBST(TreeNode root) {
+        
+    }
 }
 ```
 
@@ -33,11 +62,71 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `Solution().isValidBST(build_tree([2, 1, 3]))` => `True`
+- `Solution().isValidBST(build_tree([5, 1, 4, None, None, 3, 6]))` => `False`
+- `Solution().isValidBST(build_tree([5, 4, 6, None, None, 3, 7]))` => `False`
+- `Solution().isValidBST(build_tree([1, 1]))` => `False`
+- `Solution().isValidBST(build_tree([2147483647]))` => `True`
+
+## Understanding
+Two traps: the **local check** (Example 3), and **bounds overflow**. Node values can be `int.MaxValue`, so starting with `int.MaxValue` as the upper bound would wrongly reject `[2147483647]`. Use `long` bounds or nullable ones. Duplicates aren't allowed (strictly smaller and larger), so `[1, 1]` is invalid.
+
+## Approach 1: Inorder traversal must be strictly increasing
+### Intuition
+A tree is a BST exactly when its inorder traversal is sorted with no repeats. Collect the inorder list and check it.
+
+```csharp
+public class Solution {
+    public bool IsValidBST(TreeNode root) {
+        var vals = new List<int>();
+        void In(TreeNode n) { if (n == null) return; In(n.left); vals.Add(n.val); In(n.right); }
+        In(root);
+        for (int i = 1; i < vals.Count; i++) if (vals[i] <= vals[i - 1]) return false;
+        return true;
+    }
+}
+```
+
+```java
+class Solution {
+    public boolean isValidBST(TreeNode root) {
+        List<Integer> vals = new ArrayList<>();
+        in(root, vals);
+        for (int i = 1; i < vals.size(); i++) if (vals.get(i) <= vals.get(i - 1)) return false;
+        return true;
+    }
+    private void in(TreeNode n, List<Integer> vals) {
+        if (n == null) return;
+        in(n.left, vals); vals.add(n.val); in(n.right, vals);
+    }
+}
+```
+
+```python
+class Solution:
+    def isValidBST(self, root: Optional[TreeNode]) -> bool:
+        vals = []
+        def inorder(n):
+            if n:
+                inorder(n.left); vals.append(n.val); inorder(n.right)
+        inorder(root)
+        return all(a < b for a, b in zip(vals, vals[1:]))
+```
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(n) for the list (keeping just the previous value brings it to O(h)).
+
+## Approach 2: Pass down bounds
+### Algorithm
+1. `Valid(null, low, high) = true`.
+2. If `val ≤ low` or `val ≥ high`, return false.
+3. Return `Valid(left, low, val) && Valid(right, val, high)`; start with `(−∞, +∞)` as `long` values.
+
 ```csharp
 public class Solution {
     public bool IsValidBST(TreeNode root) => Valid(root, long.MinValue, long.MaxValue);
-
     private bool Valid(TreeNode n, long low, long high) {
         if (n == null) return true;
         if (n.val <= low || n.val >= high) return false;
@@ -48,10 +137,7 @@ public class Solution {
 
 ```java
 class Solution {
-    public boolean isValidBST(TreeNode root) {
-        return valid(root, Long.MIN_VALUE, Long.MAX_VALUE);
-    }
-
+    public boolean isValidBST(TreeNode root) { return valid(root, Long.MIN_VALUE, Long.MAX_VALUE); }
     private boolean valid(TreeNode n, long low, long high) {
         if (n == null) return true;
         if (n.val <= low || n.val >= high) return false;
@@ -66,11 +152,23 @@ class Solution:
         def valid(n, low, high):
             if not n:
                 return True
-            if not (low < n.val < high):
+            if not low < n.val < high:
                 return False
             return valid(n.left, low, n.val) and valid(n.right, n.val, high)
-        return valid(root, float("-inf"), float("inf"))
+        return valid(root, float('-inf'), float('inf'))
 ```
 
+### Dry run — `[5,4,6,null,null,3,7]`
+| node | allowed range | ok? |
+|------|---------------|-----|
+| 5 | (−∞, ∞) | yes |
+| 4 | (−∞, 5) | yes |
+| 6 | (5, ∞) | yes |
+| 3 | (5, 6) | **no** → false |
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(h)
+
 ## Explain
-**Time** O(n), **space** O(h). Alternative: an in-order traversal of a valid BST is strictly increasing.
+Give Approach 2, explaining how the range tightens as you go down, and mention the `long` bounds. Approach 1 is a good alternative answer, especially the variant that only remembers the previous inorder value.

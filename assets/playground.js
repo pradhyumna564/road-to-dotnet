@@ -230,6 +230,17 @@ def build_tree(vals):
         if i < len(vals) and vals[i] is not None: n.right = TreeNode(vals[i]); q.append(n.right)
         i += 1
     return root
+def tree_to_list(root):     # level order with None gaps, trailing Nones trimmed
+    out, q = [], deque([root])
+    while q:
+        n = q.popleft()
+        if n is None: out.append(None); continue
+        out.append(n.val); q.append(n.left); q.append(n.right)
+    while out and out[-1] is None: out.pop()
+    return out
+def find_node(root, val):   # first node (preorder) whose val == val
+    if root is None or root.val == val: return root
+    return find_node(root.left, val) or find_node(root.right, val)
 `;
   async function runPython(code) {
     const py = await loadPy();

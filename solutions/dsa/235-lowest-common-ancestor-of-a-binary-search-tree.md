@@ -1,17 +1,42 @@
 # 235. Lowest Common Ancestor of a Binary Search Tree
-note: In a BST, walk down from the root: go left if both values are smaller, right if both are larger, otherwise you're at the split point.
+note: Walk down from the root: if both values are smaller go left, if both are larger go right; otherwise the current node is where they split — the LCA.
+tags: Tree, Depth-First Search, Binary Search Tree, Binary Tree
 
 ## Problem
-In a binary search tree, find the lowest node that has both given nodes p and q as descendants (a node counts as its own descendant).
+Given a binary search tree and two of its nodes `p` and `q`, return their **lowest common ancestor**: the deepest node that has both `p` and `q` as descendants. A node counts as a descendant of itself.
+
+## Examples
+**Example 1**
+```text
+Input:  root = [6,2,8,0,4,7,9,null,null,3,5], p = 2, q = 8
+Output: 6
+```
+
+**Example 2**
+```text
+Input:  root = [6,2,8,0,4,7,9,null,null,3,5], p = 2, q = 4
+Output: 2
+```
+2 is an ancestor of 4, and of itself.
+
+**Example 3**
+```text
+Input:  root = [2,1], p = 2, q = 1
+Output: 2
+```
+
+## Constraints
+- 2 ≤ number of nodes ≤ 10^5
+- All values are unique; p ≠ q, and both exist in the tree.
 
 ## Hint 1
-The BST ordering tells you which side each of p and q lives on, without searching.
+Start at the root. When are both nodes in the left subtree? When are both in the right subtree?
 
 ## Hint 2
-If both are smaller than the current node, the answer is in the left subtree; if both are larger, in the right.
+Both values smaller than the current node → both are on the left. Both larger → both are on the right.
 
 ## Hint 3
-The first node where they split (or where the node equals p or q) is the lowest common ancestor.
+Otherwise they're on different sides (or one of them is the current node), so the current node is the lowest common ancestor.
 
 ## Starter
 ```csharp
@@ -36,15 +61,74 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `(lambda r: Solution().lowestCommonAncestor(r, find_node(r, 2), find_node(r, 8)).val)(build_tree([6, 2, 8, 0, 4, 7, 9, None, None, 3, 5]))` => `6`
+- `(lambda r: Solution().lowestCommonAncestor(r, find_node(r, 2), find_node(r, 4)).val)(build_tree([6, 2, 8, 0, 4, 7, 9, None, None, 3, 5]))` => `2`
+- `(lambda r: Solution().lowestCommonAncestor(r, find_node(r, 2), find_node(r, 1)).val)(build_tree([2, 1]))` => `2`
+- `(lambda r: Solution().lowestCommonAncestor(r, find_node(r, 3), find_node(r, 5)).val)(build_tree([6, 2, 8, 0, 4, 7, 9, None, None, 3, 5]))` => `4`
+
+## Understanding
+The tests pass real nodes from the tree (`find_node`) and check the returned node's value. In a general binary tree, LCA needs a full search. In a BST the values tell you which way to go, so you only walk one path from the root.
+
+## Approach 1: General binary-tree LCA (ignores BST order)
+### Intuition
+Search both subtrees. If `p` is found on one side and `q` on the other, the current node is the LCA. If both are on one side, the answer comes from that side. A node equal to `p` or `q` returns itself.
+
 ```csharp
 public class Solution {
     public TreeNode LowestCommonAncestor(TreeNode root, TreeNode p, TreeNode q) {
-        var node = root;
-        while (node != null) {
-            if (p.val < node.val && q.val < node.val) node = node.left;
-            else if (p.val > node.val && q.val > node.val) node = node.right;
-            else return node;
+        if (root == null || root == p || root == q) return root;
+        var l = LowestCommonAncestor(root.left, p, q);
+        var r = LowestCommonAncestor(root.right, p, q);
+        if (l != null && r != null) return root;
+        return l ?? r;
+    }
+}
+```
+
+```java
+class Solution {
+    public TreeNode lowestCommonAncestor(TreeNode root, TreeNode p, TreeNode q) {
+        if (root == null || root == p || root == q) return root;
+        TreeNode l = lowestCommonAncestor(root.left, p, q);
+        TreeNode r = lowestCommonAncestor(root.right, p, q);
+        if (l != null && r != null) return root;
+        return l != null ? l : r;
+    }
+}
+```
+
+```python
+class Solution:
+    def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':
+        if not root or root is p or root is q:
+            return root
+        l = self.lowestCommonAncestor(root.left, p, q)
+        r = self.lowestCommonAncestor(root.right, p, q)
+        if l and r:
+            return root
+        return l or r
+```
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(h)
+
+## Approach 2: Walk down using BST order
+### Algorithm
+1. `cur = root`.
+2. If `p.val < cur.val` and `q.val < cur.val`: `cur = cur.left`.
+3. Else if both are greater: `cur = cur.right`.
+4. Else return `cur`.
+
+```csharp
+public class Solution {
+    public TreeNode LowestCommonAncestor(TreeNode root, TreeNode p, TreeNode q) {
+        var cur = root;
+        while (cur != null) {
+            if (p.val < cur.val && q.val < cur.val) cur = cur.left;
+            else if (p.val > cur.val && q.val > cur.val) cur = cur.right;
+            else return cur;
         }
         return null;
     }
@@ -54,11 +138,11 @@ public class Solution {
 ```java
 class Solution {
     public TreeNode lowestCommonAncestor(TreeNode root, TreeNode p, TreeNode q) {
-        TreeNode node = root;
-        while (node != null) {
-            if (p.val < node.val && q.val < node.val) node = node.left;
-            else if (p.val > node.val && q.val > node.val) node = node.right;
-            else return node;
+        TreeNode cur = root;
+        while (cur != null) {
+            if (p.val < cur.val && q.val < cur.val) cur = cur.left;
+            else if (p.val > cur.val && q.val > cur.val) cur = cur.right;
+            else return cur;
         }
         return null;
     }
@@ -68,16 +152,27 @@ class Solution {
 ```python
 class Solution:
     def lowestCommonAncestor(self, root: 'TreeNode', p: 'TreeNode', q: 'TreeNode') -> 'TreeNode':
-        node = root
-        while node:
-            if p.val < node.val and q.val < node.val:
-                node = node.left
-            elif p.val > node.val and q.val > node.val:
-                node = node.right
+        cur = root
+        while cur:
+            if p.val < cur.val and q.val < cur.val:
+                cur = cur.left
+            elif p.val > cur.val and q.val > cur.val:
+                cur = cur.right
             else:
-                return node
+                return cur
         return None
 ```
 
+### Dry run — p = 3, q = 5
+| cur | 3 and 5 vs cur | move |
+|-----|----------------|------|
+| 6 | both smaller | left |
+| 2 | both larger | right |
+| 4 | 3 < 4 < 5 → split | return **4** |
+
+### Complexity
+- **Time:** O(h)
+- **Space:** O(1)
+
 ## Explain
-**Time** O(h), **space** O(1) with a loop. For a general binary tree (no ordering) you need a full DFS instead.
+Give Approach 2 and explain the split point: the first node whose value lies between p and q (inclusive) is their LCA. Mention Approach 1 as the general-tree version (*LCA of a Binary Tree*, 236), which is a very common follow-up question.

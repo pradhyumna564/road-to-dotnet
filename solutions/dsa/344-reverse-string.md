@@ -1,17 +1,41 @@
 # 344. Reverse String
-note: Swap the ends and walk inward — recursively it's "swap outer pair, then reverse the inside".
+note: Swap the two ends, then reverse what's between them — recursively or with two pointers moving inwards.
+tags: Two Pointers, String, Recursion
 
 ## Problem
-Reverse an array of characters in place using O(1) extra memory.
+You're given a string as an array of characters `s`. Reverse it **in place**, using O(1) extra memory, and return nothing.
+
+## Examples
+**Example 1**
+```text
+Input:  s = ["r","a","d","a","r","s"]
+Output: ["s","r","a","d","a","r"]
+```
+
+**Example 2**
+```text
+Input:  s = ["H","i"]
+Output: ["i","H"]
+```
+
+**Example 3**
+```text
+Input:  s = ["x"]
+Output: ["x"]
+```
+
+## Constraints
+- 1 ≤ s.length ≤ 10^5
+- Each `s[i]` is a printable ASCII character.
 
 ## Hint 1
-The first and last characters trade places. What's left in the middle is a smaller version of the same problem.
+After reversing, the first and last characters have swapped places. What about the second and second-to-last?
 
 ## Hint 2
-Recursion: swap s[l] and s[r], then reverse(l + 1, r − 1). Stop when l ≥ r.
+Recursively: swap the two ends, then reverse the part in between, which is a smaller version of the same problem.
 
 ## Hint 3
-The loop version with two pointers does the same work with no call stack.
+The recursion is O(n) deep. Two indexes moving towards each other do the same swaps with O(1) space.
 
 ## Starter
 ```csharp
@@ -36,7 +60,61 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `in_place(Solution().reverseString, list("radars"))` => `list("sradar")`
+- `in_place(Solution().reverseString, ["H", "i"])` => `["i", "H"]`
+- `in_place(Solution().reverseString, ["x"])` => `["x"]`
+- `in_place(Solution().reverseString, list("abcde"))` => `list("edcba")`
+
+## Understanding
+"In place" means you must modify the array you were given; the tests check that same array afterwards. The recursive version is a good first recursion exercise, but note its hidden cost: O(n) stack frames, which breaks the O(1) memory requirement (and in Python, the default recursion limit of 1,000).
+
+## Approach 1: Recursive swap of the ends
+### Intuition
+Base case: zero or one character between `l` and `r`, so nothing to do. Otherwise swap `s[l]` and `s[r]` and recurse on `l + 1 .. r − 1`.
+
+```csharp
+public class Solution {
+    public void ReverseString(char[] s) => Rev(s, 0, s.Length - 1);
+    private void Rev(char[] s, int l, int r) {
+        if (l >= r) return;
+        (s[l], s[r]) = (s[r], s[l]);
+        Rev(s, l + 1, r - 1);
+    }
+}
+```
+
+```java
+class Solution {
+    public void reverseString(char[] s) { rev(s, 0, s.length - 1); }
+    private void rev(char[] s, int l, int r) {
+        if (l >= r) return;
+        char t = s[l]; s[l] = s[r]; s[r] = t;
+        rev(s, l + 1, r - 1);
+    }
+}
+```
+
+```python
+class Solution:
+    def reverseString(self, s: List[str]) -> None:
+        def rev(l, r):
+            if l >= r:
+                return
+            s[l], s[r] = s[r], s[l]
+            rev(l + 1, r - 1)
+        rev(0, len(s) - 1)
+```
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(n) call stack (n/2 frames)
+
+## Approach 2: Two pointers
+### Algorithm
+1. `l = 0`, `r = n − 1`.
+2. While `l < r`: swap `s[l]` and `s[r]`, `l++`, `r--`.
+
 ```csharp
 public class Solution {
     public void ReverseString(char[] s) {
@@ -65,5 +143,16 @@ class Solution:
             l, r = l + 1, r - 1
 ```
 
+### Dry run — `a b c d e`
+| l | r | after swap |
+|---|---|------------|
+| 0 | 4 | e b c d a |
+| 1 | 3 | e d c b a |
+| 2 | 2 | stop → **e d c b a** |
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(1)
+
 ## Explain
-**Time** O(n), **space** O(1) with the loop (O(n) stack for the recursive version).
+Show the recursive version to demonstrate the "shrink from both ends" idea, then say it uses O(n) stack and give the two-pointer loop as the answer. It's tail recursion, so turning it into a loop is mechanical.

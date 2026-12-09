@@ -190,6 +190,32 @@ def build_list(vals):
     head = None
     for v in reversed(vals): head = ListNode(v, head)
     return head
+def to_list(head, limit=10000):   # linked list -> Python list of values
+    out = []
+    while head and len(out) < limit: out.append(head.val); head = head.next
+    return out
+def node_at(head, i):              # the i-th node (0-based)
+    for _ in range(i): head = head.next
+    return head
+def build_cycle(vals, pos):        # the last node links back to index pos (-1 = no cycle)
+    head = build_list(vals)
+    if head and pos >= 0: node_at(head, len(vals) - 1).next = node_at(head, pos)
+    return head
+class Node:                        # LeetCode's Node: random-pointer lists (next, random) and graphs (neighbors)
+    def __init__(self, val=0, next=None, random=None, neighbors=None):
+        self.val = val; self.next = next; self.random = random
+        self.neighbors = neighbors if neighbors is not None else []
+def build_random(pairs):           # [[val, random_index or None], ...] -> head Node
+    nodes = [Node(v) for v, _ in pairs]
+    for i, (_, r) in enumerate(pairs):
+        if i + 1 < len(nodes): nodes[i].next = nodes[i + 1]
+        if r is not None: nodes[i].random = nodes[r]
+    return nodes[0] if nodes else None
+def dump_random(head):             # head Node -> [[val, random_index or None], ...]
+    nodes, n = [], head
+    while n: nodes.append(n); n = n.next
+    idx = {id(x): k for k, x in enumerate(nodes)}
+    return [[x.val, idx[id(x.random)] if x.random else None] for x in nodes]
 def in_place(f, a):          # call f(a) that edits a, then return a
     f(a); return a
 def first_k(f, a):          # call f(a) that returns k, then return a[:k]

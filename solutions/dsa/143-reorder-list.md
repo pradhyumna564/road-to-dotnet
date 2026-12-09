@@ -1,17 +1,41 @@
 # 143. Reorder List
-note: Find the middle, reverse the second half, then weave the two halves together.
+note: Three moves — find the middle, reverse the second half, then weave the two halves together.
+tags: Linked List, Two Pointers, Stack, Recursion
 
 ## Problem
-Rearrange a list L0 → L1 → … → Ln into L0 → Ln → L1 → Ln−1 → … in place, by relinking nodes.
+Given a list `L0 → L1 → … → Ln−1 → Ln`, rearrange its **nodes** (not just values) in place into `L0 → Ln → L1 → Ln−1 → L2 → Ln−2 → …`. Return nothing; modify the list.
+
+## Examples
+**Example 1**
+```text
+Input:  1 -> 2 -> 3 -> 4
+Output: 1 -> 4 -> 2 -> 3
+```
+
+**Example 2**
+```text
+Input:  1 -> 2 -> 3 -> 4 -> 5
+Output: 1 -> 5 -> 2 -> 4 -> 3
+```
+
+**Example 3**
+```text
+Input:  7
+Output: 7
+```
+
+## Constraints
+- 1 ≤ number of nodes ≤ 5 × 10^4
+- 1 ≤ Node.val ≤ 1000
 
 ## Hint 1
-The new order alternates between the front and the back. Walking backwards in a singly linked list is the hard part.
+The new order alternates between the front and the back. You can't walk backwards in a singly linked list, but you could if the back half were reversed.
 
 ## Hint 2
-Split the list at its middle (slow/fast pointers), then reverse the second half so its "back" becomes a front.
+Split the list at its middle, and reverse the second half. Now both halves start where you need them.
 
 ## Hint 3
-Now merge by alternating: one node from the first half, one from the reversed second half.
+Weave: take one from the first half, one from the reversed second half, and repeat. Remember to cut the first half's end (`middle.next = null`) so you don't create a cycle.
 
 ## Starter
 ```csharp
@@ -36,21 +60,99 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([1, 2, 3, 4]))` => `[1, 4, 2, 3]`
+- `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([1, 2, 3, 4, 5]))` => `[1, 5, 2, 4, 3]`
+- `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([7]))` => `[7]`
+- `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([1, 2]))` => `[1, 2]`
+- `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([10, 20, 30, 40, 50, 60]))` => `[10, 60, 20, 50, 30, 40]`
+
+## Understanding
+This combines three basic moves from the lesson, middle (fast/slow), reverse, and merge, which is why it's a favourite interview problem. The tests run your function and then read the list from the original head. If you accidentally leave a cycle, `to_list` stops after 10,000 nodes and the test fails instead of hanging.
+
+## Approach 1: Array of nodes + two pointers
+### Intuition
+Copy the node references into an array, which gives random access. Then link `a[i] → a[j] → a[i+1] → …` moving `i` up and `j` down, and terminate the last node.
+
 ```csharp
 public class Solution {
     public void ReorderList(ListNode head) {
-        ListNode slow = head, fast = head.next;
-        while (fast != null && fast.next != null) { slow = slow.next; fast = fast.next.next; }
-        ListNode second = slow.next, prev = null;
-        slow.next = null;                               // cut the list in two
-        while (second != null) { var nx = second.next; second.next = prev; prev = second; second = nx; }
-        ListNode first = head; second = prev;
+        var a = new List<ListNode>();
+        for (var c = head; c != null; c = c.next) a.Add(c);
+        int i = 0, j = a.Count - 1;
+        while (i < j) {
+            a[i].next = a[j];
+            i++;
+            if (i == j) break;
+            a[j].next = a[i];
+            j--;
+        }
+        a[i].next = null;
+    }
+}
+```
+
+```java
+class Solution {
+    public void reorderList(ListNode head) {
+        List<ListNode> a = new ArrayList<>();
+        for (ListNode c = head; c != null; c = c.next) a.add(c);
+        int i = 0, j = a.size() - 1;
+        while (i < j) {
+            a.get(i).next = a.get(j);
+            i++;
+            if (i == j) break;
+            a.get(j).next = a.get(i);
+            j--;
+        }
+        a.get(i).next = null;
+    }
+}
+```
+
+```python
+class Solution:
+    def reorderList(self, head: Optional[ListNode]) -> None:
+        a = []
+        while head:
+            a.append(head)
+            head = head.next
+        i, j = 0, len(a) - 1
+        while i < j:
+            a[i].next = a[j]
+            i += 1
+            if i == j:
+                break
+            a[j].next = a[i]
+            j -= 1
+        a[i].next = None
+```
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(n)
+
+## Approach 2: Middle + reverse + merge
+### Algorithm
+1. Find the end of the first half: `slow = fast = head`; while `fast.next` and `fast.next.next`: advance (this stops `slow` at the first middle).
+2. `second = reverse(slow.next)`; `slow.next = null` (cut).
+3. Weave: `first = head`; while `second`: save both `next`s, link `first → second → first.next`, advance.
+
+```csharp
+public class Solution {
+    public void ReorderList(ListNode head) {
+        ListNode slow = head, fast = head;
+        while (fast.next != null && fast.next.next != null) { slow = slow.next; fast = fast.next.next; }
+        ListNode prev = null, cur = slow.next;
+        slow.next = null;                                   // cut the first half
+        while (cur != null) { var nx = cur.next; cur.next = prev; prev = cur; cur = nx; }
+        ListNode first = head, second = prev;
         while (second != null) {
             ListNode n1 = first.next, n2 = second.next;
             first.next = second;
             second.next = n1;
-            first = n1; second = n2;
+            first = n1;
+            second = n2;
         }
     }
 }
@@ -59,17 +161,18 @@ public class Solution {
 ```java
 class Solution {
     public void reorderList(ListNode head) {
-        ListNode slow = head, fast = head.next;
-        while (fast != null && fast.next != null) { slow = slow.next; fast = fast.next.next; }
-        ListNode second = slow.next, prev = null;
-        slow.next = null;
-        while (second != null) { ListNode nx = second.next; second.next = prev; prev = second; second = nx; }
-        ListNode first = head; second = prev;
+        ListNode slow = head, fast = head;
+        while (fast.next != null && fast.next.next != null) { slow = slow.next; fast = fast.next.next; }
+        ListNode prev = null, cur = slow.next;
+        slow.next = null;                                   // cut the first half
+        while (cur != null) { ListNode nx = cur.next; cur.next = prev; prev = cur; cur = nx; }
+        ListNode first = head, second = prev;
         while (second != null) {
             ListNode n1 = first.next, n2 = second.next;
             first.next = second;
             second.next = n1;
-            first = n1; second = n2;
+            first = n1;
+            second = n2;
         }
     }
 }
@@ -78,19 +181,35 @@ class Solution {
 ```python
 class Solution:
     def reorderList(self, head: Optional[ListNode]) -> None:
-        slow, fast = head, head.next
-        while fast and fast.next:
+        slow = fast = head
+        while fast.next and fast.next.next:
             slow, fast = slow.next, fast.next.next
-        second, prev = slow.next, None
-        slow.next = None  # cut the list in two
-        while second:
-            second.next, prev, second = prev, second, second.next
+        prev, cur = None, slow.next
+        slow.next = None                                    # cut the first half
+        while cur:
+            nxt = cur.next
+            cur.next = prev
+            prev, cur = cur, nxt
         first, second = head, prev
         while second:
             n1, n2 = first.next, second.next
-            first.next, second.next = second, n1
+            first.next = second
+            second.next = n1
             first, second = n1, n2
 ```
 
+### Dry run — `1 2 3 4 5`
+| step | result |
+|------|--------|
+| middle | slow stops at 3 → first half `1 2 3`, rest `4 5` |
+| reverse rest | second half `5 4` |
+| weave 1 / 5 | 1 → 5 → 2 … |
+| weave 2 / 4 | 1 → 5 → 2 → 4 → 3 |
+| second is empty | **1 5 2 4 3** |
+
+### Complexity
+- **Time:** O(n)
+- **Space:** O(1)
+
 ## Explain
-**Time** O(n), **space** O(1). It combines three classic moves: find middle, reverse, merge.
+Give Approach 2 and narrate the three phases. The first half is the same length as the second half or one node longer, so the weave loop only needs to check `second`. Mention the cut (`slow.next = null`); forgetting it creates a cycle.

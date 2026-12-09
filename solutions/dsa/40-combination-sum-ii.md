@@ -1,17 +1,36 @@
 # 40. Combination Sum II
-note: Like Combination Sum, but recurse with i + 1 (each item once) and skip equal values at the same level.
+note: Sort; start-index backtracking with i + 1 (each number used once), skip equal siblings (i > start && c[i] == c[i−1]), and break when a candidate exceeds the remaining target.
+tags: Array, Backtracking
 
 ## Problem
-Given candidates that may contain duplicates, list every unique combination that sums to the target, using each candidate at most once.
+Given an array `candidates` (which **may contain duplicates**) and a `target`, return all unique combinations that sum to `target`. Each array element may be used **at most once**, and the result must not contain the same combination twice.
+
+## Examples
+**Example 1**
+```text
+Input:  candidates = [10,1,2,7,6,1,5], target = 8
+Output: [[1,1,6],[1,2,5],[1,7],[2,6]]
+```
+
+**Example 2**
+```text
+Input:  candidates = [2,5,2,1,2], target = 5
+Output: [[1,2,2],[5]]
+```
+
+## Constraints
+- 1 ≤ candidates.length ≤ 100
+- 1 ≤ candidates[i] ≤ 50
+- 1 ≤ target ≤ 30
 
 ## Hint 1
-Two changes from Combination Sum: each element can be used once, and duplicates in the input must not create duplicate answers.
+Two changes from *Combination Sum*: each element is used once, and the input has duplicates.
 
 ## Hint 2
-"Use once" → recurse with i + 1. "No duplicate answers" → sort, and skip candidates[i] when i > start and it equals candidates[i − 1].
+"Used once" → recurse with `i + 1`. "No duplicate combinations" → sort and apply the same skip rule as *Subsets II*.
 
 ## Hint 3
-Because the array is sorted, break the loop as soon as a candidate exceeds the remaining target.
+In the loop: `if (i > start && c[i] == c[i−1]) continue;` and `if (c[i] > remaining) break;`.
 
 ## Starter
 ```csharp
@@ -36,23 +55,35 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `sorted(map(sorted, Solution().combinationSum2([10, 1, 2, 7, 6, 1, 5], 8)))` => `[[1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]`
+- `sorted(map(sorted, Solution().combinationSum2([2, 5, 2, 1, 2], 5)))` => `[[1, 2, 2], [5]]`
+- `Solution().combinationSum2([3], 2)` => `[]`
+- `sorted(map(sorted, Solution().combinationSum2([1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], 4)))` => `[[1, 1, 1, 1]]`
+
+## Understanding
+The last test shows why deduplicating afterwards is a bad idea: twelve 1s give C(12, 4) = 495 index choices for the same answer `[1,1,1,1]`. Skipping equal siblings produces it once without ever generating the copies.
+
+## Approach 1: Backtrack, then deduplicate with a set
 ```csharp
 public class Solution {
     public IList<IList<int>> CombinationSum2(int[] candidates, int target) {
-        Array.Sort(candidates);
+        var c = candidates.OrderBy(x => x).ToArray();
+        var seen = new HashSet<string>();
         var res = new List<IList<int>>();
-        var cur = new List<int>();
-        void Go(int start, int remain) {
-            if (remain == 0) { res.Add(new List<int>(cur)); return; }
-            for (int i = start; i < candidates.Length && candidates[i] <= remain; i++) {
-                if (i > start && candidates[i] == candidates[i - 1]) continue;
-                cur.Add(candidates[i]);
-                Go(i + 1, remain - candidates[i]);
-                cur.RemoveAt(cur.Count - 1);
+        var path = new List<int>();
+        void Dfs(int start, int remaining) {
+            if (remaining == 0) {
+                if (seen.Add(string.Join(",", path))) res.Add(new List<int>(path));
+                return;
+            }
+            for (int i = start; i < c.Length && c[i] <= remaining; i++) {
+                path.Add(c[i]);
+                Dfs(i + 1, remaining - c[i]);
+                path.RemoveAt(path.Count - 1);
             }
         }
-        Go(0, target);
+        Dfs(0, target);
         return res;
     }
 }
@@ -61,19 +92,18 @@ public class Solution {
 ```java
 class Solution {
     public List<List<Integer>> combinationSum2(int[] candidates, int target) {
-        Arrays.sort(candidates);
-        List<List<Integer>> res = new ArrayList<>();
-        go(candidates, 0, target, new ArrayList<>(), res);
-        return res;
+        int[] c = candidates.clone();
+        Arrays.sort(c);
+        Set<List<Integer>> seen = new LinkedHashSet<>();
+        dfs(c, 0, target, new ArrayList<>(), seen);
+        return new ArrayList<>(seen);
     }
-
-    private void go(int[] c, int start, int remain, List<Integer> cur, List<List<Integer>> res) {
-        if (remain == 0) { res.add(new ArrayList<>(cur)); return; }
-        for (int i = start; i < c.length && c[i] <= remain; i++) {
-            if (i > start && c[i] == c[i - 1]) continue;
-            cur.add(c[i]);
-            go(c, i + 1, remain - c[i], cur, res);
-            cur.remove(cur.size() - 1);
+    private void dfs(int[] c, int start, int remaining, List<Integer> path, Set<List<Integer>> seen) {
+        if (remaining == 0) { seen.add(new ArrayList<>(path)); return; }
+        for (int i = start; i < c.length && c[i] <= remaining; i++) {
+            path.add(c[i]);
+            dfs(c, i + 1, remaining - c[i], path, seen);
+            path.remove(path.size() - 1);
         }
     }
 }
@@ -82,23 +112,114 @@ class Solution {
 ```python
 class Solution:
     def combinationSum2(self, candidates: List[int], target: int) -> List[List[int]]:
-        candidates.sort()
-        res, cur = [], []
-        def go(start, remain):
-            if remain == 0:
-                res.append(cur[:])
+        c = sorted(candidates)
+        seen, path = set(), []
+
+        def dfs(start, remaining):
+            if remaining == 0:
+                seen.add(tuple(path))
                 return
-            for i in range(start, len(candidates)):
-                if candidates[i] > remain:
+            for i in range(start, len(c)):
+                if c[i] > remaining:
                     break
-                if i > start and candidates[i] == candidates[i - 1]:
-                    continue
-                cur.append(candidates[i])
-                go(i + 1, remain - candidates[i])
-                cur.pop()
-        go(0, target)
+                path.append(c[i])
+                dfs(i + 1, remaining - c[i])
+                path.pop()
+
+        dfs(0, target)
+        return [list(t) for t in seen]
+```
+
+### Complexity
+- **Time:** O(2ⁿ) in the worst case, including all the duplicate paths.
+- **Space:** O(n) plus the set
+
+## Approach 2: Skip equal siblings
+### Algorithm
+1. Sort the candidates.
+2. `dfs(start, remaining)`: if `remaining == 0`, record. For `i` from `start`: skip if `i > start` and `c[i] == c[i−1]`; break if `c[i] > remaining`; else append, `dfs(i + 1, remaining − c[i])`, pop.
+
+```csharp
+public class Solution {
+    public IList<IList<int>> CombinationSum2(int[] candidates, int target) {
+        var c = candidates.OrderBy(x => x).ToArray();
+        var res = new List<IList<int>>();
+        var path = new List<int>();
+        void Dfs(int start, int remaining) {
+            if (remaining == 0) { res.Add(new List<int>(path)); return; }
+            for (int i = start; i < c.Length; i++) {
+                if (i > start && c[i] == c[i - 1]) continue;
+                if (c[i] > remaining) break;
+                path.Add(c[i]);
+                Dfs(i + 1, remaining - c[i]);
+                path.RemoveAt(path.Count - 1);
+            }
+        }
+        Dfs(0, target);
+        return res;
+    }
+}
+```
+
+```java
+class Solution {
+    public List<List<Integer>> combinationSum2(int[] candidates, int target) {
+        int[] c = candidates.clone();
+        Arrays.sort(c);
+        List<List<Integer>> res = new ArrayList<>();
+        dfs(c, 0, target, new ArrayList<>(), res);
+        return res;
+    }
+    private void dfs(int[] c, int start, int remaining, List<Integer> path, List<List<Integer>> res) {
+        if (remaining == 0) { res.add(new ArrayList<>(path)); return; }
+        for (int i = start; i < c.length; i++) {
+            if (i > start && c[i] == c[i - 1]) continue;
+            if (c[i] > remaining) break;
+            path.add(c[i]);
+            dfs(c, i + 1, remaining - c[i], path, res);
+            path.remove(path.size() - 1);
+        }
+    }
+}
+```
+
+```python
+class Solution:
+    def combinationSum2(self, candidates: List[int], target: int) -> List[List[int]]:
+        c = sorted(candidates)
+        res, path = [], []
+
+        def dfs(start, remaining):
+            if remaining == 0:
+                res.append(list(path))
+                return
+            for i in range(start, len(c)):
+                if i > start and c[i] == c[i - 1]:
+                    continue                       # same value already tried at this level
+                if c[i] > remaining:
+                    break
+                path.append(c[i])
+                dfs(i + 1, remaining - c[i])       # i + 1: each element once
+                path.pop()
+
+        dfs(0, target)
         return res
 ```
 
+### Dry run — `[2,5,2,1,2]`, target 5 → sorted `[1,2,2,2,5]`
+| path | remaining | loop at this level |
+|------|-----------|--------------------|
+| [] | 5 | 1, 2, (2, 2 skipped), 5 |
+| [1] | 4 | 2, (2, 2 skipped); 5 > 4 → break |
+| [1,2] | 2 | 2 (i == start, allowed) |
+| [1,2,2] | 0 | **record** |
+| [2] | 3 | 2, (2 skipped); 5 > 3 → break |
+| [2,2] | 1 | 2 > 1 → break |
+| [5] | 0 | **record** |
+
+### Complexity
+- **Time:** O(2ⁿ) worst case, but no duplicate branches are ever explored.
+- **Space:** O(n) recursion
+
 ## Explain
-**Time** O(2ⁿ) worst case, **space** O(n).
+Give Approach 2 and compare it with *Combination Sum*: `i + 1` instead of `i` (no reuse), plus the *Subsets II* skip rule (duplicates in the input). Sorting does double duty: it groups duplicates for the skip and enables the `break`.

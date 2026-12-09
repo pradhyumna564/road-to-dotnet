@@ -1,17 +1,41 @@
 # 17. Letter Combinations of a Phone Number
-note: Backtrack digit by digit, trying each letter mapped to the current digit.
+note: One recursion level per digit; at each level try every letter on that key, recurse to the next digit, then remove the letter. Empty input → empty list.
+tags: Hash Table, String, Backtracking
 
 ## Problem
-Given a string of digits 2–9, return every letter combination they could stand for on a phone keypad (2 = abc, 3 = def, …).
+On a phone keypad, digits 2–9 map to letters: 2 → abc, 3 → def, 4 → ghi, 5 → jkl, 6 → mno, 7 → pqrs, 8 → tuv, 9 → wxyz. Given a string of digits, return every letter string it could spell (one letter per digit), in any order. If the input is empty, return an empty list.
+
+## Examples
+**Example 1**
+```text
+Input:  digits = "23"
+Output: ["ad","ae","af","bd","be","bf","cd","ce","cf"]
+```
+
+**Example 2**
+```text
+Input:  digits = ""
+Output: []
+```
+
+**Example 3**
+```text
+Input:  digits = "2"
+Output: ["a","b","c"]
+```
+
+## Constraints
+- 0 ≤ digits.length ≤ 4
+- Each digit is between 2 and 9.
 
 ## Hint 1
-Each digit contributes exactly one letter, chosen from its 3 or 4 options.
+It's a Cartesian product: one choice from each key's letters.
 
 ## Hint 2
-Recurse over the digit positions: for position i, loop over the letters of digits[i], append one, recurse to i + 1.
+You can build it iteratively: start with `[""]` and, for each digit, extend every partial string with each of its letters.
 
 ## Hint 3
-When i reaches the end, record the string. An empty input should return an empty list, not [""].
+Or backtrack: position `i` of the answer comes from `digits[i]`; try each letter, recurse on `i + 1`, and record when `i == digits.length`.
 
 ## Starter
 ```csharp
@@ -36,24 +60,24 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `sorted(Solution().letterCombinations("23"))` => `["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]`
+- `Solution().letterCombinations("")` => `[]`
+- `sorted(Solution().letterCombinations("2"))` => `["a", "b", "c"]`
+- `len(Solution().letterCombinations("79"))` => `16`
+
+## Understanding
+The trap is the empty input: the natural recursion records the empty string once, giving `[""]`, but the expected answer is `[]`. The count is the product of key sizes (3 or 4 each), so at most 4⁴ = 256 here.
+
+## Approach 1: Iterative product
 ```csharp
 public class Solution {
     private static readonly string[] Keys = { "", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz" };
-
     public IList<string> LetterCombinations(string digits) {
-        var res = new List<string>();
-        if (digits.Length == 0) return res;
-        var sb = new StringBuilder();
-        void Go(int i) {
-            if (i == digits.Length) { res.Add(sb.ToString()); return; }
-            foreach (var ch in Keys[digits[i] - '0']) {
-                sb.Append(ch);
-                Go(i + 1);
-                sb.Length--;
-            }
-        }
-        Go(0);
+        if (digits.Length == 0) return new List<string>();
+        var res = new List<string> { "" };
+        foreach (char d in digits)
+            res = res.SelectMany(p => Keys[d - '0'].Select(c => p + c)).ToList();
         return res;
     }
 }
@@ -61,20 +85,77 @@ public class Solution {
 
 ```java
 class Solution {
-    private static final String[] KEYS = { "", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz" };
+    private static final String[] KEYS = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+    public List<String> letterCombinations(String digits) {
+        if (digits.isEmpty()) return new ArrayList<>();
+        List<String> res = new ArrayList<>(List.of(""));
+        for (char d : digits.toCharArray()) {
+            List<String> next = new ArrayList<>();
+            for (String p : res) for (char c : KEYS[d - '0'].toCharArray()) next.add(p + c);
+            res = next;
+        }
+        return res;
+    }
+}
+```
 
+```python
+class Solution:
+    def letterCombinations(self, digits: str) -> List[str]:
+        keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+                "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
+        if not digits:
+            return []
+        res = [""]
+        for d in digits:
+            res = [p + c for p in res for c in keys[d]]
+        return res
+```
+
+### Complexity
+- **Time:** O(n · 4ⁿ)
+- **Space:** O(n · 4ⁿ) for the intermediate lists
+
+## Approach 2: Backtracking
+### Algorithm
+1. If `digits` is empty, return `[]`.
+2. `dfs(i)`: if `i == n`, record the path. Otherwise for each letter of key `digits[i]`: append, `dfs(i + 1)`, remove.
+
+```csharp
+public class Solution {
+    private static readonly string[] Keys = { "", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz" };
+    public IList<string> LetterCombinations(string digits) {
+        var res = new List<string>();
+        if (digits.Length == 0) return res;
+        var sb = new StringBuilder();
+        void Dfs(int i) {
+            if (i == digits.Length) { res.Add(sb.ToString()); return; }
+            foreach (char c in Keys[digits[i] - '0']) {
+                sb.Append(c);
+                Dfs(i + 1);
+                sb.Length--;
+            }
+        }
+        Dfs(0);
+        return res;
+    }
+}
+```
+
+```java
+class Solution {
+    private static final String[] KEYS = {"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
     public List<String> letterCombinations(String digits) {
         List<String> res = new ArrayList<>();
         if (digits.isEmpty()) return res;
-        go(digits, 0, new StringBuilder(), res);
+        dfs(digits, 0, new StringBuilder(), res);
         return res;
     }
-
-    private void go(String digits, int i, StringBuilder sb, List<String> res) {
+    private void dfs(String digits, int i, StringBuilder sb, List<String> res) {
         if (i == digits.length()) { res.add(sb.toString()); return; }
-        for (char ch : KEYS[digits.charAt(i) - '0'].toCharArray()) {
-            sb.append(ch);
-            go(digits, i + 1, sb, res);
+        for (char c : KEYS[digits.charAt(i) - '0'].toCharArray()) {
+            sb.append(c);
+            dfs(digits, i + 1, sb, res);
             sb.setLength(sb.length() - 1);
         }
     }
@@ -84,19 +165,36 @@ class Solution {
 ```python
 class Solution:
     def letterCombinations(self, digits: str) -> List[str]:
+        keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl",
+                "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
         if not digits:
             return []
-        keys = {"2": "abc", "3": "def", "4": "ghi", "5": "jkl", "6": "mno", "7": "pqrs", "8": "tuv", "9": "wxyz"}
-        res = []
-        def go(i, cur):
+        res, path = [], []
+
+        def dfs(i):
             if i == len(digits):
-                res.append(cur)
+                res.append("".join(path))
                 return
-            for ch in keys[digits[i]]:
-                go(i + 1, cur + ch)
-        go(0, "")
+            for c in keys[digits[i]]:
+                path.append(c)
+                dfs(i + 1)
+                path.pop()
+
+        dfs(0)
         return res
 ```
 
+### Dry run — `"23"`
+| i | path | letters tried |
+|---|------|---------------|
+| 0 | "" | a, b, c |
+| 1 | "a" | d, e, f → **ad, ae, af** |
+| 1 | "b" | d, e, f → **bd, be, bf** |
+| 1 | "c" | d, e, f → **cd, ce, cf** |
+
+### Complexity
+- **Time:** O(n · 4ⁿ)
+- **Space:** O(n) besides the output
+
 ## Explain
-**Time** O(4ⁿ · n), **space** O(n) recursion besides the output.
+Both are fine; the backtracking version is the general template (one level per position, one branch per option). Call out the empty-input case explicitly, since both versions would otherwise return `[""]`.

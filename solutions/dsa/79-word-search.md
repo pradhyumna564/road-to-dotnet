@@ -1,17 +1,48 @@
 # 79. Word Search
-note: DFS from every cell; mark the cell as used while exploring its neighbours, then restore it.
+note: DFS from every cell matching word[0]; at each step move to a neighbour matching the next letter, mark the cell as used while it's on the path, and unmark it when backtracking.
+tags: Array, String, Backtracking, Depth-First Search, Matrix
 
 ## Problem
-Decide whether a word can be traced in a grid of letters by moving between horizontally or vertically adjacent cells, never reusing a cell.
+Given an `m × n` grid of letters `board` and a string `word`, return `true` if the word can be spelled by a path of **adjacent** cells (up, down, left, right), using each cell **at most once** in the path.
+
+## Examples
+**Example 1**
+```text
+Input:  board = [["A","B","C","E"],
+                 ["S","F","C","S"],
+                 ["A","D","E","E"]], word = "ABCCED"
+Output: true
+```
+
+**Example 2**
+```text
+Input:  same board, word = "SEE"
+Output: true
+```
+
+**Example 3**
+```text
+Input:  same board, word = "ABCB"
+Output: false
+```
+The path would need to reuse the B.
+
+## Constraints
+- 1 ≤ m, n ≤ 6
+- 1 ≤ word.length ≤ 15
+- Letters are upper- and lower-case English.
+
+## Follow-up
+Can you prune the search so it's fast on a large board?
 
 ## Hint 1
-Try every cell as a possible starting point for the first letter.
+Try every cell as a start. From a cell matching `word[i]`, the next cell must be a neighbour matching `word[i+1]`.
 
 ## Hint 2
-From a matching cell, recursively try to match the next letter in each of the four directions.
+A cell can't be reused in one path, but it **can** be used by a different path. So mark it while it's on the current path and unmark it when you return.
 
 ## Hint 3
-Temporarily overwrite the current cell (e.g. with '#') so the path can't reuse it, and put the letter back when you return (that's the backtrack).
+Prune: if the board has fewer copies of some letter than the word needs, return false immediately. Also, if the last letter of the word is rarer on the board than the first, search for the reversed word.
 
 ## Starter
 ```csharp
@@ -36,22 +67,33 @@ class Solution:
         pass
 ```
 
-## Solution
+## Tests
+- `Solution().exist([["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCCED")` => `True`
+- `Solution().exist([["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "SEE")` => `True`
+- `Solution().exist([["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCB")` => `False`
+- `Solution().exist([["a"]], "a")` => `True`
+- `Solution().exist([["a","a"]], "aaa")` => `False`
+- `Solution().exist([["C","A","A"],["A","A","A"],["B","C","D"]], "AAB")` => `True`
+
+## Understanding
+It's DFS on a grid, but unlike flood fill the "visited" mark is **per path**: you must unmark on the way back, or a failed path would block a successful one through the same cell. Each step has at most 3 new directions (you came from the fourth), giving O(m·n·3^L).
+
+## Approach 1: DFS with a separate visited grid
 ```csharp
 public class Solution {
     public bool Exist(char[][] board, string word) {
-        int rows = board.Length, cols = board[0].Length;
+        int m = board.Length, n = board[0].Length;
+        var seen = new bool[m, n];
         bool Dfs(int r, int c, int i) {
             if (i == word.Length) return true;
-            if (r < 0 || c < 0 || r >= rows || c >= cols || board[r][c] != word[i]) return false;
-            char saved = board[r][c];
-            board[r][c] = '#';                                   // mark as used
-            bool found = Dfs(r + 1, c, i + 1) || Dfs(r - 1, c, i + 1) || Dfs(r, c + 1, i + 1) || Dfs(r, c - 1, i + 1);
-            board[r][c] = saved;                                 // backtrack
-            return found;
+            if (r < 0 || c < 0 || r >= m || c >= n || seen[r, c] || board[r][c] != word[i]) return false;
+            seen[r, c] = true;
+            bool ok = Dfs(r + 1, c, i + 1) || Dfs(r - 1, c, i + 1) || Dfs(r, c + 1, i + 1) || Dfs(r, c - 1, i + 1);
+            seen[r, c] = false;
+            return ok;
         }
-        for (int r = 0; r < rows; r++)
-            for (int c = 0; c < cols; c++)
+        for (int r = 0; r < m; r++)
+            for (int c = 0; c < n; c++)
                 if (Dfs(r, c, 0)) return true;
         return false;
     }
@@ -61,21 +103,20 @@ public class Solution {
 ```java
 class Solution {
     public boolean exist(char[][] board, String word) {
+        boolean[][] seen = new boolean[board.length][board[0].length];
         for (int r = 0; r < board.length; r++)
             for (int c = 0; c < board[0].length; c++)
-                if (dfs(board, word, r, c, 0)) return true;
+                if (dfs(board, word, seen, r, c, 0)) return true;
         return false;
     }
-
-    private boolean dfs(char[][] b, String word, int r, int c, int i) {
-        if (i == word.length()) return true;
-        if (r < 0 || c < 0 || r >= b.length || c >= b[0].length || b[r][c] != word.charAt(i)) return false;
-        char saved = b[r][c];
-        b[r][c] = '#';
-        boolean found = dfs(b, word, r + 1, c, i + 1) || dfs(b, word, r - 1, c, i + 1)
-                     || dfs(b, word, r, c + 1, i + 1) || dfs(b, word, r, c - 1, i + 1);
-        b[r][c] = saved;
-        return found;
+    private boolean dfs(char[][] b, String w, boolean[][] seen, int r, int c, int i) {
+        if (i == w.length()) return true;
+        if (r < 0 || c < 0 || r >= b.length || c >= b[0].length || seen[r][c] || b[r][c] != w.charAt(i)) return false;
+        seen[r][c] = true;
+        boolean ok = dfs(b, w, seen, r + 1, c, i + 1) || dfs(b, w, seen, r - 1, c, i + 1)
+                  || dfs(b, w, seen, r, c + 1, i + 1) || dfs(b, w, seen, r, c - 1, i + 1);
+        seen[r][c] = false;
+        return ok;
     }
 }
 ```
@@ -83,18 +124,117 @@ class Solution {
 ```python
 class Solution:
     def exist(self, board: List[List[str]], word: str) -> bool:
-        rows, cols = len(board), len(board[0])
+        m, n = len(board), len(board[0])
+        seen = set()
+
         def dfs(r, c, i):
             if i == len(word):
                 return True
-            if r < 0 or c < 0 or r >= rows or c >= cols or board[r][c] != word[i]:
+            if not (0 <= r < m and 0 <= c < n) or (r, c) in seen or board[r][c] != word[i]:
                 return False
-            saved, board[r][c] = board[r][c], "#"  # mark as used
-            found = dfs(r + 1, c, i + 1) or dfs(r - 1, c, i + 1) or dfs(r, c + 1, i + 1) or dfs(r, c - 1, i + 1)
-            board[r][c] = saved  # backtrack
-            return found
-        return any(dfs(r, c, 0) for r in range(rows) for c in range(cols))
+            seen.add((r, c))
+            ok = dfs(r + 1, c, i + 1) or dfs(r - 1, c, i + 1) or dfs(r, c + 1, i + 1) or dfs(r, c - 1, i + 1)
+            seen.remove((r, c))
+            return ok
+
+        return any(dfs(r, c, 0) for r in range(m) for c in range(n))
 ```
 
+### Complexity
+- **Time:** O(m · n · 3^L), where L = word length.
+- **Space:** O(m · n) for the visited grid, O(L) recursion.
+
+## Approach 2: In-place marking + letter-count pruning
+### Algorithm
+1. Count letters on the board; if any letter of the word is needed more times than it appears, return false.
+2. If the word's last letter is rarer on the board than its first, reverse the word (fewer starting points).
+3. DFS from each cell: on a match, temporarily overwrite the cell with `'#'`, explore the 4 neighbours, then restore it.
+
+```csharp
+public class Solution {
+    public bool Exist(char[][] board, string word) {
+        int m = board.Length, n = board[0].Length;
+        var count = new Dictionary<char, int>();
+        foreach (var row in board) foreach (char ch in row) count[ch] = count.GetValueOrDefault(ch) + 1;
+        foreach (var g in word.GroupBy(ch => ch))
+            if (count.GetValueOrDefault(g.Key) < g.Count()) return false;
+        if (count[word[^1]] < count[word[0]]) word = new string(word.Reverse().ToArray());
+        bool Dfs(int r, int c, int i) {
+            if (i == word.Length) return true;
+            if (r < 0 || c < 0 || r >= m || c >= n || board[r][c] != word[i]) return false;
+            char saved = board[r][c];
+            board[r][c] = '#';
+            bool ok = Dfs(r + 1, c, i + 1) || Dfs(r - 1, c, i + 1) || Dfs(r, c + 1, i + 1) || Dfs(r, c - 1, i + 1);
+            board[r][c] = saved;
+            return ok;
+        }
+        for (int r = 0; r < m; r++)
+            for (int c = 0; c < n; c++)
+                if (Dfs(r, c, 0)) return true;
+        return false;
+    }
+}
+```
+
+```java
+class Solution {
+    public boolean exist(char[][] board, String word) {
+        int[] count = new int[128], need = new int[128];
+        for (char[] row : board) for (char ch : row) count[ch]++;
+        for (char ch : word.toCharArray()) if (++need[ch] > count[ch]) return false;
+        if (count[word.charAt(word.length() - 1)] < count[word.charAt(0)])
+            word = new StringBuilder(word).reverse().toString();
+        for (int r = 0; r < board.length; r++)
+            for (int c = 0; c < board[0].length; c++)
+                if (dfs(board, word, r, c, 0)) return true;
+        return false;
+    }
+    private boolean dfs(char[][] b, String w, int r, int c, int i) {
+        if (i == w.length()) return true;
+        if (r < 0 || c < 0 || r >= b.length || c >= b[0].length || b[r][c] != w.charAt(i)) return false;
+        char saved = b[r][c];
+        b[r][c] = '#';
+        boolean ok = dfs(b, w, r + 1, c, i + 1) || dfs(b, w, r - 1, c, i + 1)
+                  || dfs(b, w, r, c + 1, i + 1) || dfs(b, w, r, c - 1, i + 1);
+        b[r][c] = saved;
+        return ok;
+    }
+}
+```
+
+```python
+class Solution:
+    def exist(self, board: List[List[str]], word: str) -> bool:
+        m, n = len(board), len(board[0])
+        count = Counter(ch for row in board for ch in row)
+        if any(count[ch] < k for ch, k in Counter(word).items()):
+            return False
+        if count[word[-1]] < count[word[0]]:
+            word = word[::-1]
+
+        def dfs(r, c, i):
+            if i == len(word):
+                return True
+            if not (0 <= r < m and 0 <= c < n) or board[r][c] != word[i]:
+                return False
+            saved, board[r][c] = board[r][c], "#"     # mark as on the path
+            ok = dfs(r + 1, c, i + 1) or dfs(r - 1, c, i + 1) or dfs(r, c + 1, i + 1) or dfs(r, c - 1, i + 1)
+            board[r][c] = saved                       # unmark
+            return ok
+
+        return any(dfs(r, c, 0) for r in range(m) for c in range(n))
+```
+
+### Dry run — `"SEE"` on the example board
+| step | cell | letter | next |
+|------|------|--------|------|
+| start | (1,3) | S | look for E around it |
+| 1 | (2,3) | E | look for E; (1,3) is `#` now |
+| 2 | (2,2) | E | i == 3 → **true** |
+
+### Complexity
+- **Time:** O(m · n · 3^L) worst case; the pruning often removes it entirely.
+- **Space:** O(L) recursion, no visited grid.
+
 ## Explain
-**Time** O(R · C · 3^L) for word length L (each step has at most 3 new directions), **space** O(L) recursion.
+Give Approach 2. Stress the "unmark on return" step: the mark means "on the current path", not "visited forever". The letter-count check and reversing towards the rarer end are the standard answers to the follow-up. For many words on one board, use a trie (*Word Search II*).

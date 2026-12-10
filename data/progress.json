@@ -1,9 +1,39 @@
 {
   "started": "2026-12-08",
-  "updated": "2026-12-08",
-  "topics": {},
+  "updated": "2026-12-10",
+  "topics": {
+    "sql/rdbms-basics": {
+      "status": "doing",
+      "started": "2026-12-10"
+    },
+    "sql/select-basics": {
+      "status": "doing",
+      "started": "2026-12-10"
+    }
+  },
   "problems": {},
   "log": [
-    { "date": "2026-12-08", "text": "Roadmap created. Journey starts." }
+    {
+      "date": "2026-12-08",
+      "text": "Roadmap created. Journey starts."
+    },
+    {
+      "date": "2026-12-10",
+      "text": "Started SQL and databases: Relational database basics",
+      "links": [
+        "sql/rdbms-basics"
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "text": "Started SQL and databases: SELECT and filtering",
+      "links": [
+        "sql/select-basics"
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "text": "SQL revision started (learner already knows SQL): RDBMS basics + SELECT basics"
+    }
   ]
 }

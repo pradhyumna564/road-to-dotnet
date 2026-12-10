@@ -8,7 +8,7 @@ My roadmap to becoming a **.NET developer** — notes, solved problems, progress
 Overall   ░░░░░░░░░░░░░░░░░░░░ 0%
 Topics    0 / 120 completed
 Problems  0 / 274 solved
-Updated   2026-12-08
+Updated   2026-12-10
 ```
 
 ## The roadmap
@@ -90,8 +90,8 @@ _Product companies and most service companies run at least one coding round._
 
 _Every .NET backend talks to SQL Server; joins and window functions are asked constantly._
 
-- ⬜ [Relational database basics](content/sql/rdbms-basics.md)
-- ⬜ [SELECT and filtering](content/sql/select-basics.md) — 0/7 problems
+- 🟡 [Relational database basics](content/sql/rdbms-basics.md)
+- 🟡 [SELECT and filtering](content/sql/select-basics.md) — 0/7 problems
 - ⬜ [Joins](content/sql/joins.md) — 0/12 problems
 - ⬜ [Aggregates and GROUP BY](content/sql/aggregates.md) — 0/16 problems
 - ⬜ [Subqueries](content/sql/subqueries.md) — 0/9 problems

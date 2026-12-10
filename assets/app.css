@@ -362,6 +362,10 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 /* ---------- note callouts ---------- */
 .prose blockquote.bq-real { border-left-color: var(--easy); background: var(--easy-bg); }
 .prose blockquote.bq-real strong:first-child { color: var(--easy); }
+.prose blockquote.bq-life { border-left-color: var(--med); background: var(--med-bg); }
+.prose blockquote.bq-life strong:first-child { color: var(--med); }
+.prose blockquote.bq-warn { border-left-color: var(--hard); background: var(--hard-bg); }
+.prose blockquote.bq-warn strong:first-child { color: var(--hard); }
 
 /* ---------- animation player ---------- */
 .anim { container-type: inline-size; outline: none; --dur: 500ms; }

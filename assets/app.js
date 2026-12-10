@@ -620,6 +620,8 @@
       const txt = bq.textContent.trim();
       if (/^In real projects:/i.test(txt)) bq.classList.add('bq-real');
       else if (/^Remember:/i.test(txt)) bq.classList.add('bq-remember');
+      else if (/^Real life:/i.test(txt)) bq.classList.add('bq-life');
+      else if (/^Watch out:/i.test(txt)) bq.classList.add('bq-warn');
     });
     groupCodeByLanguage(root);
     root.querySelectorAll('.prose pre code').forEach((el) => {

@@ -51,6 +51,109 @@ public class OrderService(IPriceCalculator pricing, IOrderRepository orders,
 
 > **Watch out:** SRP doesn't mean "one method per class". A class can have many methods as long as they serve the same purpose.
 
+### Run it: the complete program
+
+`Main` plays two parts: first the composition root that wires the small classes together (what `Program.cs` does in ASP.NET Core), then the controller that receives `POST /orders`. Each helper prints a line, so you can see that `OrderService` only coordinates.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+public record OrderLine(string Item, decimal Price, int Qty);
+
+public class Order
+{
+    public int Id { get; init; }
+    public string Email { get; init; } = "";
+    public List<OrderLine> Lines { get; init; } = new();
+    public decimal Total { get; set; }
+}
+
+public interface IPriceCalculator  { decimal Calculate(Order order); }
+public interface IOrderRepository  { Task SaveAsync(Order order); }
+public interface IEmailSender      { Task SendOrderConfirmationAsync(Order order); }
+public interface IInvoiceGenerator { Task GenerateAsync(Order order); }
+
+public class PriceCalculator : IPriceCalculator                        // one job: pricing rules
+{
+    public decimal Calculate(Order order) => Math.Round(order.Lines.Sum(l => l.Price * l.Qty) * 1.05m, 2);   // + 5% tax
+}
+
+public class InMemoryOrderRepository : IOrderRepository                // one job: saving
+{
+    public List<Order> Saved { get; } = new();
+    public Task SaveAsync(Order order)
+    {
+        Saved.Add(order);
+        Console.WriteLine($"  [repo]    saved order {order.Id}");
+        return Task.CompletedTask;
+    }
+}
+
+public class ConsoleEmailSender : IEmailSender                         // one job: email
+{
+    public Task SendOrderConfirmationAsync(Order order)
+    {
+        Console.WriteLine($"  [email]   confirmation to {order.Email}");
+        return Task.CompletedTask;
+    }
+}
+
+public class TextInvoiceGenerator : IInvoiceGenerator                  // one job: invoice layout
+{
+    public Task GenerateAsync(Order order)
+    {
+        Console.WriteLine($"  [invoice] invoice-{order.Id}: total {order.Total:0.00}");
+        return Task.CompletedTask;
+    }
+}
+
+public class OrderService(IPriceCalculator pricing, IOrderRepository orders,
+                          IEmailSender email, IInvoiceGenerator invoices)
+{
+    public async Task PlaceOrderAsync(Order order)                     // only coordinates
+    {
+        order.Total = pricing.Calculate(order);
+        await orders.SaveAsync(order);
+        await email.SendOrderConfirmationAsync(order);
+        await invoices.GenerateAsync(order);
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        // 1. Composition root: pick the implementations
+        var repo = new InMemoryOrderRepository();
+        var service = new OrderService(new PriceCalculator(), repo, new ConsoleEmailSender(), new TextInvoiceGenerator());
+
+        // 2. The "controller": a request comes in
+        var order = new Order
+        {
+            Id = 101,
+            Email = "asha@example.com",
+            Lines = { new("Paneer Tikka", 220m, 1), new("Garlic Naan", 40m, 3) }
+        };
+        Console.WriteLine("POST /orders");
+        await service.PlaceOrderAsync(order);
+        Console.WriteLine($"Orders in repository: {repo.Saved.Count}");
+    }
+}
+```
+
+**Output**
+
+```text
+POST /orders
+  [repo]    saved order 101
+  [email]   confirmation to asha@example.com
+  [invoice] invoice-101: total 357.00
+Orders in repository: 1
+```
+
 > Remember: one class, one reason to change.
 
 ## O — Open/Closed Principle
@@ -97,6 +200,79 @@ public class DiscountEngine(IEnumerable<IDiscount> discounts)        // all IDis
 }
 
 // Adding "WeekendDiscount" = one new class + one DI registration. DiscountEngine is untouched.
+```
+
+### Run it: the complete program
+
+`Main` plays the DI container (it decides which discounts exist) and then prices four orders. `GoldDiscount` was "added later": it's a new class, and `DiscountEngine` was never edited. The order date is passed in, so the output doesn't depend on today's date.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record Customer(string Name, int OrderCount, bool IsGold);
+public record Order(Customer Customer, decimal Total, DateTime PlacedOn);
+
+public interface IDiscount
+{
+    bool AppliesTo(Order order);
+    decimal Apply(decimal total);
+}
+
+public class FirstOrderDiscount : IDiscount
+{
+    public bool AppliesTo(Order o) => o.Customer.OrderCount == 0;
+    public decimal Apply(decimal total) => total * 0.5m;
+}
+
+public class FestivalDiscount : IDiscount
+{
+    public bool AppliesTo(Order o) => o.PlacedOn.Month is 10 or 11;
+    public decimal Apply(decimal total) => total * 0.8m;
+}
+
+public class GoldDiscount : IDiscount                            // added later: a NEW class, nothing else edited
+{
+    public bool AppliesTo(Order o) => o.Customer.IsGold;
+    public decimal Apply(decimal total) => total - 50m;
+}
+
+public class DiscountEngine(IEnumerable<IDiscount> discounts)
+{
+    public decimal BestPrice(Order order) =>
+        discounts.Where(d => d.AppliesTo(order))
+                 .Select(d => d.Apply(order.Total))
+                 .DefaultIfEmpty(order.Total)
+                 .Min();
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var engine = new DiscountEngine(new IDiscount[] { new FirstOrderDiscount(), new FestivalDiscount(), new GoldDiscount() });
+
+        var orders = new[]
+        {
+            ("new customer, March", new Order(new Customer("Asha", 0, false), 400m, new DateTime(2026, 3, 10))),
+            ("regular, Diwali",     new Order(new Customer("Ravi", 12, false), 400m, new DateTime(2026, 11, 8))),
+            ("gold member, June",   new Order(new Customer("Meera", 40, true), 400m, new DateTime(2026, 6, 2))),
+            ("regular, June",       new Order(new Customer("Kiran", 5, false), 400m, new DateTime(2026, 6, 2))),
+        };
+        foreach (var (label, order) in orders)
+            Console.WriteLine($"{label,-20} 400.00 -> {engine.BestPrice(order):0.00}");
+    }
+}
+```
+
+**Output**
+
+```text
+new customer, March  400.00 -> 200.00
+regular, Diwali      400.00 -> 320.00
+gold member, June    400.00 -> 350.00
+regular, June        400.00 -> 400.00
 ```
 
 > Remember: new requirement → new class, not another `if`/`case` in old code. (This is the Strategy pattern.)
@@ -149,6 +325,93 @@ async Task CancelOrderAsync(Order o)
 
 **Signs of an LSP violation:** `NotImplementedException`/`NotSupportedException` in overrides; empty overrides that silently do nothing; callers checking `if (x is SpecialChild)` before calling a method.
 
+### Run it: the complete program
+
+`Main` plays the admin screen cancelling three orders. The same loop handles every payment type without a surprise exception, because only types that can really refund promise `IRefundable`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+public abstract class PaymentMethod { public abstract string Describe(); }
+public interface IRefundable { Task RefundAsync(decimal amount); }
+
+public class CardPayment : PaymentMethod, IRefundable
+{
+    public override string Describe() => "Card";
+    public Task RefundAsync(decimal amount)
+    {
+        Console.WriteLine($"  refunded {amount:0.00} to the card");
+        return Task.CompletedTask;
+    }
+}
+
+public class UpiPayment : PaymentMethod, IRefundable
+{
+    public override string Describe() => "UPI";
+    public Task RefundAsync(decimal amount)
+    {
+        Console.WriteLine($"  refunded {amount:0.00} to the UPI id");
+        return Task.CompletedTask;
+    }
+}
+
+public class CashOnDelivery : PaymentMethod                       // makes no refund promise
+{
+    public override string Describe() => "Cash on delivery";
+}
+
+public record Order(int Id, decimal Total, PaymentMethod Payment);
+
+public class CancellationService
+{
+    public List<int> ManualRefundQueue { get; } = new();
+
+    public async Task CancelOrderAsync(Order o)
+    {
+        Console.WriteLine($"Cancel order {o.Id} ({o.Payment.Describe()}):");
+        if (o.Payment is IRefundable refundable)
+        {
+            await refundable.RefundAsync(o.Total);
+        }
+        else
+        {
+            ManualRefundQueue.Add(o.Id);                          // handled explicitly: no exception surprise
+            Console.WriteLine("  no automatic refund: added to the manual refund queue");
+        }
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var service = new CancellationService();
+        var orders = new List<Order>
+        {
+            new(1, 450m, new CardPayment()),
+            new(2, 120m, new CashOnDelivery()),
+            new(3, 300m, new UpiPayment()),
+        };
+        foreach (var o in orders) await service.CancelOrderAsync(o);     // one loop, every payment type
+        Console.WriteLine($"Manual refunds pending: {string.Join(", ", service.ManualRefundQueue)}");
+    }
+}
+```
+
+**Output**
+
+```text
+Cancel order 1 (Card):
+  refunded 450.00 to the card
+Cancel order 2 (Cash on delivery):
+  no automatic refund: added to the manual refund queue
+Cancel order 3 (UPI):
+  refunded 300.00 to the UPI id
+Manual refunds pending: 2
+```
+
 > Remember: a child class must keep every promise the parent makes. If it can't, it shouldn't inherit from it.
 
 ## I — Interface Segregation Principle
@@ -189,6 +452,88 @@ public class EmailSender : ITextSender, IHtmlSender, IAttachmentSender { /* impl
 Notice how ISP violations often **cause** LSP violations (the `NotSupportedException`s above).
 
 **In .NET itself:** `IEnumerable<T>` (just iterate) → `ICollection<T>` (add count/add/remove) → `IList<T>` (add indexing). Methods that only loop should accept `IEnumerable<T>`, the smallest interface they need.
+
+### Run it: the complete program
+
+`Main` wires two consumers. `OtpService` asks only for `ITextSender`, so it works with SMS *or* email; `InvoiceMailer` asks for `IAttachmentSender`, so handing it an `SmsSender` is a compile error instead of a run-time `NotSupportedException`.
+
+```csharp
+using System;
+using System.Threading.Tasks;
+
+public interface ITextSender       { Task SendTextAsync(string to, string text); }
+public interface IHtmlSender       { Task SendHtmlAsync(string to, string html); }
+public interface IAttachmentSender { Task SendWithAttachmentAsync(string to, string body, byte[] file); }
+
+public class SmsSender : ITextSender
+{
+    public Task SendTextAsync(string to, string text)
+    {
+        Console.WriteLine($"  SMS   -> {to}: {text}");
+        return Task.CompletedTask;
+    }
+}
+
+public class EmailSender : ITextSender, IHtmlSender, IAttachmentSender
+{
+    public Task SendTextAsync(string to, string text)
+    {
+        Console.WriteLine($"  Email -> {to}: {text}");
+        return Task.CompletedTask;
+    }
+    public Task SendHtmlAsync(string to, string html)
+    {
+        Console.WriteLine($"  Email -> {to}: (html, {html.Length} chars)");
+        return Task.CompletedTask;
+    }
+    public Task SendWithAttachmentAsync(string to, string body, byte[] file)
+    {
+        Console.WriteLine($"  Email -> {to}: {body} + attachment ({file.Length} bytes)");
+        return Task.CompletedTask;
+    }
+}
+
+// Each consumer asks only for the capability it needs
+public class OtpService(ITextSender sender)
+{
+    public Task SendOtpAsync(string to) => sender.SendTextAsync(to, "Your OTP is 482913");
+}
+
+public class InvoiceMailer(IAttachmentSender sender)
+{
+    public Task SendInvoiceAsync(string to, byte[] pdf) => sender.SendWithAttachmentAsync(to, "Your invoice", pdf);
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var sms = new SmsSender();
+        var email = new EmailSender();
+
+        Console.WriteLine("OTP via SMS:");
+        await new OtpService(sms).SendOtpAsync("+91-98xxxxxx10");
+        Console.WriteLine("OTP via email (same service, different sender):");
+        await new OtpService(email).SendOtpAsync("asha@example.com");
+        Console.WriteLine("Invoice:");
+        await new InvoiceMailer(email).SendInvoiceAsync("asha@example.com", new byte[2048]);
+        // new InvoiceMailer(sms);       // compile error: SmsSender is not an IAttachmentSender
+        await email.SendHtmlAsync("asha@example.com", "<h1>Welcome</h1>");
+    }
+}
+```
+
+**Output**
+
+```text
+OTP via SMS:
+  SMS   -> +91-98xxxxxx10: Your OTP is 482913
+OTP via email (same service, different sender):
+  Email -> asha@example.com: Your OTP is 482913
+Invoice:
+  Email -> asha@example.com: Your invoice + attachment (2048 bytes)
+  Email -> asha@example.com: (html, 16 chars)
+```
 
 > Remember: clients shouldn't depend on methods they don't use. Small, role-based interfaces.
 
@@ -238,6 +583,99 @@ var service = new CheckoutService(new FakeGateway(succeeds: true), new InMemoryO
 - **Dependency Inversion** is the **principle**: depend on abstractions, not concretions.
 - **Dependency Injection** is a **technique** to achieve it: pass dependencies in (usually via the constructor) instead of creating them inside.
 - A **DI container** (ASP.NET Core's built-in `IServiceCollection`) automates the injection.
+
+### Run it: the complete program
+
+`Main` shows the three places the same `CheckoutService` gets used: production wiring with Razorpay, switching to Stripe by changing one line, and a unit test with fakes. `CheckoutService` itself never changes.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+public record Order(int Id, string CustomerId, decimal Total);
+
+public interface IPaymentGateway  { Task<bool> ChargeAsync(decimal amount, string customerId); }
+public interface IOrderRepository { Task SaveAsync(Order order); }
+
+public class CheckoutService(IPaymentGateway payments, IOrderRepository orders)   // depends only on abstractions
+{
+    public async Task<bool> CheckoutAsync(Order o)
+    {
+        if (!await payments.ChargeAsync(o.Total, o.CustomerId)) return false;
+        await orders.SaveAsync(o);
+        return true;
+    }
+}
+
+// Low-level details: swappable without touching CheckoutService
+public class RazorpayGateway : IPaymentGateway
+{
+    public Task<bool> ChargeAsync(decimal amount, string customerId)
+    {
+        Console.WriteLine($"  Razorpay charged {customerId} {amount:0.00}");
+        return Task.FromResult(true);
+    }
+}
+
+public class StripeGateway : IPaymentGateway
+{
+    public Task<bool> ChargeAsync(decimal amount, string customerId)
+    {
+        Console.WriteLine($"  Stripe charged {customerId} {amount:0.00}");
+        return Task.FromResult(true);
+    }
+}
+
+public class FakeGateway(bool succeeds) : IPaymentGateway                // for unit tests
+{
+    public int Calls { get; private set; }
+    public Task<bool> ChargeAsync(decimal amount, string customerId) { Calls++; return Task.FromResult(succeeds); }
+}
+
+public class InMemoryOrderRepository : IOrderRepository
+{
+    public List<Order> Saved { get; } = new();
+    public Task SaveAsync(Order order) { Saved.Add(order); return Task.CompletedTask; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var order = new Order(501, "C42", 640m);
+
+        // 1. Production wiring (ASP.NET Core: builder.Services.AddScoped<IPaymentGateway, RazorpayGateway>())
+        Console.WriteLine("With Razorpay:");
+        var prod = new CheckoutService(new RazorpayGateway(), new InMemoryOrderRepository());
+        Console.WriteLine($"  success = {await prod.CheckoutAsync(order)}");
+
+        // 2. Switch provider: only the wiring line changes
+        Console.WriteLine("With Stripe:");
+        var switched = new CheckoutService(new StripeGateway(), new InMemoryOrderRepository());
+        Console.WriteLine($"  success = {await switched.CheckoutAsync(order)}");
+
+        // 3. Unit test: fakes, no network, no database
+        var declined = new FakeGateway(succeeds: false);
+        var repo = new InMemoryOrderRepository();
+        bool ok = await new CheckoutService(declined, repo).CheckoutAsync(order);
+        string verdict = !ok && repo.Saved.Count == 0 ? "PASS" : "FAIL";
+        Console.WriteLine($"Test 'declined payment is not saved': charged {declined.Calls} time, saved {repo.Saved.Count} orders -> {verdict}");
+    }
+}
+```
+
+**Output**
+
+```text
+With Razorpay:
+  Razorpay charged C42 640.00
+  success = True
+With Stripe:
+  Stripe charged C42 640.00
+  success = True
+Test 'declined payment is not saved': charged 1 time, saved 0 orders -> PASS
+```
 
 > Remember: business code depends on interfaces; concrete classes are plugged in at the edges (DI). Bonus: easy unit testing.
 

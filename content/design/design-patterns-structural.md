@@ -89,6 +89,227 @@ class GeoMapsAdapter:
 
 If the company switches vendors again next year, you write one new adapter. Nothing else changes.
 
+### Run it: the complete program
+
+`Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
+
+```csharp
+using System;
+
+// OUR interface: what the rest of QuickBite expects
+public interface IDistanceService
+{
+    double GetDistanceKm(double fromLat, double fromLng, double toLat, double toLng);
+}
+
+// THEIR code (a third-party maps library you can't change)
+public record Coordinate(double Latitude, double Longitude);
+public class RouteResult { public int DistanceMeters { get; set; } }
+public class GeoMapsClient
+{
+    public RouteResult CalculateRoute(Coordinate origin, Coordinate destination)
+    {
+        Console.WriteLine($"GeoMaps called with ({origin.Latitude:0.0000}, {origin.Longitude:0.0000}) -> ({destination.Latitude:0.0000}, {destination.Longitude:0.0000})");
+        return new RouteResult { DistanceMeters = 5240 };     // pretend this came from their servers
+    }
+}
+
+// The adapter: looks like OUR interface, talks to THEIR client
+public class GeoMapsAdapter : IDistanceService
+{
+    private readonly GeoMapsClient _client;
+    public GeoMapsAdapter(GeoMapsClient client) => _client = client;
+
+    public double GetDistanceKm(double fromLat, double fromLng, double toLat, double toLng)
+    {
+        var route = _client.CalculateRoute(new Coordinate(fromLat, fromLng), new Coordinate(toLat, toLng));
+        return route.DistanceMeters / 1000.0;                // their meters -> our km
+    }
+}
+
+// Our own code: only knows IDistanceService
+public class DeliveryFeeCalculator
+{
+    private readonly IDistanceService _distance;
+    public DeliveryFeeCalculator(IDistanceService distance) => _distance = distance;
+
+    public double FeeFor(double rLat, double rLng, double cLat, double cLng)
+    {
+        double km = _distance.GetDistanceKm(rLat, rLng, cLat, cLng);
+        Console.WriteLine($"Delivery distance: {km:0.00} km");
+        return km * 10;                                      // 10 per km
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        IDistanceService distance = new GeoMapsAdapter(new GeoMapsClient());
+        var calculator = new DeliveryFeeCalculator(distance);
+
+        double fee = calculator.FeeFor(12.9716, 77.5946, 12.9352, 77.6245);
+        Console.WriteLine($"Delivery fee: {fee:0.00}");
+    }
+}
+```
+
+```java
+// OUR interface: what the rest of QuickBite expects
+interface DistanceService {
+    double getDistanceKm(double fromLat, double fromLng, double toLat, double toLng);
+}
+
+// THEIR code (a third-party maps library you can't change)
+class Coordinate {
+    final double latitude, longitude;
+    Coordinate(double latitude, double longitude) { this.latitude = latitude; this.longitude = longitude; }
+}
+class RouteResult { int distanceMeters; }
+class GeoMapsClient {
+    RouteResult calculateRoute(Coordinate origin, Coordinate destination) {
+        System.out.println(String.format("GeoMaps called with (%.4f, %.4f) -> (%.4f, %.4f)",
+            origin.latitude, origin.longitude, destination.latitude, destination.longitude));
+        RouteResult r = new RouteResult();
+        r.distanceMeters = 5240;                              // pretend this came from their servers
+        return r;
+    }
+}
+
+// The adapter: looks like OUR interface, talks to THEIR client
+class GeoMapsAdapter implements DistanceService {
+    private final GeoMapsClient client;
+    GeoMapsAdapter(GeoMapsClient client) { this.client = client; }
+
+    public double getDistanceKm(double fromLat, double fromLng, double toLat, double toLng) {
+        RouteResult route = client.calculateRoute(new Coordinate(fromLat, fromLng), new Coordinate(toLat, toLng));
+        return route.distanceMeters / 1000.0;                 // their meters -> our km
+    }
+}
+
+// Our own code: only knows DistanceService
+class DeliveryFeeCalculator {
+    private final DistanceService distance;
+    DeliveryFeeCalculator(DistanceService distance) { this.distance = distance; }
+
+    double feeFor(double rLat, double rLng, double cLat, double cLng) {
+        double km = distance.getDistanceKm(rLat, rLng, cLat, cLng);
+        System.out.println(String.format("Delivery distance: %.2f km", km));
+        return km * 10;                                       // 10 per km
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        DistanceService distance = new GeoMapsAdapter(new GeoMapsClient());
+        DeliveryFeeCalculator calculator = new DeliveryFeeCalculator(distance);
+
+        double fee = calculator.feeFor(12.9716, 77.5946, 12.9352, 77.6245);
+        System.out.println(String.format("Delivery fee: %.2f", fee));
+    }
+}
+```
+
+```python
+# THEIR code (a third-party maps library you can't change)
+class GeoMapsClient:
+    def calculate_route(self, origin, destination):
+        print(f"GeoMaps called with ({origin[0]:.4f}, {origin[1]:.4f}) -> ({destination[0]:.4f}, {destination[1]:.4f})")
+        return {"distance_meters": 5240}          # pretend this came from their servers
+
+
+# The adapter: looks like what OUR code expects, talks to THEIR client
+class GeoMapsAdapter:
+    def __init__(self, client):
+        self._client = client
+
+    def get_distance_km(self, from_lat, from_lng, to_lat, to_lng):
+        route = self._client.calculate_route((from_lat, from_lng), (to_lat, to_lng))
+        return route["distance_meters"] / 1000    # their meters -> our km
+
+
+# Our own code: only calls get_distance_km
+class DeliveryFeeCalculator:
+    def __init__(self, distance_service):
+        self._distance = distance_service
+
+    def fee_for(self, r_lat, r_lng, c_lat, c_lng):
+        km = self._distance.get_distance_km(r_lat, r_lng, c_lat, c_lng)
+        print(f"Delivery distance: {km:.2f} km")
+        return km * 10                            # 10 per km
+
+
+if __name__ == "__main__":
+    calculator = DeliveryFeeCalculator(GeoMapsAdapter(GeoMapsClient()))
+    fee = calculator.fee_for(12.9716, 77.5946, 12.9352, 77.6245)
+    print(f"Delivery fee: {fee:.2f}")
+```
+
+```cpp
+#include <cstdio>
+
+// OUR interface: what the rest of QuickBite expects
+class DistanceService {
+public:
+    virtual ~DistanceService() = default;
+    virtual double getDistanceKm(double fromLat, double fromLng, double toLat, double toLng) = 0;
+};
+
+// THEIR code (a third-party maps library you can't change)
+struct Coordinate { double latitude, longitude; };
+struct RouteResult { int distanceMeters; };
+class GeoMapsClient {
+public:
+    RouteResult calculateRoute(Coordinate origin, Coordinate destination) {
+        printf("GeoMaps called with (%.4f, %.4f) -> (%.4f, %.4f)\n",
+               origin.latitude, origin.longitude, destination.latitude, destination.longitude);
+        return RouteResult{5240};                             // pretend this came from their servers
+    }
+};
+
+// The adapter: looks like OUR interface, talks to THEIR client
+class GeoMapsAdapter : public DistanceService {
+public:
+    explicit GeoMapsAdapter(GeoMapsClient& client) : client_(client) {}
+    double getDistanceKm(double fromLat, double fromLng, double toLat, double toLng) override {
+        RouteResult route = client_.calculateRoute({fromLat, fromLng}, {toLat, toLng});
+        return route.distanceMeters / 1000.0;                 // their meters -> our km
+    }
+private:
+    GeoMapsClient& client_;
+};
+
+// Our own code: only knows DistanceService
+class DeliveryFeeCalculator {
+public:
+    explicit DeliveryFeeCalculator(DistanceService& distance) : distance_(distance) {}
+    double feeFor(double rLat, double rLng, double cLat, double cLng) {
+        double km = distance_.getDistanceKm(rLat, rLng, cLat, cLng);
+        printf("Delivery distance: %.2f km\n", km);
+        return km * 10;                                       // 10 per km
+    }
+private:
+    DistanceService& distance_;
+};
+
+int main() {
+    GeoMapsClient client;
+    GeoMapsAdapter adapter(client);
+    DeliveryFeeCalculator calculator(adapter);
+
+    double fee = calculator.feeFor(12.9716, 77.5946, 12.9352, 77.6245);
+    printf("Delivery fee: %.2f\n", fee);
+}
+```
+
+**Output**
+
+```text
+GeoMaps called with (12.9716, 77.5946) -> (12.9352, 77.6245)
+Delivery distance: 5.24 km
+Delivery fee: 52.40
+```
+
 - **Use it when:** you must use a class (third-party SDK, legacy code, old SOAP service) whose interface doesn't match yours, and you can't or shouldn't change it.
 - **Avoid it when:** you own both sides; just change the interface.
 
@@ -198,6 +419,245 @@ The calling code only sees `IMenuService`. It doesn't know (or care) how many la
 | Combining 3 features | Up to 7 subclasses | 3 small classes, stacked as needed |
 | Changes original class | Subclass depends on its internals | No, only uses its public interface |
 
+### Run it: the complete program
+
+`Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+public interface IMenuService { Task<List<string>> GetMenuAsync(string restaurantId); }
+
+// 1. the real work, nothing else
+public class MenuService : IMenuService
+{
+    public static int DatabaseQueries;
+    public async Task<List<string>> GetMenuAsync(string restaurantId)
+    {
+        DatabaseQueries++;
+        Console.WriteLine($"  (database query for {restaurantId})");
+        await Task.Delay(100);                                  // pretend this is the database
+        return new() { "Paneer Tikka", "Dal Makhani", "Butter Naan" };
+    }
+}
+
+// 2. adds caching, same interface
+public class CachedMenuService : IMenuService
+{
+    private readonly IMenuService _inner;
+    private readonly Dictionary<string, List<string>> _cache = new();
+    public CachedMenuService(IMenuService inner) => _inner = inner;
+
+    public async Task<List<string>> GetMenuAsync(string restaurantId)
+    {
+        if (_cache.TryGetValue(restaurantId, out var menu)) return menu;
+        menu = await _inner.GetMenuAsync(restaurantId);
+        _cache[restaurantId] = menu;
+        return menu;
+    }
+}
+
+// 3. adds logging, same interface
+public class LoggedMenuService : IMenuService
+{
+    private readonly IMenuService _inner;
+    public LoggedMenuService(IMenuService inner) => _inner = inner;
+
+    public async Task<List<string>> GetMenuAsync(string restaurantId)
+    {
+        var result = await _inner.GetMenuAsync(restaurantId);
+        Console.WriteLine($"Menu for {restaurantId} loaded ({result.Count} items)");
+        return result;
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        // stack the layers:  Logged -> Cached -> real
+        IMenuService menus = new LoggedMenuService(new CachedMenuService(new MenuService()));
+
+        // three customers open menus; the caller doesn't know about caching or logging
+        await menus.GetMenuAsync("R12");
+        await menus.GetMenuAsync("R12");                        // served from the cache
+        await menus.GetMenuAsync("R7");
+        Console.WriteLine($"Database queries: {MenuService.DatabaseQueries}");
+    }
+}
+```
+
+```java
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+interface MenuService { List<String> getMenu(String restaurantId); }
+
+// 1. the real work, nothing else
+class DbMenuService implements MenuService {
+    static int databaseQueries = 0;
+    public List<String> getMenu(String restaurantId) {
+        databaseQueries++;
+        System.out.println("  (database query for " + restaurantId + ")");
+        return List.of("Paneer Tikka", "Dal Makhani", "Butter Naan");
+    }
+}
+
+// 2. adds caching, same interface
+class CachedMenuService implements MenuService {
+    private final MenuService inner;
+    private final Map<String, List<String>> cache = new HashMap<>();
+    CachedMenuService(MenuService inner) { this.inner = inner; }
+
+    public List<String> getMenu(String restaurantId) {
+        return cache.computeIfAbsent(restaurantId, inner::getMenu);   // only calls inner on a miss
+    }
+}
+
+// 3. adds logging, same interface
+class LoggedMenuService implements MenuService {
+    private final MenuService inner;
+    LoggedMenuService(MenuService inner) { this.inner = inner; }
+
+    public List<String> getMenu(String restaurantId) {
+        List<String> result = inner.getMenu(restaurantId);
+        System.out.println("Menu for " + restaurantId + " loaded (" + result.size() + " items)");
+        return result;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        // stack the layers:  Logged -> Cached -> real
+        MenuService menus = new LoggedMenuService(new CachedMenuService(new DbMenuService()));
+
+        // three customers open menus; the caller doesn't know about caching or logging
+        menus.getMenu("R12");
+        menus.getMenu("R12");                                   // served from the cache
+        menus.getMenu("R7");
+        System.out.println("Database queries: " + DbMenuService.databaseQueries);
+    }
+}
+```
+
+```python
+# 1. the real work, nothing else
+class MenuService:
+    database_queries = 0
+    def get_menu(self, restaurant_id):
+        MenuService.database_queries += 1
+        print(f"  (database query for {restaurant_id})")
+        return ["Paneer Tikka", "Dal Makhani", "Butter Naan"]
+
+# 2. adds caching, same method
+class CachedMenuService:
+    def __init__(self, inner):
+        self._inner, self._cache = inner, {}
+    def get_menu(self, restaurant_id):
+        if restaurant_id not in self._cache:
+            self._cache[restaurant_id] = self._inner.get_menu(restaurant_id)
+        return self._cache[restaurant_id]
+
+# 3. adds logging, same method
+class LoggedMenuService:
+    def __init__(self, inner):
+        self._inner = inner
+    def get_menu(self, restaurant_id):
+        result = self._inner.get_menu(restaurant_id)
+        print(f"Menu for {restaurant_id} loaded ({len(result)} items)")
+        return result
+
+
+if __name__ == "__main__":
+    # stack the layers:  Logged -> Cached -> real
+    menus = LoggedMenuService(CachedMenuService(MenuService()))
+
+    # three customers open menus; the caller doesn't know about caching or logging
+    menus.get_menu("R12")
+    menus.get_menu("R12")                        # served from the cache
+    menus.get_menu("R7")
+    print(f"Database queries: {MenuService.database_queries}")
+```
+
+```cpp
+#include <iostream>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
+
+class MenuService {
+public:
+    virtual ~MenuService() = default;
+    virtual vector<string> getMenu(const string& restaurantId) = 0;
+};
+
+// 1. the real work, nothing else
+class DbMenuService : public MenuService {
+public:
+    static inline int databaseQueries = 0;
+    vector<string> getMenu(const string& restaurantId) override {
+        databaseQueries++;
+        cout << "  (database query for " << restaurantId << ")\n";
+        return {"Paneer Tikka", "Dal Makhani", "Butter Naan"};
+    }
+};
+
+// 2. adds caching, same interface
+class CachedMenuService : public MenuService {
+public:
+    explicit CachedMenuService(unique_ptr<MenuService> inner) : inner_(move(inner)) {}
+    vector<string> getMenu(const string& restaurantId) override {
+        auto it = cache_.find(restaurantId);
+        if (it != cache_.end()) return it->second;
+        return cache_[restaurantId] = inner_->getMenu(restaurantId);
+    }
+private:
+    unique_ptr<MenuService> inner_;
+    map<string, vector<string>> cache_;
+};
+
+// 3. adds logging, same interface
+class LoggedMenuService : public MenuService {
+public:
+    explicit LoggedMenuService(unique_ptr<MenuService> inner) : inner_(move(inner)) {}
+    vector<string> getMenu(const string& restaurantId) override {
+        auto result = inner_->getMenu(restaurantId);
+        cout << "Menu for " << restaurantId << " loaded (" << result.size() << " items)\n";
+        return result;
+    }
+private:
+    unique_ptr<MenuService> inner_;
+};
+
+int main() {
+    // stack the layers:  Logged -> Cached -> real
+    unique_ptr<MenuService> menus =
+        make_unique<LoggedMenuService>(make_unique<CachedMenuService>(make_unique<DbMenuService>()));
+
+    // three customers open menus; the caller doesn't know about caching or logging
+    menus->getMenu("R12");
+    menus->getMenu("R12");                                     // served from the cache
+    menus->getMenu("R7");
+    cout << "Database queries: " << DbMenuService::databaseQueries << "\n";
+}
+```
+
+**Output**
+
+```text
+  (database query for R12)
+Menu for R12 loaded (3 items)
+Menu for R12 loaded (3 items)
+  (database query for R7)
+Menu for R7 loaded (3 items)
+Database queries: 2
+```
+
 - **Use it when:** you want to add cross-cutting extras (caching, logging, retries, validation, metrics) without touching the core class, and in any combination.
 - **Avoid it when:** the extra behaviour is core to the class; then it belongs inside it.
 
@@ -277,6 +737,257 @@ class OrderFacade:
 ```
 
 The subsystems still exist and can still be used directly when needed. The facade is just the convenient front door for the common case.
+
+### Run it: the complete program
+
+`Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public record OrderRequest(string CustomerId, string CustomerContact, string RestaurantId,
+                           List<string> Items, decimal Total, string Address);
+
+// The subsystems (in a real app each is its own service with a database or an API behind it)
+public class RestaurantService { public bool IsOpen(string id) { bool open = id != "R99"; if (open) Console.WriteLine($"1. Restaurant {id} is open"); return open; } }
+public class InventoryService  { public void Reserve(string id, List<string> items) => Console.WriteLine($"2. Reserved {items.Count} items at {id}"); }
+public class PaymentService    { public string Charge(string customer, decimal amount) { Console.WriteLine($"3. Charged customer {customer}: {amount:0.00}"); return "PAY-77"; } }
+public class OrderRepository   { public string Create(OrderRequest r, string paymentId) { Console.WriteLine("4. Created order ORD-1001"); return "ORD-1001"; } }
+public class DeliveryService   { public void RequestPartner(string orderId, string address) => Console.WriteLine($"5. Delivery partner requested for {orderId} to {address}"); }
+public class SmsNotifier       { public void Send(string to, string msg) => Console.WriteLine($"6. SMS to {to}: {msg}"); }
+
+// The facade: ONE simple method that runs the whole flow in the right order
+public class OrderFacade
+{
+    private readonly RestaurantService _restaurants = new();
+    private readonly InventoryService _inventory = new();
+    private readonly PaymentService _payments = new();
+    private readonly OrderRepository _orders = new();
+    private readonly DeliveryService _delivery = new();
+    private readonly SmsNotifier _notifier = new();
+
+    public string PlaceOrder(OrderRequest req)
+    {
+        if (!_restaurants.IsOpen(req.RestaurantId)) throw new InvalidOperationException($"Restaurant {req.RestaurantId} is closed.");
+        _inventory.Reserve(req.RestaurantId, req.Items);
+        var paymentId = _payments.Charge(req.CustomerId, req.Total);
+        var orderId = _orders.Create(req, paymentId);
+        _delivery.RequestPartner(orderId, req.Address);
+        _notifier.Send(req.CustomerContact, $"Order {orderId} confirmed!");
+        return orderId;
+    }
+}
+
+public static class Program
+{
+    // Main plays the controller: it makes one call and doesn't know the six steps
+    public static void Main()
+    {
+        var facade = new OrderFacade();
+
+        var ok = new OrderRequest("C42", "+91-98450", "R12", new() { "Paneer Tikka", "Butter Naan" }, 450m, "MG Road 5");
+        Console.WriteLine($"Controller got: {facade.PlaceOrder(ok)}");
+
+        try
+        {
+            facade.PlaceOrder(ok with { RestaurantId = "R99" });
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+    }
+}
+```
+
+```java
+import java.util.List;
+
+class OrderRequest {
+    final String customerId, customerContact, restaurantId, address;
+    final List<String> items;
+    final double total;
+    OrderRequest(String customerId, String customerContact, String restaurantId, List<String> items, double total, String address) {
+        this.customerId = customerId; this.customerContact = customerContact; this.restaurantId = restaurantId;
+        this.items = items; this.total = total; this.address = address;
+    }
+}
+
+// The subsystems (in a real app each is its own service with a database or an API behind it)
+class RestaurantService { boolean isOpen(String id) { boolean open = !id.equals("R99"); if (open) System.out.println("1. Restaurant " + id + " is open"); return open; } }
+class InventoryService  { void reserve(String id, List<String> items) { System.out.println("2. Reserved " + items.size() + " items at " + id); } }
+class PaymentService    { String charge(String customer, double amount) { System.out.println("3. Charged customer " + customer + ": " + String.format("%.2f", amount)); return "PAY-77"; } }
+class OrderRepository   { String create(OrderRequest r, String paymentId) { System.out.println("4. Created order ORD-1001"); return "ORD-1001"; } }
+class DeliveryService   { void requestPartner(String orderId, String address) { System.out.println("5. Delivery partner requested for " + orderId + " to " + address); } }
+class SmsNotifier       { void send(String to, String msg) { System.out.println("6. SMS to " + to + ": " + msg); } }
+
+// The facade: ONE simple method that runs the whole flow in the right order
+class OrderFacade {
+    private final RestaurantService restaurants = new RestaurantService();
+    private final InventoryService inventory = new InventoryService();
+    private final PaymentService payments = new PaymentService();
+    private final OrderRepository orders = new OrderRepository();
+    private final DeliveryService delivery = new DeliveryService();
+    private final SmsNotifier notifier = new SmsNotifier();
+
+    String placeOrder(OrderRequest req) {
+        if (!restaurants.isOpen(req.restaurantId)) throw new IllegalStateException("Restaurant " + req.restaurantId + " is closed.");
+        inventory.reserve(req.restaurantId, req.items);
+        String paymentId = payments.charge(req.customerId, req.total);
+        String orderId = orders.create(req, paymentId);
+        delivery.requestPartner(orderId, req.address);
+        notifier.send(req.customerContact, "Order " + orderId + " confirmed!");
+        return orderId;
+    }
+}
+
+public class Main {
+    // main plays the controller: it makes one call and doesn't know the six steps
+    public static void main(String[] args) {
+        OrderFacade facade = new OrderFacade();
+
+        OrderRequest ok = new OrderRequest("C42", "+91-98450", "R12", List.of("Paneer Tikka", "Butter Naan"), 450, "MG Road 5");
+        System.out.println("Controller got: " + facade.placeOrder(ok));
+
+        try {
+            facade.placeOrder(new OrderRequest("C42", "+91-98450", "R99", ok.items, 450, "MG Road 5"));
+        } catch (IllegalStateException ex) {
+            System.out.println("Error: " + ex.getMessage());
+        }
+    }
+}
+```
+
+```python
+# The subsystems (in a real app each is its own service with a database or an API behind it)
+class RestaurantService:
+    def is_open(self, rid):
+        is_open = rid != "R99"
+        if is_open:
+            print(f"1. Restaurant {rid} is open")
+        return is_open
+
+class InventoryService:
+    def reserve(self, rid, items): print(f"2. Reserved {len(items)} items at {rid}")
+
+class PaymentService:
+    def charge(self, customer, amount):
+        print(f"3. Charged customer {customer}: {amount:.2f}")
+        return "PAY-77"
+
+class OrderRepository:
+    def create(self, req, payment_id):
+        print("4. Created order ORD-1001")
+        return "ORD-1001"
+
+class DeliveryService:
+    def request_partner(self, order_id, address): print(f"5. Delivery partner requested for {order_id} to {address}")
+
+class SmsNotifier:
+    def send(self, to, msg): print(f"6. SMS to {to}: {msg}")
+
+
+# The facade: ONE simple method that runs the whole flow in the right order
+class OrderFacade:
+    def __init__(self):
+        self.restaurants, self.inventory, self.payments = RestaurantService(), InventoryService(), PaymentService()
+        self.orders, self.delivery, self.notifier = OrderRepository(), DeliveryService(), SmsNotifier()
+
+    def place_order(self, req):
+        if not self.restaurants.is_open(req["restaurant_id"]):
+            raise RuntimeError(f"Restaurant {req['restaurant_id']} is closed.")
+        self.inventory.reserve(req["restaurant_id"], req["items"])
+        payment_id = self.payments.charge(req["customer_id"], req["total"])
+        order_id = self.orders.create(req, payment_id)
+        self.delivery.request_partner(order_id, req["address"])
+        self.notifier.send(req["customer_contact"], f"Order {order_id} confirmed!")
+        return order_id
+
+
+if __name__ == "__main__":
+    # this block plays the controller: one call, no knowledge of the six steps
+    facade = OrderFacade()
+    ok = {"customer_id": "C42", "customer_contact": "+91-98450", "restaurant_id": "R12",
+          "items": ["Paneer Tikka", "Butter Naan"], "total": 450, "address": "MG Road 5"}
+    print(f"Controller got: {facade.place_order(ok)}")
+
+    try:
+        facade.place_order({**ok, "restaurant_id": "R99"})
+    except RuntimeError as ex:
+        print(f"Error: {ex}")
+```
+
+```cpp
+#include <cstdio>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct OrderRequest {
+    string customerId, customerContact, restaurantId;
+    vector<string> items;
+    double total;
+    string address;
+};
+
+// The subsystems (in a real app each is its own service with a database or an API behind it)
+struct RestaurantService { bool isOpen(const string& id) { bool open = id != "R99"; if (open) cout << "1. Restaurant " << id << " is open\n"; return open; } };
+struct InventoryService  { void reserve(const string& id, const vector<string>& items) { cout << "2. Reserved " << items.size() << " items at " << id << "\n"; } };
+struct PaymentService    { string charge(const string& customer, double amount) { printf("3. Charged customer %s: %.2f\n", customer.c_str(), amount); return "PAY-77"; } };
+struct OrderRepository   { string create(const OrderRequest&, const string&) { cout << "4. Created order ORD-1001\n"; return "ORD-1001"; } };
+struct DeliveryService   { void requestPartner(const string& orderId, const string& address) { cout << "5. Delivery partner requested for " << orderId << " to " << address << "\n"; } };
+struct SmsNotifier       { void send(const string& to, const string& msg) { cout << "6. SMS to " << to << ": " << msg << "\n"; } };
+
+// The facade: ONE simple method that runs the whole flow in the right order
+class OrderFacade {
+public:
+    string placeOrder(const OrderRequest& req) {
+        if (!restaurants_.isOpen(req.restaurantId)) throw runtime_error("Restaurant " + req.restaurantId + " is closed.");
+        inventory_.reserve(req.restaurantId, req.items);
+        cout.flush();
+        string paymentId = payments_.charge(req.customerId, req.total);
+        string orderId = orders_.create(req, paymentId);
+        delivery_.requestPartner(orderId, req.address);
+        notifier_.send(req.customerContact, "Order " + orderId + " confirmed!");
+        return orderId;
+    }
+private:
+    RestaurantService restaurants_; InventoryService inventory_; PaymentService payments_;
+    OrderRepository orders_; DeliveryService delivery_; SmsNotifier notifier_;
+};
+
+int main() {
+    // main plays the controller: one call, no knowledge of the six steps
+    OrderFacade facade;
+    OrderRequest ok{"C42", "+91-98450", "R12", {"Paneer Tikka", "Butter Naan"}, 450, "MG Road 5"};
+    string orderId = facade.placeOrder(ok);
+    cout << "Controller got: " << orderId << "\n";
+
+    try {
+        OrderRequest closed = ok;
+        closed.restaurantId = "R99";
+        facade.placeOrder(closed);
+    } catch (const runtime_error& ex) {
+        cout << "Error: " << ex.what() << "\n";
+    }
+}
+```
+
+**Output**
+
+```text
+1. Restaurant R12 is open
+2. Reserved 2 items at R12
+3. Charged customer C42: 450.00
+4. Created order ORD-1001
+5. Delivery partner requested for ORD-1001 to MG Road 5
+6. SMS to +91-98450: Order ORD-1001 confirmed!
+Controller got: ORD-1001
+Error: Restaurant R99 is closed.
+```
 
 - **Use it when:** callers keep repeating the same sequence of calls into several classes, or a library has a complex API and most users need one simple thing.
 - **Avoid it when:** the facade starts collecting unrelated methods and becomes a "god class". Keep one facade per use case or area.
@@ -358,6 +1069,199 @@ class LazyReviews:
 | Purpose | **Add** features | **Control access** to the real object |
 | Who creates the inner object | Usually the caller, stacking layers | Often the proxy itself (lazy/remote) |
 | Stacking | Designed for many layers | Usually one |
+
+### Run it: the complete program
+
+`Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
+
+```csharp
+using System;
+
+public interface ICurrentUser { string Name { get; } bool IsInRole(string role); }
+public class FakeUser(string name, string role) : ICurrentUser
+{
+    public string Name => name;
+    public bool IsInRole(string r) => r == role;
+}
+
+public interface IRestaurantAdmin { void SetCommission(string restaurantId, decimal percent); }
+
+public class RestaurantAdmin : IRestaurantAdmin              // the real object: just business logic
+{
+    public void SetCommission(string restaurantId, decimal percent)
+        => Console.WriteLine($"Commission for {restaurantId} set to {percent}%");
+}
+
+public class RestaurantAdminProxy : IRestaurantAdmin         // the proxy: same interface + access control
+{
+    private readonly IRestaurantAdmin _real;
+    private readonly ICurrentUser _user;
+    public RestaurantAdminProxy(IRestaurantAdmin real, ICurrentUser user) => (_real, _user) = (real, user);
+
+    public void SetCommission(string restaurantId, decimal percent)
+    {
+        if (!_user.IsInRole("Admin"))
+            throw new UnauthorizedAccessException("Only admins can change commission.");
+        _real.SetCommission(restaurantId, percent);
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        foreach (ICurrentUser user in new ICurrentUser[] { new FakeUser("Priya", "Admin"), new FakeUser("Kiran", "Support") })
+        {
+            // the caller only sees IRestaurantAdmin; it can't tell it's talking to a proxy
+            IRestaurantAdmin admin = new RestaurantAdminProxy(new RestaurantAdmin(), user);
+            try
+            {
+                Console.Write($"{user.Name}: ");
+                admin.SetCommission("R12", 18);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                Console.WriteLine($"Error: {ex.Message}");
+            }
+        }
+    }
+}
+```
+
+```java
+interface CurrentUser { String name(); boolean isInRole(String role); }
+class FakeUser implements CurrentUser {
+    private final String name, role;
+    FakeUser(String name, String role) { this.name = name; this.role = role; }
+    public String name() { return name; }
+    public boolean isInRole(String r) { return r.equals(role); }
+}
+
+interface RestaurantAdmin { void setCommission(String restaurantId, int percent); }
+
+class RealRestaurantAdmin implements RestaurantAdmin {        // the real object: just business logic
+    public void setCommission(String restaurantId, int percent) {
+        System.out.println("Commission for " + restaurantId + " set to " + percent + "%");
+    }
+}
+
+class RestaurantAdminProxy implements RestaurantAdmin {       // the proxy: same interface + access control
+    private final RestaurantAdmin real;
+    private final CurrentUser user;
+    RestaurantAdminProxy(RestaurantAdmin real, CurrentUser user) { this.real = real; this.user = user; }
+
+    public void setCommission(String restaurantId, int percent) {
+        if (!user.isInRole("Admin")) throw new SecurityException("Only admins can change commission.");
+        real.setCommission(restaurantId, percent);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        for (CurrentUser user : new CurrentUser[] { new FakeUser("Priya", "Admin"), new FakeUser("Kiran", "Support") }) {
+            // the caller only sees RestaurantAdmin; it can't tell it's talking to a proxy
+            RestaurantAdmin admin = new RestaurantAdminProxy(new RealRestaurantAdmin(), user);
+            try {
+                System.out.print(user.name() + ": ");
+                admin.setCommission("R12", 18);
+            } catch (SecurityException ex) {
+                System.out.println("Error: " + ex.getMessage());
+            }
+        }
+    }
+}
+```
+
+```python
+class FakeUser:
+    def __init__(self, name, role):
+        self.name, self.role = name, role
+    def is_in_role(self, role):
+        return role == self.role
+
+
+class RestaurantAdmin:                         # the real object: just business logic
+    def set_commission(self, restaurant_id, percent):
+        print(f"Commission for {restaurant_id} set to {percent}%")
+
+
+class RestaurantAdminProxy:                    # the proxy: same method + access control
+    def __init__(self, real, user):
+        self._real, self._user = real, user
+    def set_commission(self, restaurant_id, percent):
+        if not self._user.is_in_role("Admin"):
+            raise PermissionError("Only admins can change commission.")
+        self._real.set_commission(restaurant_id, percent)
+
+
+if __name__ == "__main__":
+    for user in [FakeUser("Priya", "Admin"), FakeUser("Kiran", "Support")]:
+        # the caller can't tell it's talking to a proxy
+        admin = RestaurantAdminProxy(RestaurantAdmin(), user)
+        try:
+            print(f"{user.name}: ", end="")
+            admin.set_commission("R12", 18)
+        except PermissionError as ex:
+            print(f"Error: {ex}")
+```
+
+```cpp
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct User { string name, role; bool isInRole(const string& r) const { return r == role; } };
+
+class RestaurantAdmin {
+public:
+    virtual ~RestaurantAdmin() = default;
+    virtual void setCommission(const string& restaurantId, int percent) = 0;
+};
+
+class RealRestaurantAdmin : public RestaurantAdmin {          // the real object: just business logic
+public:
+    void setCommission(const string& restaurantId, int percent) override {
+        cout << "Commission for " << restaurantId << " set to " << percent << "%\n";
+    }
+};
+
+class RestaurantAdminProxy : public RestaurantAdmin {         // the proxy: same interface + access control
+public:
+    RestaurantAdminProxy(RestaurantAdmin& real, const User& user) : real_(real), user_(user) {}
+    void setCommission(const string& restaurantId, int percent) override {
+        if (!user_.isInRole("Admin")) throw runtime_error("Only admins can change commission.");
+        real_.setCommission(restaurantId, percent);
+    }
+private:
+    RestaurantAdmin& real_;
+    const User& user_;
+};
+
+int main() {
+    RealRestaurantAdmin real;
+    vector<User> users = {{"Priya", "Admin"}, {"Kiran", "Support"}};
+    for (const auto& user : users) {
+        // the caller only sees RestaurantAdmin; it can't tell it's talking to a proxy
+        RestaurantAdminProxy proxy(real, user);
+        RestaurantAdmin& admin = proxy;
+        try {
+            cout << user.name << ": ";
+            admin.setCommission("R12", 18);
+        } catch (const runtime_error& ex) {
+            cout << "Error: " << ex.what() << "\n";
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+Priya: Commission for R12 set to 18%
+Kiran: Error: Only admins can change commission.
+```
 
 - **Use it when:** you need lazy loading, access checks, caching, or a local stand-in for something remote, without the caller knowing.
 - **Avoid it when:** a simple `if` inside the real class is clearer and only used once.
@@ -447,6 +1351,209 @@ print(thali.price())   # 360
 ```
 
 The cart just calls `item.Price` on everything. It never checks whether an item is a dish or a combo.
+
+### Run it: the complete program
+
+`Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public interface IMenuItem
+{
+    string Name { get; }
+    decimal Price { get; }
+}
+
+public class Dish : IMenuItem                                // a leaf: no children
+{
+    public string Name { get; }
+    public decimal Price { get; }
+    public Dish(string name, decimal price) => (Name, Price) = (name, price);
+}
+
+public class Combo : IMenuItem                               // a composite: holds other items
+{
+    private readonly List<IMenuItem> _items = new();
+    public string Name { get; }
+    public decimal Discount { get; }
+    public Combo(string name, decimal discount = 0) => (Name, Discount) = (name, discount);
+
+    public Combo Add(IMenuItem item) { _items.Add(item); return this; }
+    public decimal Price => _items.Sum(i => i.Price) - Discount;
+}
+
+public static class Program
+{
+    // The cart doesn't care whether an item is a dish or a combo: it just asks for Price
+    static decimal CartTotal(IEnumerable<IMenuItem> cart) => cart.Sum(i => i.Price);
+
+    public static void Main()
+    {
+        var naan = new Dish("Butter Naan", 40);
+        var thali = new Combo("Thali", discount: 20)
+            .Add(new Dish("Dal Makhani", 180)).Add(new Dish("Jeera Rice", 120)).Add(naan).Add(naan);
+        var familyPack = new Combo("Family Pack", discount: 50)
+            .Add(thali).Add(thali).Add(new Dish("Gulab Jamun", 90));
+
+        Console.WriteLine($"{thali.Name}: {thali.Price}");
+        Console.WriteLine($"{familyPack.Name}: {familyPack.Price}");
+
+        var cart = new List<IMenuItem> { familyPack, new Dish("Masala Chai", 30) };
+        Console.WriteLine($"Cart total: {CartTotal(cart)}");
+    }
+}
+```
+
+```java
+import java.util.ArrayList;
+import java.util.List;
+
+interface MenuItem {
+    String name();
+    int price();
+}
+
+class Dish implements MenuItem {                             // a leaf: no children
+    private final String name; private final int price;
+    Dish(String name, int price) { this.name = name; this.price = price; }
+    public String name() { return name; }
+    public int price() { return price; }
+}
+
+class Combo implements MenuItem {                            // a composite: holds other items
+    private final List<MenuItem> items = new ArrayList<>();
+    private final String name; private final int discount;
+    Combo(String name, int discount) { this.name = name; this.discount = discount; }
+
+    Combo add(MenuItem item) { items.add(item); return this; }
+    public String name() { return name; }
+    public int price() { return items.stream().mapToInt(MenuItem::price).sum() - discount; }
+}
+
+public class Main {
+    // The cart doesn't care whether an item is a dish or a combo: it just asks for price()
+    static int cartTotal(List<MenuItem> cart) { return cart.stream().mapToInt(MenuItem::price).sum(); }
+
+    public static void main(String[] args) {
+        Dish naan = new Dish("Butter Naan", 40);
+        Combo thali = new Combo("Thali", 20)
+            .add(new Dish("Dal Makhani", 180)).add(new Dish("Jeera Rice", 120)).add(naan).add(naan);
+        Combo familyPack = new Combo("Family Pack", 50)
+            .add(thali).add(thali).add(new Dish("Gulab Jamun", 90));
+
+        System.out.println(thali.name() + ": " + thali.price());
+        System.out.println(familyPack.name() + ": " + familyPack.price());
+
+        List<MenuItem> cart = List.of(familyPack, new Dish("Masala Chai", 30));
+        System.out.println("Cart total: " + cartTotal(cart));
+    }
+}
+```
+
+```python
+class Dish:                                    # a leaf: no children
+    def __init__(self, name, price):
+        self.name, self._price = name, price
+    @property
+    def price(self):
+        return self._price
+
+
+class Combo:                                   # a composite: holds other items
+    def __init__(self, name, discount=0):
+        self.name, self.discount, self._items = name, discount, []
+    def add(self, item):
+        self._items.append(item)
+        return self
+    @property
+    def price(self):
+        return sum(i.price for i in self._items) - self.discount
+
+
+def cart_total(cart):                          # doesn't care whether an item is a dish or a combo
+    return sum(i.price for i in cart)
+
+
+if __name__ == "__main__":
+    naan = Dish("Butter Naan", 40)
+    thali = Combo("Thali", discount=20).add(Dish("Dal Makhani", 180)).add(Dish("Jeera Rice", 120)).add(naan).add(naan)
+    family_pack = Combo("Family Pack", discount=50).add(thali).add(thali).add(Dish("Gulab Jamun", 90))
+
+    print(f"{thali.name}: {thali.price}")
+    print(f"{family_pack.name}: {family_pack.price}")
+    print(f"Cart total: {cart_total([family_pack, Dish('Masala Chai', 30)])}")
+```
+
+```cpp
+#include <iostream>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
+
+class MenuItem {
+public:
+    virtual ~MenuItem() = default;
+    virtual string name() const = 0;
+    virtual int price() const = 0;
+};
+
+class Dish : public MenuItem {                               // a leaf: no children
+public:
+    Dish(string name, int price) : name_(move(name)), price_(price) {}
+    string name() const override { return name_; }
+    int price() const override { return price_; }
+private:
+    string name_; int price_;
+};
+
+class Combo : public MenuItem {                              // a composite: holds other items
+public:
+    Combo(string name, int discount = 0) : name_(move(name)), discount_(discount) {}
+    Combo& add(shared_ptr<MenuItem> item) { items_.push_back(move(item)); return *this; }
+    string name() const override { return name_; }
+    int price() const override {
+        int sum = 0;
+        for (const auto& i : items_) sum += i->price();      // works for dishes AND nested combos
+        return sum - discount_;
+    }
+private:
+    vector<shared_ptr<MenuItem>> items_;
+    string name_; int discount_;
+};
+
+// The cart doesn't care whether an item is a dish or a combo: it just asks for price()
+int cartTotal(const vector<shared_ptr<MenuItem>>& cart) {
+    int sum = 0;
+    for (const auto& i : cart) sum += i->price();
+    return sum;
+}
+
+int main() {
+    auto naan = make_shared<Dish>("Butter Naan", 40);
+    auto thali = make_shared<Combo>("Thali", 20);
+    thali->add(make_shared<Dish>("Dal Makhani", 180)).add(make_shared<Dish>("Jeera Rice", 120)).add(naan).add(naan);
+    auto familyPack = make_shared<Combo>("Family Pack", 50);
+    familyPack->add(thali).add(thali).add(make_shared<Dish>("Gulab Jamun", 90));
+
+    cout << thali->name() << ": " << thali->price() << "\n";
+    cout << familyPack->name() << ": " << familyPack->price() << "\n";
+
+    vector<shared_ptr<MenuItem>> cart = {familyPack, make_shared<Dish>("Masala Chai", 30)};
+    cout << "Cart total: " << cartTotal(cart) << "\n";
+}
+```
+
+**Output**
+
+```text
+Thali: 360
+Family Pack: 760
+Cart total: 790
+```
 
 - **Use it when:** your data is naturally a **tree** (menus, folders, org charts, UI layouts, permission groups) and you want to treat leaves and groups uniformly.
 - **Avoid it when:** the structure is flat; a list is enough.

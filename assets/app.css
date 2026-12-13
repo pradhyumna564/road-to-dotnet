@@ -525,7 +525,7 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 @media (min-width: 1241px) { .aside-sticky { max-height: calc(100vh - 100px); overflow: auto; scrollbar-width: thin; } }
 
 /* ---------- accounts ---------- */
-.account-btn .btn { height: 32px; }
+.account-btn .btn { height: 32px; white-space: nowrap; flex-shrink: 0; }
 .account-btn .acct-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .auth-card { max-width: 440px; margin: 24px auto; }
 .auth-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }

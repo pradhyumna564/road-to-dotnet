@@ -698,8 +698,27 @@
     const html = window.marked ? window.marked.parse(md, { mangle: false, headerIds: true }) : `<pre>${esc(md)}</pre>`;
     return html;
   }
+  // "### Run it: ..." sections (complete runnable programs) fold into a closed <details> panel
+  function foldRunIt(root) {
+    root.querySelectorAll('.prose h3').forEach((h) => {
+      if (!/^Run it/i.test(h.textContent.trim()) || h.closest('details')) return;
+      const d = document.createElement('details'); d.className = 'run-it';
+      d.innerHTML = `<summary><i class="ti ti-player-play"></i>${esc(h.textContent.trim())}<span class="tiny muted">classes + a main() that calls them, with the output</span></summary>`;
+      const body = document.createElement('div'); body.className = 'run-it-body'; d.appendChild(body);
+      // take everything up to and including the "**Output**" text block (or up to the next heading)
+      let n = h.nextElementSibling; let sawOutput = false;
+      while (n && !/^H[1-3]$/.test(n.tagName)) {
+        const next = n.nextElementSibling; body.appendChild(n);
+        if (n.tagName === 'P' && n.textContent.trim() === 'Output') sawOutput = true;
+        else if (sawOutput && n.tagName === 'PRE') break;
+        n = next;
+      }
+      h.replaceWith(d);
+    });
+  }
   function enhanceProse(root) {
     try { window.hljs?.registerAliases(['tsql', 'kusto', 'bicep'], { languageName: 'sql' }); } catch {}
+    foldRunIt(root);
     root.querySelectorAll('.prose blockquote').forEach((bq) => {
       const txt = bq.textContent.trim();
       if (/^In real projects:/i.test(txt)) bq.classList.add('bq-real');

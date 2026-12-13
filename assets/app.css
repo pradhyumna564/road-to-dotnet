@@ -543,3 +543,13 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 .learn li.tickable { cursor: pointer; border-radius: 6px; }
 .learn li.tickable:hover { background: var(--sunk); }
 @media (max-width: 640px) { .account-btn .acct-name { display: none; } }
+
+/* ---------- "Run it" panels: complete runnable programs ---------- */
+.prose details.run-it { border: 1px solid var(--line-2); border-radius: 10px; margin: 14px 0; background: var(--panel-2); }
+.prose details.run-it > summary { cursor: pointer; padding: 10px 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; list-style: none; }
+.prose details.run-it > summary::-webkit-details-marker { display: none; }
+.prose details.run-it > summary::after { content: '\25B8'; margin-left: auto; color: var(--text-3); transition: transform .15s; }
+.prose details.run-it[open] > summary::after { transform: rotate(90deg); }
+.prose details.run-it > summary .ti { color: var(--done); }
+.prose details.run-it > summary .tiny { font-weight: 400; }
+.prose .run-it-body { padding: 0 14px 6px; }

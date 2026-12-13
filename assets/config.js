@@ -5,6 +5,6 @@
      supabaseAnonKey  = the "anon" / "publishable" key (NOT the service_role / secret key).
    The anon key is designed to be public: Row Level Security (supabase/schema.sql) keeps each user's data private. */
 window.SITE_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
+  supabaseUrl: 'https://xvpzlyshyyryakbdahot.supabase.co',
+  supabaseAnonKey: 'sb_publishable_zwD4xldOEqgz50G9xckvvQ_deWd17CL',
 };

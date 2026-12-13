@@ -38,3 +38,8 @@ create policy "Users delete their own progress"
   on public.user_progress for delete
   to authenticated
   using ((select auth.uid()) = user_id);
+
+-- Table privileges for the Data API. RLS above still limits each user to their own row;
+-- signed-out visitors (anon) get no access at all.
+grant select, insert, update, delete on public.user_progress to authenticated;
+revoke all on public.user_progress from anon;

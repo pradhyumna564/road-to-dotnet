@@ -419,6 +419,7 @@
         csharp: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n`,
         java: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, ${t.title.replace(/"/g, '')}!");\n    }\n}\n`,
         python: `# Practise ${t.title} here. Press "Run here".\nnums = [3, 1, 2]\nprint(sorted(nums))\n`,
+        cpp: `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    cout << "Hello, ${t.title.replace(/"/g, '')}!" << endl;\n}\n`,
       } });
       else if (kind === 'csharp') window.Playground.csharp($('#pg'), { title: 'C# scratchpad', code: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n` });
     });
@@ -588,7 +589,7 @@
           <div class="hints">${d.hints.map((hnt, k) => `<div class="hint"><button class="btn"><i class="ti ti-bulb"></i>Hint ${k + 1}<i class="chev ti ti-chevron-down"></i></button><div class="hint-body prose">${renderMd(hnt)}</div></div>`).join('')}</div>
         </div>
         <div class="ppanel" data-t="ed" hidden>
-          <div id="solGate" class="empty"><i class="ti ti-lock"></i><div>The editorial walks from the brute force to the best solution, with code in C#, Java and Python.<br>Give the problem a real try first.</div>
+          <div id="solGate" class="empty"><i class="ti ti-lock"></i><div>The editorial walks from the brute force to the best solution, with code in C#, Java, Python and C++.<br>Give the problem a real try first.</div>
             <button class="btn primary" id="revealSol" style="margin-top:12px"><i class="ti ti-eye"></i>Show the editorial</button></div>
           <div id="solBody" hidden>
             ${d.note ? `<div class="prose"><blockquote class="bq-remember"><p><strong>Key idea:</strong> ${renderMd(d.note).replace(/^<p>|<\/p>\s*$/g, '')}</p></blockquote></div>` : ''}
@@ -724,7 +725,7 @@
   }
   // Adjacent code blocks in C# / Java / Python become one block with language tabs,
   // showing the language picked in the top bar.
-  const langOf = (pre) => { const m = pre.querySelector('code')?.className.match(/language-(csharp|java|python)\b/); return m ? m[1] : null; };
+  const langOf = (pre) => { const m = pre.querySelector('code')?.className.match(/language-(csharp|java|python|cpp)\b/); return m ? m[1] : null; };
   function groupCodeByLanguage(root) {
     const L = window.Playground.Lang;
     root.querySelectorAll('.prose pre').forEach((pre) => {

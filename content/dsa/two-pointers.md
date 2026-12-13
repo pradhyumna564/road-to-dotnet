@@ -73,6 +73,17 @@ while l < r:
 return [-1, -1]
 ```
 
+```cpp
+int l = 0, r = (int)nums.size() - 1;
+while (l < r) {
+    int s = nums[l] + nums[r];
+    if (s == target) return {l, r};
+    if (s < target) l++;        // need bigger → drop the smallest
+    else r--;                   // need smaller → drop the largest
+}
+return {-1, -1};
+```
+
 The same loop with a different rule handles palindromes (compare `s[l]` and `s[r]`, then move both), *Container With Most Water* (move the shorter wall) and *Squares of a Sorted Array* (take the larger absolute value and fill the result from the back).
 
 > Remember: `while (l < r)` for pairs of **different** positions; `while (l <= r)` when the middle element still needs handling on its own (Boats to Save People).
@@ -120,6 +131,15 @@ for r in range(len(nums)):
         nums[w] = nums[r]
         w += 1
 return w
+```
+
+```cpp
+// keep only the elements that pass a test, in order; return the new length
+int w = 0;
+for (int r = 0; r < (int)nums.size(); r++) {
+    if (keep(nums[r])) nums[w++] = nums[r];
+}
+return w;
 ```
 
 Change `Keep` and you get a family of problems. *Remove Duplicates from Sorted Array*: keep `nums[r]` if it differs from `nums[w-1]`. *Remove Element*: keep it if it isn't `val`. *Move Zeroes*: keep non-zeros, but **swap** instead of copying, so the zeroes end up at the back.
@@ -189,6 +209,24 @@ for i in range(len(nums) - 2):
                 l += 1                             # skip repeated second value
 ```
 
+```cpp
+sort(nums.begin(), nums.end());
+for (int i = 0; i + 2 < (int)nums.size(); i++) {
+    if (i > 0 && nums[i] == nums[i - 1]) continue;    // same first value → same answers
+    int l = i + 1, r = (int)nums.size() - 1;
+    while (l < r) {
+        int s = nums[i] + nums[l] + nums[r];
+        if (s < 0) l++;
+        else if (s > 0) r--;
+        else {
+            record(nums[i], nums[l], nums[r]);
+            l++; r--;
+            while (l < r && nums[l] == nums[l - 1]) l++;  // skip repeated second value
+        }
+    }
+}
+```
+
 Cost: 3Sum is O(n²), 4Sum is O(n³), and kSum is O(n^(k−1)). *3Sum Closest* keeps the best sum seen instead of recording hits.
 
 > Remember: sort first, skip duplicates at **every** level, and in C#/Java add large values as `long` (4Sum's values reach 10^9).
@@ -226,6 +264,17 @@ while i < len(a) and j < len(b):
 res.extend(a[i:]); res.extend(b[j:])
 ```
 
+```cpp
+vector<int> res;
+size_t i = 0, j = 0;
+while (i < a.size() && j < b.size()) {
+    if (a[i] <= b[j]) res.push_back(a[i++]);
+    else res.push_back(b[j++]);
+}
+while (i < a.size()) res.push_back(a[i++]);
+while (j < b.size()) res.push_back(b[j++]);
+```
+
 To merge **in place** into an array that has spare room at the end (*Merge Sorted Array*), run the merge **from the back**, so you never overwrite values you haven't read yet. *Squares of a Sorted Array* fills from the back for the same reason.
 
 > Remember: advance the pointer whose element you just used, and don't forget the leftovers once one input runs out.
@@ -243,6 +292,16 @@ while l <= r:
         l += 1          # the lightest rides along
     r -= 1              # the heaviest always takes this boat
     boats += 1
+```
+
+```cpp
+sort(people.begin(), people.end());
+int l = 0, r = (int)people.size() - 1, boats = 0;
+while (l <= r) {
+    if (people[l] + people[r] <= limit) l++;   // the lightest rides along
+    r--;                                       // the heaviest always takes this boat
+    boats++;
+}
 ```
 
 ```csharp

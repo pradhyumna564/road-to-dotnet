@@ -147,11 +147,12 @@
     });
   }
 
-  /* ---------- shared language choice (C# / Java / Python) ---------- */
+  /* ---------- shared language choice (C# / Java / Python / C++) ---------- */
   const LANGS = {
     csharp: { label: 'C#', mode: 'text/x-csharp', icon: 'brand-c-sharp', runUrl: 'https://dotnetfiddle.net/', runName: '.NET Fiddle' },
     java: { label: 'Java', mode: 'text/x-java', icon: 'coffee', runUrl: 'https://onecompiler.com/java', runName: 'OneCompiler' },
     python: { label: 'Python', mode: 'python', icon: 'brand-python' },
+    cpp: { label: 'C++', mode: 'text/x-c++src', icon: 'brand-cpp', runUrl: 'https://onecompiler.com/cpp', runName: 'OneCompiler' },
   };
   const Lang = {
     all: LANGS,

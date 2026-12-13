@@ -16,7 +16,7 @@
     revisit: { label: 'Revisit', cls: 's-revisit', icon: 'repeat' },
   };
 
-  let RM, PR;
+  let RM, PR, SITE_PR;
   const topics = []; // flat list
   const topicByKey = {};
   const problems = []; // flat list
@@ -37,8 +37,8 @@
       fetch('data/roadmap.json' + bust).then((r) => r.json()),
       fetch('data/progress.json' + bust).then((r) => r.json()),
     ]);
-    RM = rm; PR = pr;
-    PR.topics ||= {}; PR.problems ||= {}; PR.log ||= [];
+    RM = rm; SITE_PR = pr; PR = pr;
+    normalisePR();
     RM.tracks.forEach((track, ti) => {
       track.index = ti;
       track.topics.forEach((t, i) => {
@@ -50,6 +50,88 @@
         topics.push(t); topicByKey[t.key] = t;
       });
     });
+  }
+
+  function normalisePR() { PR.topics ||= {}; PR.problems ||= {}; PR.log ||= []; PR.started ||= isoDate(today()); PR.updated ||= PR.started; }
+
+  /* ---------- accounts: whose progress is shown ----------
+     Signed out: the progress in data/progress.json (read-only sample).
+     Signed in (Supabase): the user's own progress, editable with the buttons on topic and problem pages. */
+  const A = () => window.Auth;
+  const signedIn = () => !!(A()?.enabled && A().user);
+  const freshProgress = () => { const d = isoDate(today()); return { started: d, updated: d, topics: {}, problems: {}, log: [{ date: d, text: 'Account created. Journey starts.' }] }; };
+
+  async function applyAccount() {
+    if (!signedIn()) { PR = SITE_PR; normalisePR(); return; }
+    try {
+      PR = (await A().loadProgress()) || freshProgress();
+    } catch (e) {
+      PR = freshProgress();
+      toast(`Couldn't load your progress: ${e.message}`);
+    }
+    normalisePR();
+  }
+
+  let saveTimer = null;
+  function saveProgress() {
+    if (!signedIn()) return;
+    PR.updated = isoDate(today());
+    $('#updated').textContent = `Updated ${fmtDate(PR.updated)}`;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      try { await A().saveProgress(PR); } catch (e) { toast(`Not saved: ${e.message}`); }
+    }, 400);
+  }
+
+  // Same rules as tools/progress.mjs, applied in the browser
+  function applyAction(act, key, extra) {
+    const d = isoDate(today());
+    const addLog = (text, links) => PR.log.push({ date: d, text, ...(links ? { links } : {}) });
+    const t = topicByKey[key]; const p = problemById[key];
+    switch (act) {
+      case 'start': { const s = (PR.topics[key] ||= {}); if (s.status !== 'done') s.status = 'doing'; s.started ||= d; addLog(`Started ${t.track.title}: ${t.title}`, [key]); break; }
+      case 'done': { const s = (PR.topics[key] ||= {}); s.status = 'done'; s.started ||= d; s.completed = d; s.revisions ||= []; delete s.learned; addLog(`Completed ${t.track.title}: ${t.title}`, [key]); break; }
+      case 'revise': { const s = PR.topics[key]; if (!s || s.status !== 'done') return; (s.revisions ||= []).push(d); addLog(`Revised ${t.title} (revision #${s.revisions.length})`, [key]); break; }
+      case 'reset': { if (!confirm(`Reset "${t.title}" to Not started?`)) return; delete PR.topics[key]; break; }
+      case 'learned': {
+        const s = (PR.topics[key] ||= { status: 'doing', started: d });
+        if (s.status === 'done') return;
+        if (!s.status || s.status === 'todo') s.status = 'doing';
+        s.started ||= d;
+        const set = new Set(s.learned || []); set.has(extra) ? set.delete(extra) : set.add(extra); s.learned = [...set];
+        break;
+      }
+      case 'solved': case 'revisit': {
+        const prev = PR.problems[key];
+        if (prev) { if (act === 'solved' && prev.status === 'revisit') (prev.revisions ||= []).push(d); prev.status = act; }
+        else { PR.problems[key] = { status: act, date: d }; addLog(`Solved ${p.num}. ${p.title}`, [key]); }
+        break;
+      }
+      case 'resolve': { const s = PR.problems[key]; if (!s) return; (s.revisions ||= []).push(d); s.status = 'solved'; addLog(`Re-solved ${p.num}. ${p.title}`, [key]); break; }
+      case 'unsolve': { if (!confirm(`Mark "${p.title}" as not solved?`)) return; delete PR.problems[key]; break; }
+      default: return;
+    }
+    saveProgress();
+    route({ keepScroll: true });
+  }
+
+  // Buttons shown on topic / problem pages when signed in (or a sign-in prompt when accounts are on)
+  function topicActions(t) {
+    if (!A()?.enabled) return '';
+    if (!signedIn()) return `<a class="btn" href="#/login"><i class="ti ti-login-2"></i>Sign in to track this</a>`;
+    const st = tStatus(t); const k = esc(t.key);
+    const b = (act, icon, label, cls = '') => `<button class="btn ${cls}" data-act="${act}" data-key="${k}"><i class="ti ti-${icon}"></i>${label}</button>`;
+    return `<div class="row wrap act-row">${st === 'todo' ? b('start', 'player-play', 'Start topic') : ''}
+      ${st !== 'done' ? b('done', 'circle-check', 'Mark complete', 'primary') : b('revise', 'repeat', 'I revised it today', 'primary')}
+      ${st !== 'todo' ? b('reset', 'rotate', 'Reset', 'ghost') : ''}</div>`;
+  }
+  function problemActions(p) {
+    if (!A()?.enabled) return '';
+    if (!signedIn()) return `<a class="btn" href="#/login"><i class="ti ti-login-2"></i>Sign in to track</a>`;
+    const ps = pStatus(p); const k = esc(p.id);
+    const b = (act, icon, label, cls = '') => `<button class="btn ${cls}" data-act="${act}" data-key="${k}"><i class="ti ti-${icon}"></i>${label}</button>`;
+    if (ps === 'todo') return `<span class="row act-row" style="gap:6px">${b('solved', 'circle-check', 'Mark solved', 'primary')}${b('revisit', 'repeat', 'Solved, revisit later')}</span>`;
+    return `<span class="row act-row" style="gap:6px">${ps === 'revisit' ? b('resolve', 'circle-check', 'Re-solved it', 'primary') : b('revisit', 'repeat', 'Flag to revisit')}${b('unsolve', 'x', 'Not solved', 'ghost')}</span>`;
   }
 
   const tStatus = (t) => PR.topics[t.key]?.status || 'todo';
@@ -165,7 +247,7 @@
           <div class="row"><i class="ti ti-${tr.icon}" style="color:${hue(tr)}"></i>${esc(tr.title)}<span class="pct">${s.done}/${s.total}</span></div>
           <div class="mini-bar"><span style="width:${s.pct}%;background:${hue(tr)}"></span></div>
         </a>`; }).join('')}
-      <div class="side-foot">Started ${fmtDate(PR.started)}<br>Progress is updated from <code>data/progress.json</code>.</div>`;
+      <div class="side-foot">Started ${fmtDate(PR.started)}<br>${signedIn() ? 'Showing your own progress.' : A()?.enabled ? '<a href="#/login">Sign in</a> to track your own progress.' : 'Progress is updated from <code>data/progress.json</code>.'}</div>`;
     if (courseTrack) $('#sideBack').onclick = () => { sideBrowseAll = false; renderSide(route); };
   }
 
@@ -355,7 +437,7 @@
       ${s.completed ? `<span class="tiny muted">· Completed ${fmtDate(s.completed)}</span>` : ''}
       ${s.revisions?.length ? `<span class="tiny muted">· Revised ${s.revisions.length}×</span>` : ''}
       ${nr ? `<span class="pill ${nr <= today() ? 's-revisit' : 's-todo'}"><i class="ti ti-repeat"></i>Revise ${relDays(nr)}</span>` : ''}
-    </div></div></div>
+    </div>${topicActions(t)}</div></div>
     <p class="muted" style="font-size:16px">${esc(t.summary)}</p>
     <div class="layout-2 mt">
       <div class="stack" style="min-width:0">
@@ -374,7 +456,7 @@
       <aside class="aside-sticky">
         ${notes ? '<div class="card" id="tocCard" hidden><h3><i class="ti ti-list"></i>On this page</h3><ul class="toc" id="toc"></ul></div>' : ''}
         <div class="card"><h3><i class="ti ti-list-check"></i>What you'll learn</h3>
-          <ul class="learn">${t.learn.map((l) => { const ok = all || learned.has(l); return `<li class="${ok ? 'ok' : ''}"><i class="ti ti-${ok ? 'circle-check-filled' : 'circle'}"></i>${esc(l)}</li>`; }).join('')}</ul></div>
+          <ul class="learn">${t.learn.map((l) => { const ok = all || learned.has(l); return `<li class="${ok ? 'ok' : ''}" data-key="${esc(t.key)}" data-item="${esc(l)}"><i class="ti ti-${ok ? 'circle-check-filled' : 'circle'}"></i>${esc(l)}</li>`; }).join('')}</ul></div>
         ${t.qa?.length ? `<div class="card"><h3><i class="ti ti-message-question"></i>Interview questions</h3><ul class="qa">${t.qa.map((q) => `<li>${esc(q)}</li>`).join('')}</ul></div>` : ''}
       </aside>
     </div>`;
@@ -491,6 +573,7 @@
           <h1 class="prob-title">${esc(p.num)}. ${esc(p.title)}</h1>
           <div class="row wrap" style="gap:6px">${diffPill(p.diff)}${pill(ps, PSTATUS)}${s.date ? `<span class="tiny muted">Solved ${fmtDate(s.date)}</span>` : ''}
             <a class="tag" href="#/topic/${p.topic.key}"><i class="ti ti-route"></i>${esc(p.topic.title)}</a>${(d?.tags || []).map((t) => `<span class="tag">${esc(t)}</span>`).join('')}</div>
+          ${problemActions(p) ? `<div class="mt-s">${problemActions(p)}</div>` : ''}
           ${d ? `
             ${md(sec.problem)}
             ${sec.examples ? `<div class="prose examples">${renderMd(sec.examples)}</div>` : ''}
@@ -540,7 +623,7 @@
     <div class="crumbs"><a href="#/problems">Problems</a><i class="ti ti-chevron-right"></i><a href="#/topic/${p.topic.key}">${esc(p.topic.title)}</a><i class="ti ti-chevron-right"></i>${esc(p.num)}</div>
     <h1>${esc(p.num)}. ${esc(p.title)}</h1>
     <div class="row wrap">${diffPill(p.diff)}${pill(ps, PSTATUS)}${s.date ? `<span class="tiny muted">Solved ${fmtDate(s.date)}</span>` : ''}
-      <a class="btn" href="${lcUrl(p)}" target="_blank" rel="noopener" style="margin-left:auto"><i class="ti ti-external-link"></i>Open on LeetCode</a></div>
+      ${problemActions(p)}<a class="btn" href="${lcUrl(p)}" target="_blank" rel="noopener" style="margin-left:auto"><i class="ti ti-external-link"></i>Open on LeetCode</a></div>
     <div class="stack mt">
       ${parsed ? `
         ${parsed.note || s.note ? `<div class="card"><h3><i class="ti ti-bulb"></i>Key idea</h3><div class="prose">${renderMd(parsed.note || s.note)}</div></div>` : ''}
@@ -697,7 +780,8 @@
   }
 
   /* ---------- router ---------- */
-  async function route() {
+  async function route(opts) {
+    const keepY = opts?.keepScroll ? window.scrollY : null;
     const raw = location.hash.replace(/^#\/?/, '');
     const [path, qs] = raw.split('?');
     const parts = path.split('/').filter(Boolean);
@@ -715,10 +799,12 @@
       case 'problem': html = await pageProblem(parts[1]); break;
       case 'revise': html = pageRevise(); break;
       case 'journal': html = pageJournal(); break;
+      case 'login': html = pageLogin(q); break;
+      case 'account': html = pageAccount(); break;
       default: html = notFound();
     }
     const view = $('#view');
-    view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
+    if (keepY == null) { view.style.animation = 'none'; void view.offsetWidth; view.style.animation = ''; }
     view.innerHTML = html;
     view.classList.toggle('wide', !!view.querySelector('.prob-split'));
     enhanceProse(view);
@@ -726,7 +812,92 @@
     if (rb) rb.onclick = () => { const pool = problems.filter((p) => pStatus(p) !== 'todo'); location.hash = `#/problem/${pool[Math.floor(Math.random() * pool.length)].id}`; };
     const titleBit = view.querySelector('h1')?.textContent;
     document.title = titleBit && parts[0] ? `${titleBit} · ${RM.title}` : RM.title;
-    window.scrollTo(0, 0);
+    view.querySelectorAll('[data-act]').forEach((b) => { b.onclick = () => applyAction(b.dataset.act, b.dataset.key); });
+    // Signed in: ticking a "What you'll learn" item records it
+    if (signedIn()) view.querySelectorAll('.learn li[data-item]').forEach((li) => { li.classList.add('tickable'); li.onclick = () => applyAction('learned', li.dataset.key, li.dataset.item); });
+    if (parts[0] === 'login') bindLogin(q);
+    if (parts[0] === 'account') bindAccount();
+    paintAccount();
+    if (keepY != null) setTimeout(() => window.scrollTo(0, keepY)); else window.scrollTo(0, 0);
+  }
+
+  /* ---------- login / registration pages ---------- */
+  function pageLogin(q) {
+    if (!A()?.enabled) return `<div class="card auth-card"><h1>Accounts are not set up yet</h1><p class="muted">The site owner needs to add a Supabase project in <code>assets/config.js</code>. Until then the site shows the sample progress from <code>data/progress.json</code>.</p></div>`;
+    if (A().recovery) return `<div class="card auth-card"><h1>Set a new password</h1>
+      <form id="pwForm" class="auth-form"><label>New password<input type="password" name="password" minlength="8" required autocomplete="new-password"></label>
+      <button class="btn primary" type="submit"><i class="ti ti-key"></i>Save password</button><p class="auth-msg" id="authMsg"></p></form></div>`;
+    if (signedIn()) return `<div class="card auth-card"><h1>You're signed in</h1><p class="muted">As ${esc(A().user.email)}.</p><a class="btn primary" href="#/">Go to dashboard</a></div>`;
+    const mode = q.get('mode') || 'signin';
+    const tabs = [['signin', 'Sign in'], ['signup', 'Create account'], ['reset', 'Forgot password']];
+    return `<div class="card auth-card">
+      <div class="auth-tabs">${tabs.map(([k, l]) => `<a href="#/login?mode=${k}" class="${mode === k ? 'on' : ''}">${l}</a>`).join('')}</div>
+      <h1>${mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Welcome back'}</h1>
+      <p class="muted small">${mode === 'signup' ? 'Your own progress, revision schedule and journal, saved to your account and synced across devices.' : mode === 'reset' ? "We'll email you a link to set a new password." : 'Sign in to see and update your own progress.'}</p>
+      <form id="authForm" class="auth-form" data-mode="${mode}">
+        ${mode === 'signup' ? '<label>Name<input name="name" autocomplete="name" maxlength="60"></label>' : ''}
+        <label>Email<input type="email" name="email" required autocomplete="email"></label>
+        ${mode !== 'reset' ? `<label>Password<input type="password" name="password" required minlength="${mode === 'signup' ? 8 : 1}" autocomplete="${mode === 'signup' ? 'new-password' : 'current-password'}"></label>` : ''}
+        <button class="btn primary" type="submit"><i class="ti ti-${mode === 'signup' ? 'user-plus' : mode === 'reset' ? 'mail' : 'login-2'}"></i>${mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Sign in'}</button>
+        <p class="auth-msg" id="authMsg"></p>
+      </form></div>`;
+  }
+  function bindLogin() {
+    const msg = (t, ok) => { const m = $('#authMsg'); m.textContent = t; m.className = `auth-msg ${ok ? 'ok' : 'err'}`; };
+    const busy = (form, on) => form.querySelectorAll('button, input').forEach((x) => { x.disabled = on; });
+    const pw = $('#pwForm');
+    if (pw) pw.onsubmit = async (e) => {
+      e.preventDefault(); busy(pw, true);
+      try { await A().updatePassword(pw.password.value); A().clearRecovery(); toast('Password updated'); location.hash = '#/'; }
+      catch (err) { msg(err.message); busy(pw, false); }
+    };
+    const f = $('#authForm'); if (!f) return;
+    f.onsubmit = async (e) => {
+      e.preventDefault(); busy(f, true);
+      const mode = f.dataset.mode; const email = f.email.value.trim();
+      try {
+        if (mode === 'signup') {
+          const r = await A().signUp(email, f.password.value, f.name.value.trim());
+          if (r.session) { toast('Account created'); location.hash = '#/'; return; }
+          msg('Almost done: check your email and click the confirmation link, then sign in.', true);
+        } else if (mode === 'reset') {
+          await A().resetPassword(email);
+          msg('If that email has an account, a reset link is on its way.', true);
+        } else {
+          await A().signIn(email, f.password.value);
+          location.hash = '#/';
+          return;
+        }
+      } catch (err) { msg(err.message); }
+      busy(f, false);
+    };
+  }
+  function pageAccount() {
+    if (!signedIn()) return pageLogin(new URLSearchParams());
+    const o = overall();
+    return `<div class="card auth-card"><h1>Your account</h1>
+      <p class="muted">${esc(A().displayName())} · ${esc(A().user.email)}</p>
+      <p class="small">${o.done} of ${o.total} topics completed · ${o.solved} problems solved · tracking since ${fmtDate(PR.started)}</p>
+      <div class="row wrap" style="gap:8px">
+        <button class="btn" id="exportBtn"><i class="ti ti-download"></i>Download my progress (JSON)</button>
+        <button class="btn" id="signOutBtn"><i class="ti ti-logout"></i>Sign out</button>
+      </div></div>`;
+  }
+  function bindAccount() {
+    const so = $('#signOutBtn'); if (so) so.onclick = async () => { try { await A().signOut(); } catch (e) { toast(e.message); } location.hash = '#/'; };
+    const ex = $('#exportBtn'); if (ex) ex.onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(PR, null, 2)], { type: 'application/json' }));
+      a.download = 'my-progress.json'; a.click(); URL.revokeObjectURL(a.href);
+    };
+  }
+  function paintAccount() {
+    const el = $('#accountBtn'); if (!el) return;
+    if (!A()?.enabled) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = signedIn()
+      ? `<a class="btn ghost" href="#/account" title="${esc(A().user.email)}"><i class="ti ti-user-circle"></i><span class="acct-name">${esc(A().displayName())}</span></a>`
+      : `<a class="btn primary" href="#/login"><i class="ti ti-login-2"></i>Sign in</a>`;
   }
 
   function setupTheme() {
@@ -743,6 +914,17 @@
     try { await load(); } catch (e) {
       $('#view').innerHTML = `<div class="card"><h2>Could not load data</h2><p class="muted">Open this site through a web server (GitHub Pages, or <code>node tools/serve.js</code> locally), not as a file.</p><pre>${esc(e.message)}</pre></div>`;
       return;
+    }
+    if (A()?.enabled) {
+      try { await A().init(); } catch (e) { console.warn('auth init', e); }
+      await applyAccount();
+      A().onChange(async (event) => {
+        await applyAccount();
+        $('#updated').textContent = `Updated ${fmtDate(PR.updated)}`;
+        if (event === 'PASSWORD_RECOVERY') location.hash = '#/login';
+        else route();
+      });
+      if (A().recovery) location.hash = '#/login';
     }
     $('#updated').textContent = `Updated ${fmtDate(PR.updated)}`;
     setupSearch();

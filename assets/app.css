@@ -523,3 +523,23 @@ code, pre, .CodeMirror { font-variant-ligatures: none; }
 .pg-msg { display: block; line-height: 1.5; } .pg-msg > i:first-child { margin-right: 6px; vertical-align: -2px; }
 #notes > h2, #sheet { scroll-margin-top: 84px; }
 @media (min-width: 1241px) { .aside-sticky { max-height: calc(100vh - 100px); overflow: auto; scrollbar-width: thin; } }
+
+/* ---------- accounts ---------- */
+.account-btn .btn { height: 32px; }
+.account-btn .acct-name { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-card { max-width: 440px; margin: 24px auto; }
+.auth-tabs { display: flex; gap: 4px; margin-bottom: 16px; border-bottom: 1px solid var(--line); }
+.auth-tabs a { padding: 8px 10px; color: var(--text-2); font-size: 13.5px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.auth-tabs a.on { color: var(--text); border-color: var(--accent); font-weight: 600; }
+.auth-form { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.auth-form label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--text-2); font-weight: 500; }
+.auth-form input { height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--panel); color: var(--text); font-size: 14px; }
+.auth-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.auth-form .btn { justify-content: center; height: 38px; }
+.auth-msg { margin: 0; font-size: 13px; min-height: 18px; }
+.auth-msg.err { color: #c0392b; }
+.auth-msg.ok { color: var(--done); }
+.act-row { margin-top: 10px; gap: 6px; }
+.learn li.tickable { cursor: pointer; border-radius: 6px; }
+.learn li.tickable:hover { background: var(--sunk); }
+@media (max-width: 640px) { .account-btn .acct-name { display: none; } }

@@ -170,6 +170,258 @@ def random_code(length=7) -> str:                      # Option C: insert with a
 
 **Custom aliases** go through the same table: insert the alias as the code; the unique constraint rejects one that's taken (`409 Conflict`). Reserve words like `api`, `admin`, `login`.
 
+### Run it: the complete program
+
+`Main` plays two app servers. Each reserves a block of ids from a shared counter (Redis `INCRBY` in real life), then turns ids into Base62 codes with no further network calls.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public static class Base62
+{
+    private const string Alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    public static string Encode(long n)
+    {
+        if (n == 0) return "0";
+        var chars = new Stack<char>();
+        while (n > 0) { chars.Push(Alphabet[(int)(n % 62)]); n /= 62; }
+        return new string(chars.ToArray());
+    }
+
+    public static long Decode(string s) => s.Aggregate(0L, (acc, c) => acc * 62 + Alphabet.IndexOf(c));
+}
+
+public class SharedCounter                         // stands in for Redis: INCRBY is atomic
+{
+    private long _value = 100_000;
+    public long ReserveBlock(long size) { lock (this) { long first = _value; _value += size; return first; } }
+}
+
+public class IdRangeAllocator(string server, SharedCounter store, long blockSize)
+{
+    private long _next, _end;
+    public long NextId()
+    {
+        if (_next >= _end)
+        {
+            _next = store.ReserveBlock(blockSize); _end = _next + blockSize;
+            Console.WriteLine($"{server} reserved ids {_next}..{_end - 1}");
+        }
+        return _next++;
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        foreach (long n in new long[] { 61, 62, 1_000_000, 56_800_235_583 })
+            Console.WriteLine($"Encode({n}) = {Base62.Encode(n)}");
+        Console.WriteLine($"Decode(4c92) = {Base62.Decode("4c92")}");
+
+        var counter = new SharedCounter();
+        var serverA = new IdRangeAllocator("server-A", counter, blockSize: 1000);
+        var serverB = new IdRangeAllocator("server-B", counter, blockSize: 1000);
+        foreach (var (name, alloc) in new[] { ("A", serverA), ("B", serverB), ("A", serverA) })
+        {
+            long id = alloc.NextId();
+            Console.WriteLine($"server-{name}: id {id} -> short.ly/{Base62.Encode(id)}");
+        }
+    }
+}
+```
+
+```java
+class Base62 {
+    private static final String ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+    static String encode(long n) {
+        if (n == 0) return "0";
+        StringBuilder sb = new StringBuilder();
+        while (n > 0) { sb.append(ALPHABET.charAt((int) (n % 62))); n /= 62; }
+        return sb.reverse().toString();
+    }
+
+    static long decode(String s) {
+        long acc = 0;
+        for (char c : s.toCharArray()) acc = acc * 62 + ALPHABET.indexOf(c);
+        return acc;
+    }
+}
+
+class SharedCounter {                                  // stands in for Redis: INCRBY is atomic
+    private long value = 100_000;
+    synchronized long reserveBlock(long size) { long first = value; value += size; return first; }
+}
+
+class IdRangeAllocator {
+    private final String server; private final SharedCounter store; private final long blockSize;
+    private long next, end;
+    IdRangeAllocator(String server, SharedCounter store, long blockSize) { this.server = server; this.store = store; this.blockSize = blockSize; }
+
+    synchronized long nextId() {
+        if (next >= end) {
+            next = store.reserveBlock(blockSize); end = next + blockSize;
+            System.out.println(server + " reserved ids " + next + ".." + (end - 1));
+        }
+        return next++;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        for (long n : new long[] { 61, 62, 1_000_000, 56_800_235_583L })
+            System.out.println("Encode(" + n + ") = " + Base62.encode(n));
+        System.out.println("Decode(4c92) = " + Base62.decode("4c92"));
+
+        SharedCounter counter = new SharedCounter();
+        IdRangeAllocator serverA = new IdRangeAllocator("server-A", counter, 1000);
+        IdRangeAllocator serverB = new IdRangeAllocator("server-B", counter, 1000);
+        String[] names = { "A", "B", "A" };
+        IdRangeAllocator[] allocs = { serverA, serverB, serverA };
+        for (int i = 0; i < names.length; i++) {
+            long id = allocs[i].nextId();
+            System.out.println("server-" + names[i] + ": id " + id + " -> short.ly/" + Base62.encode(id));
+        }
+    }
+}
+```
+
+```python
+import threading
+
+ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+def encode(n):
+    if n == 0:
+        return "0"
+    chars = []
+    while n > 0:
+        n, r = divmod(n, 62)
+        chars.append(ALPHABET[r])
+    return "".join(reversed(chars))
+
+def decode(s):
+    acc = 0
+    for c in s:
+        acc = acc * 62 + ALPHABET.index(c)
+    return acc
+
+
+class SharedCounter:                               # stands in for Redis: INCRBY is atomic
+    def __init__(self):
+        self._value, self._lock = 100_000, threading.Lock()
+    def reserve_block(self, size):
+        with self._lock:
+            first = self._value
+            self._value += size
+            return first
+
+class IdRangeAllocator:
+    def __init__(self, server, store, block_size):
+        self.server, self.store, self.block_size = server, store, block_size
+        self._next = self._end = 0
+    def next_id(self):
+        if self._next >= self._end:
+            self._next = self.store.reserve_block(self.block_size)
+            self._end = self._next + self.block_size
+            print(f"{self.server} reserved ids {self._next}..{self._end - 1}")
+        self._next += 1
+        return self._next - 1
+
+
+if __name__ == "__main__":
+    for n in [61, 62, 1_000_000, 56_800_235_583]:
+        print(f"Encode({n}) = {encode(n)}")
+    print(f"Decode(4c92) = {decode('4c92')}")
+
+    counter = SharedCounter()
+    server_a = IdRangeAllocator("server-A", counter, 1000)
+    server_b = IdRangeAllocator("server-B", counter, 1000)
+    for name, alloc in [("A", server_a), ("B", server_b), ("A", server_a)]:
+        i = alloc.next_id()
+        print(f"server-{name}: id {i} -> short.ly/{encode(i)}")
+```
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <mutex>
+#include <string>
+#include <vector>
+using namespace std;
+
+const string ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+
+string encode(long long n) {
+    if (n == 0) return "0";
+    string s;
+    while (n > 0) { s += ALPHABET[n % 62]; n /= 62; }
+    reverse(s.begin(), s.end());
+    return s;
+}
+
+long long decode(const string& s) {
+    long long acc = 0;
+    for (char c : s) acc = acc * 62 + (long long)ALPHABET.find(c);
+    return acc;
+}
+
+class SharedCounter {                                  // stands in for Redis: INCRBY is atomic
+public:
+    long long reserveBlock(long long size) { lock_guard<mutex> g(lock_); long long first = value_; value_ += size; return first; }
+private:
+    long long value_ = 100000;
+    mutex lock_;
+};
+
+class IdRangeAllocator {
+public:
+    IdRangeAllocator(string server, SharedCounter& store, long long blockSize) : server_(move(server)), store_(store), blockSize_(blockSize) {}
+    long long nextId() {
+        if (next_ >= end_) {
+            next_ = store_.reserveBlock(blockSize_); end_ = next_ + blockSize_;
+            cout << server_ << " reserved ids " << next_ << ".." << end_ - 1 << "\n";
+        }
+        return next_++;
+    }
+private:
+    string server_; SharedCounter& store_; long long blockSize_, next_ = 0, end_ = 0;
+};
+
+int main() {
+    for (long long n : {61LL, 62LL, 1000000LL, 56800235583LL})
+        cout << "Encode(" << n << ") = " << encode(n) << "\n";
+    cout << "Decode(4c92) = " << decode("4c92") << "\n";
+
+    SharedCounter counter;
+    IdRangeAllocator serverA("server-A", counter, 1000), serverB("server-B", counter, 1000);
+    vector<pair<string, IdRangeAllocator*>> calls = {{"A", &serverA}, {"B", &serverB}, {"A", &serverA}};
+    for (auto& [name, alloc] : calls) {
+        long long id = alloc->nextId();
+        cout << "server-" << name << ": id " << id << " -> short.ly/" << encode(id) << "\n";
+    }
+}
+```
+
+**Output**
+
+```text
+Encode(61) = Z
+Encode(62) = 10
+Encode(1000000) = 4c92
+Encode(56800235583) = ZZZZZZ
+Decode(4c92) = 1000000
+server-A reserved ids 100000..100999
+server-A: id 100000 -> short.ly/q0U
+server-B reserved ids 101000..101999
+server-B: id 101000 -> short.ly/qh2
+server-A: id 100001 -> short.ly/q0V
+```
+
 > Remember: 7 base62 characters; generate with counter ranges (scrambled) or random + unique constraint.
 
 ## Step 5: Storage and caching

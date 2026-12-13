@@ -185,6 +185,245 @@ class CircuitBreaker:
 
 **Bulkheads:** limit how many resources (threads, connections) each dependency can use, so one slow dependency can't use up everything. (Named after a ship's sealed compartments: one flooded section doesn't sink the ship.)
 
+### Run it: the complete program
+
+A hand-written circuit breaker, so you can see what Polly does for you. `Main` calls a payment service that is down until second 40; time is passed in as seconds. After 3 failures in a row the breaker opens and rejects calls instantly for 30 seconds, then lets one trial call through.
+
+```csharp
+using System;
+
+public class PaymentService
+{
+    public void Charge(int now)
+    {
+        if (now < 40) throw new TimeoutException("payment service down");   // pretend it's down until t=40
+    }
+}
+
+public enum BreakerState { Closed, Open, HalfOpen }
+
+public class CircuitBreaker(int failureThreshold, int breakSeconds)
+{
+    public BreakerState State { get; private set; } = BreakerState.Closed;
+    private int _failures;
+    private int _openUntil;
+
+    public string Call(Action<int> action, int now)
+    {
+        if (State == BreakerState.Open)
+        {
+            if (now < _openUntil) return "rejected instantly";          // don't even try: fail fast
+            State = BreakerState.HalfOpen;                              // time's up: allow ONE trial call
+        }
+        try
+        {
+            action(now);
+            string msg = State == BreakerState.HalfOpen ? "trial call succeeded" : "ok";
+            State = BreakerState.Closed; _failures = 0;
+            return msg;
+        }
+        catch (TimeoutException ex)
+        {
+            if (State == BreakerState.HalfOpen) { Open(now); return "trial call failed"; }
+            if (++_failures >= failureThreshold) Open(now);
+            return $"failed ({ex.Message})";
+        }
+    }
+
+    private void Open(int now) { State = BreakerState.Open; _openUntil = now + breakSeconds; }
+    public string Describe() => State == BreakerState.Closed && _failures > 0 ? $"Closed, failures={_failures}" : State.ToString();
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var payments = new PaymentService();
+        var breaker = new CircuitBreaker(failureThreshold: 3, breakSeconds: 30);
+
+        foreach (int t in new[] { 0, 1, 2, 3, 4, 35, 50, 70, 71 })
+        {
+            string result = breaker.Call(payments.Charge, t);
+            Console.WriteLine($"t={t}: {result} [{breaker.Describe()}]");
+        }
+    }
+}
+```
+
+```java
+import java.util.function.IntConsumer;
+
+class ServiceDownException extends RuntimeException { ServiceDownException(String m) { super(m); } }
+
+class PaymentService {
+    void charge(int now) {
+        if (now < 40) throw new ServiceDownException("payment service down");   // pretend it's down until t=40
+    }
+}
+
+enum BreakerState { Closed, Open, HalfOpen }
+
+class CircuitBreaker {
+    private final int failureThreshold, breakSeconds;
+    BreakerState state = BreakerState.Closed;
+    private int failures, openUntil;
+
+    CircuitBreaker(int failureThreshold, int breakSeconds) { this.failureThreshold = failureThreshold; this.breakSeconds = breakSeconds; }
+
+    String call(IntConsumer action, int now) {
+        if (state == BreakerState.Open) {
+            if (now < openUntil) return "rejected instantly";          // don't even try: fail fast
+            state = BreakerState.HalfOpen;                             // time's up: allow ONE trial call
+        }
+        try {
+            action.accept(now);
+            String msg = state == BreakerState.HalfOpen ? "trial call succeeded" : "ok";
+            state = BreakerState.Closed; failures = 0;
+            return msg;
+        } catch (ServiceDownException ex) {
+            if (state == BreakerState.HalfOpen) { open(now); return "trial call failed"; }
+            if (++failures >= failureThreshold) open(now);
+            return "failed (" + ex.getMessage() + ")";
+        }
+    }
+
+    private void open(int now) { state = BreakerState.Open; openUntil = now + breakSeconds; }
+    String describe() { return state == BreakerState.Closed && failures > 0 ? "Closed, failures=" + failures : state.toString(); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        PaymentService payments = new PaymentService();
+        CircuitBreaker breaker = new CircuitBreaker(3, 30);
+
+        for (int t : new int[] { 0, 1, 2, 3, 4, 35, 50, 70, 71 }) {
+            String result = breaker.call(payments::charge, t);
+            System.out.println("t=" + t + ": " + result + " [" + breaker.describe() + "]");
+        }
+    }
+}
+```
+
+```python
+class ServiceDown(Exception):
+    pass
+
+class PaymentService:
+    def charge(self, now):
+        if now < 40:                                   # pretend it's down until t=40
+            raise ServiceDown("payment service down")
+
+class CircuitBreaker:
+    def __init__(self, failure_threshold, break_seconds):
+        self.failure_threshold, self.break_seconds = failure_threshold, break_seconds
+        self.state, self.failures, self.open_until = "Closed", 0, 0
+
+    def call(self, action, now):
+        if self.state == "Open":
+            if now < self.open_until:
+                return "rejected instantly"            # don't even try: fail fast
+            self.state = "HalfOpen"                    # time's up: allow ONE trial call
+        try:
+            action(now)
+            msg = "trial call succeeded" if self.state == "HalfOpen" else "ok"
+            self.state, self.failures = "Closed", 0
+            return msg
+        except ServiceDown as ex:
+            if self.state == "HalfOpen":
+                self._open(now)
+                return "trial call failed"
+            self.failures += 1
+            if self.failures >= self.failure_threshold:
+                self._open(now)
+            return f"failed ({ex})"
+
+    def _open(self, now):
+        self.state, self.open_until = "Open", now + self.break_seconds
+
+    def describe(self):
+        return f"Closed, failures={self.failures}" if self.state == "Closed" and self.failures else self.state
+
+
+if __name__ == "__main__":
+    payments = PaymentService()
+    breaker = CircuitBreaker(failure_threshold=3, break_seconds=30)
+    for t in [0, 1, 2, 3, 4, 35, 50, 70, 71]:
+        result = breaker.call(payments.charge, t)
+        print(f"t={t}: {result} [{breaker.describe()}]")
+```
+
+```cpp
+#include <functional>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+using namespace std;
+
+struct ServiceDown : runtime_error { using runtime_error::runtime_error; };
+
+struct PaymentService {
+    void charge(int now) {
+        if (now < 40) throw ServiceDown("payment service down");   // pretend it's down until t=40
+    }
+};
+
+enum class BreakerState { Closed, Open, HalfOpen };
+
+class CircuitBreaker {
+public:
+    CircuitBreaker(int failureThreshold, int breakSeconds) : threshold_(failureThreshold), breakSeconds_(breakSeconds) {}
+
+    string call(const function<void(int)>& action, int now) {
+        if (state_ == BreakerState::Open) {
+            if (now < openUntil_) return "rejected instantly";          // don't even try: fail fast
+            state_ = BreakerState::HalfOpen;                            // time's up: allow ONE trial call
+        }
+        try {
+            action(now);
+            string msg = state_ == BreakerState::HalfOpen ? "trial call succeeded" : "ok";
+            state_ = BreakerState::Closed; failures_ = 0;
+            return msg;
+        } catch (const ServiceDown& ex) {
+            if (state_ == BreakerState::HalfOpen) { open(now); return "trial call failed"; }
+            if (++failures_ >= threshold_) open(now);
+            return string("failed (") + ex.what() + ")";
+        }
+    }
+
+    string describe() const {
+        if (state_ == BreakerState::Closed) return failures_ ? "Closed, failures=" + to_string(failures_) : "Closed";
+        return state_ == BreakerState::Open ? "Open" : "HalfOpen";
+    }
+private:
+    void open(int now) { state_ = BreakerState::Open; openUntil_ = now + breakSeconds_; }
+    BreakerState state_ = BreakerState::Closed;
+    int threshold_, breakSeconds_, failures_ = 0, openUntil_ = 0;
+};
+
+int main() {
+    PaymentService payments;
+    CircuitBreaker breaker(3, 30);
+    for (int t : {0, 1, 2, 3, 4, 35, 50, 70, 71}) {
+        string result = breaker.call([&](int now) { payments.charge(now); }, t);
+        cout << "t=" << t << ": " << result << " [" << breaker.describe() << "]\n";
+    }
+}
+```
+
+**Output**
+
+```text
+t=0: failed (payment service down) [Closed, failures=1]
+t=1: failed (payment service down) [Closed, failures=2]
+t=2: failed (payment service down) [Open]
+t=3: rejected instantly [Open]
+t=4: rejected instantly [Open]
+t=35: trial call failed [Open]
+t=50: rejected instantly [Open]
+t=70: trial call succeeded [Closed]
+t=71: ok [Closed]
+```
+
 > Remember: always set timeouts; retry only safe calls, with backoff + jitter; use a circuit breaker to fail fast when a dependency is down.
 
 ## The saga pattern
@@ -241,6 +480,298 @@ public class PlaceOrderSaga(IRestaurantApi restaurant, IPaymentApi payment, IDel
 In production, the saga's progress is **saved** (so it can continue after a crash), steps communicate via messages, and every step and compensation is **idempotent**. MassTransit state machines, NServiceBus sagas, Azure Durable Functions and Temporal provide this.
 
 > **Watch out:** sagas give **eventual** consistency. For a short time, the customer may be charged before the order is confirmed or cancelled. Design the UI for it ("Confirming your order…") and make compensations reliable.
+
+### Run it: the complete program
+
+`Main` runs two orders through the saga. The first goes through; for the second no rider is free, so the saga undoes the earlier steps in reverse order (refund, then release the food).
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public record Order(string Id, string CustomerId, string RestaurantId, decimal Total);
+
+public class RestaurantApi
+{
+    public void Reserve(Order o) => Console.WriteLine($"  reserved food at {o.RestaurantId}");
+    public void Release(Order o) => Console.WriteLine($"  released food at {o.RestaurantId}");
+}
+
+public class PaymentApi
+{
+    private int _next = 1;
+    public string Charge(string customer, decimal amount) { var id = $"PAY-{_next++}"; Console.WriteLine($"  charged {customer} {amount:0.00} ({id})"); return id; }
+    public void Refund(string paymentId) => Console.WriteLine($"  refunded {paymentId}");
+}
+
+public class DeliveryApi
+{
+    public bool RidersAvailable { get; set; } = true;
+    public void AssignRider(Order o)
+    {
+        if (!RidersAvailable) throw new InvalidOperationException("no rider available");
+        Console.WriteLine("  rider assigned");
+    }
+}
+
+// The orchestrator: each step that succeeds pushes its "undo" onto a stack
+public class PlaceOrderSaga(RestaurantApi restaurant, PaymentApi payment, DeliveryApi delivery)
+{
+    public bool Run(Order order)
+    {
+        var undo = new Stack<Action>();
+        try
+        {
+            restaurant.Reserve(order);
+            undo.Push(() => restaurant.Release(order));
+            string paymentId = payment.Charge(order.CustomerId, order.Total);
+            undo.Push(() => payment.Refund(paymentId));
+            delivery.AssignRider(order);                       // may throw
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"  {ex.Message}!");
+            while (undo.Count > 0) undo.Pop()();              // compensate in reverse order
+            return false;
+        }
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var delivery = new DeliveryApi();
+        var saga = new PlaceOrderSaga(new RestaurantApi(), new PaymentApi(), delivery);
+
+        Console.WriteLine("Order A-1:");
+        Console.WriteLine($"  result: {(saga.Run(new Order("A-1", "C42", "R12", 450)) ? "confirmed" : "cancelled")}");
+
+        delivery.RidersAvailable = false;                      // rush hour
+        Console.WriteLine("Order A-2:");
+        Console.WriteLine($"  result: {(saga.Run(new Order("A-2", "C42", "R12", 450)) ? "confirmed" : "cancelled")}");
+    }
+}
+```
+
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+class Order {
+    final String id, customerId, restaurantId; final double total;
+    Order(String id, String customerId, String restaurantId, double total) { this.id = id; this.customerId = customerId; this.restaurantId = restaurantId; this.total = total; }
+}
+
+class RestaurantApi {
+    void reserve(Order o) { System.out.println("  reserved food at " + o.restaurantId); }
+    void release(Order o) { System.out.println("  released food at " + o.restaurantId); }
+}
+
+class PaymentApi {
+    private int next = 1;
+    String charge(String customer, double amount) {
+        String id = "PAY-" + next++;
+        System.out.println("  charged " + customer + " " + String.format("%.2f", amount) + " (" + id + ")");
+        return id;
+    }
+    void refund(String paymentId) { System.out.println("  refunded " + paymentId); }
+}
+
+class DeliveryApi {
+    boolean ridersAvailable = true;
+    void assignRider(Order o) {
+        if (!ridersAvailable) throw new IllegalStateException("no rider available");
+        System.out.println("  rider assigned");
+    }
+}
+
+// The orchestrator: each step that succeeds pushes its "undo" onto a stack
+class PlaceOrderSaga {
+    private final RestaurantApi restaurant; private final PaymentApi payment; private final DeliveryApi delivery;
+    PlaceOrderSaga(RestaurantApi r, PaymentApi p, DeliveryApi d) { restaurant = r; payment = p; delivery = d; }
+
+    boolean run(Order order) {
+        Deque<Runnable> undo = new ArrayDeque<>();
+        try {
+            restaurant.reserve(order);
+            undo.push(() -> restaurant.release(order));
+            String paymentId = payment.charge(order.customerId, order.total);
+            undo.push(() -> payment.refund(paymentId));
+            delivery.assignRider(order);                       // may throw
+            return true;
+        } catch (RuntimeException ex) {
+            System.out.println("  " + ex.getMessage() + "!");
+            while (!undo.isEmpty()) undo.pop().run();         // compensate in reverse order
+            return false;
+        }
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        DeliveryApi delivery = new DeliveryApi();
+        PlaceOrderSaga saga = new PlaceOrderSaga(new RestaurantApi(), new PaymentApi(), delivery);
+
+        System.out.println("Order A-1:");
+        System.out.println("  result: " + (saga.run(new Order("A-1", "C42", "R12", 450)) ? "confirmed" : "cancelled"));
+
+        delivery.ridersAvailable = false;                      // rush hour
+        System.out.println("Order A-2:");
+        System.out.println("  result: " + (saga.run(new Order("A-2", "C42", "R12", 450)) ? "confirmed" : "cancelled"));
+    }
+}
+```
+
+```python
+class RestaurantApi:
+    def reserve(self, o): print(f"  reserved food at {o['restaurant']}")
+    def release(self, o): print(f"  released food at {o['restaurant']}")
+
+class PaymentApi:
+    def __init__(self):
+        self._next = 1
+    def charge(self, customer, amount):
+        pid = f"PAY-{self._next}"
+        self._next += 1
+        print(f"  charged {customer} {amount:.2f} ({pid})")
+        return pid
+    def refund(self, payment_id): print(f"  refunded {payment_id}")
+
+class DeliveryApi:
+    def __init__(self):
+        self.riders_available = True
+    def assign_rider(self, o):
+        if not self.riders_available:
+            raise RuntimeError("no rider available")
+        print("  rider assigned")
+
+
+class PlaceOrderSaga:                              # each step that succeeds pushes its "undo"
+    def __init__(self, restaurant, payment, delivery):
+        self.restaurant, self.payment, self.delivery = restaurant, payment, delivery
+
+    def run(self, order):
+        undo = []
+        try:
+            self.restaurant.reserve(order)
+            undo.append(lambda: self.restaurant.release(order))
+            payment_id = self.payment.charge(order["customer"], order["total"])
+            undo.append(lambda: self.payment.refund(payment_id))
+            self.delivery.assign_rider(order)      # may raise
+            return True
+        except RuntimeError as ex:
+            print(f"  {ex}!")
+            while undo:
+                undo.pop()()                       # compensate in reverse order
+            return False
+
+
+if __name__ == "__main__":
+    delivery = DeliveryApi()
+    saga = PlaceOrderSaga(RestaurantApi(), PaymentApi(), delivery)
+
+    print("Order A-1:")
+    ok = saga.run({"id": "A-1", "customer": "C42", "restaurant": "R12", "total": 450})
+    print(f"  result: {'confirmed' if ok else 'cancelled'}")
+
+    delivery.riders_available = False              # rush hour
+    print("Order A-2:")
+    ok = saga.run({"id": "A-2", "customer": "C42", "restaurant": "R12", "total": 450})
+    print(f"  result: {'confirmed' if ok else 'cancelled'}")
+```
+
+```cpp
+#include <cstdio>
+#include <functional>
+#include <iostream>
+#include <stack>
+#include <stdexcept>
+#include <string>
+using namespace std;
+
+struct Order { string id, customerId, restaurantId; double total; };
+
+struct RestaurantApi {
+    void reserve(const Order& o) { cout << "  reserved food at " << o.restaurantId << "\n"; }
+    void release(const Order& o) { cout << "  released food at " << o.restaurantId << "\n"; }
+};
+
+struct PaymentApi {
+    int next = 1;
+    string charge(const string& customer, double amount) {
+        string id = "PAY-" + to_string(next++);
+        char amt[32];
+        snprintf(amt, sizeof amt, "%.2f", amount);
+        cout << "  charged " << customer << " " << amt << " (" << id << ")\n";
+        return id;
+    }
+    void refund(const string& paymentId) { cout << "  refunded " << paymentId << "\n"; }
+};
+
+struct DeliveryApi {
+    bool ridersAvailable = true;
+    void assignRider(const Order&) {
+        if (!ridersAvailable) throw runtime_error("no rider available");
+        cout << "  rider assigned\n";
+    }
+};
+
+// The orchestrator: each step that succeeds pushes its "undo" onto a stack
+class PlaceOrderSaga {
+public:
+    PlaceOrderSaga(RestaurantApi& r, PaymentApi& p, DeliveryApi& d) : restaurant_(r), payment_(p), delivery_(d) {}
+    bool run(const Order& order) {
+        stack<function<void()>> undo;
+        try {
+            restaurant_.reserve(order);
+            undo.push([&] { restaurant_.release(order); });
+            string paymentId = payment_.charge(order.customerId, order.total);
+            undo.push([this, paymentId] { payment_.refund(paymentId); });
+            delivery_.assignRider(order);                     // may throw
+            return true;
+        } catch (const runtime_error& ex) {
+            cout << "  " << ex.what() << "!\n";
+            while (!undo.empty()) { undo.top()(); undo.pop(); }   // compensate in reverse order
+            return false;
+        }
+    }
+private:
+    RestaurantApi& restaurant_; PaymentApi& payment_; DeliveryApi& delivery_;
+};
+
+int main() {
+    RestaurantApi restaurant; PaymentApi payment; DeliveryApi delivery;
+    PlaceOrderSaga saga(restaurant, payment, delivery);
+
+    cout << "Order A-1:\n";
+    bool ok = saga.run({"A-1", "C42", "R12", 450});
+    cout << "  result: " << (ok ? "confirmed" : "cancelled") << "\n";
+
+    delivery.ridersAvailable = false;                          // rush hour
+    cout << "Order A-2:\n";
+    ok = saga.run({"A-2", "C42", "R12", 450});
+    cout << "  result: " << (ok ? "confirmed" : "cancelled") << "\n";
+}
+```
+
+**Output**
+
+```text
+Order A-1:
+  reserved food at R12
+  charged C42 450.00 (PAY-1)
+  rider assigned
+  result: confirmed
+Order A-2:
+  reserved food at R12
+  charged C42 450.00 (PAY-2)
+  no rider available!
+  refunded PAY-2
+  released food at R12
+  result: cancelled
+```
 
 > Remember: saga = local transactions + compensating actions. Choreography = services react to events; orchestration = a coordinator directs the steps.
 

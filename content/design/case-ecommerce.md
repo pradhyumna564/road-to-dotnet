@@ -212,6 +212,148 @@ public async Task<bool> TryClaimAsync(string saleId, string userId)
 
 **Keep the sale isolated:** run it on separate capacity or a separate service, so the rest of the store keeps working even if the sale struggles.
 
+### Run it: the complete program
+
+`Main` plays a crowd of users tapping "Buy" for a sale with 3 units. The claim is one atomic step (in production: Redis commands or a Lua script); here a lock does the same job.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public class FlashSale(int stock)
+{
+    private int _stock = stock;
+    private readonly HashSet<string> _buyers = new();
+    private readonly object _lock = new();
+    public int StockLeft => _stock;
+
+    public string TryClaim(string userId)
+    {
+        lock (_lock)
+        {
+            if (!_buyers.Add(userId)) return "already claimed (one per user)";
+            if (--_stock >= 0) return "won";                    // took a unit
+            _stock++;                                           // went below zero: undo
+            _buyers.Remove(userId);
+            return "sold out";
+        }
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var sale = new FlashSale(stock: 3);
+        foreach (var user in new[] { "U1", "U2", "U2", "U3", "U4", "U5" })
+            Console.WriteLine($"{user}: {sale.TryClaim(user)}");
+        Console.WriteLine($"Stock left: {sale.StockLeft}");
+    }
+}
+```
+
+```java
+import java.util.HashSet;
+import java.util.Set;
+
+class FlashSale {
+    private int stock;
+    private final Set<String> buyers = new HashSet<>();
+    FlashSale(int stock) { this.stock = stock; }
+    synchronized int stockLeft() { return stock; }
+
+    synchronized String tryClaim(String userId) {
+        if (!buyers.add(userId)) return "already claimed (one per user)";
+        if (--stock >= 0) return "won";                         // took a unit
+        stock++;                                                // went below zero: undo
+        buyers.remove(userId);
+        return "sold out";
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        FlashSale sale = new FlashSale(3);
+        for (String user : new String[] { "U1", "U2", "U2", "U3", "U4", "U5" })
+            System.out.println(user + ": " + sale.tryClaim(user));
+        System.out.println("Stock left: " + sale.stockLeft());
+    }
+}
+```
+
+```python
+import threading
+
+class FlashSale:
+    def __init__(self, stock):
+        self.stock, self._buyers, self._lock = stock, set(), threading.Lock()
+
+    def try_claim(self, user_id):
+        with self._lock:
+            if user_id in self._buyers:
+                return "already claimed (one per user)"
+            self._buyers.add(user_id)
+            self.stock -= 1
+            if self.stock >= 0:
+                return "won"                       # took a unit
+            self.stock += 1                        # went below zero: undo
+            self._buyers.remove(user_id)
+            return "sold out"
+
+
+if __name__ == "__main__":
+    sale = FlashSale(stock=3)
+    for user in ["U1", "U2", "U2", "U3", "U4", "U5"]:
+        print(f"{user}: {sale.try_claim(user)}")
+    print(f"Stock left: {sale.stock}")
+```
+
+```cpp
+#include <iostream>
+#include <mutex>
+#include <set>
+#include <string>
+using namespace std;
+
+class FlashSale {
+public:
+    explicit FlashSale(int stock) : stock_(stock) {}
+    int stockLeft() { lock_guard<mutex> g(lock_); return stock_; }
+
+    string tryClaim(const string& userId) {
+        lock_guard<mutex> g(lock_);
+        if (!buyers_.insert(userId).second) return "already claimed (one per user)";
+        if (--stock_ >= 0) return "won";                        // took a unit
+        stock_++;                                               // went below zero: undo
+        buyers_.erase(userId);
+        return "sold out";
+    }
+private:
+    int stock_;
+    set<string> buyers_;
+    mutex lock_;
+};
+
+int main() {
+    FlashSale sale(3);
+    for (string user : {"U1", "U2", "U2", "U3", "U4", "U5"})
+        cout << user << ": " << sale.tryClaim(user) << "\n";
+    cout << "Stock left: " << sale.stockLeft() << "\n";
+}
+```
+
+**Output**
+
+```text
+U1: won
+U2: won
+U2: already claimed (one per user)
+U3: won
+U4: sold out
+U5: sold out
+Stock left: 0
+```
+
 > Remember: cache the page, limit at the edge, count stock in Redis atomically, let only winners reach the database, and queue the rest of the work.
 
 ## The full design

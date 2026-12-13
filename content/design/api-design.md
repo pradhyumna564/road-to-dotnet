@@ -167,6 +167,208 @@ def get_orders(conn, customer_id, after_id=None, limit=20):
     return {"items": rows, "next_cursor": rows[-1][0] if has_more else None}
 ```
 
+### Run it: the complete program
+
+`Main` plays a phone app scrolling a customer's order history, 3 at a time, newest first. Between page 1 and page 2 a new order arrives: offset paging then shows order 5 twice, cursor paging doesn't.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record PagedResult(List<int> Items, int? NextCursor);
+
+public class OrderStore
+{
+    public List<int> OrderIds { get; } = Enumerable.Range(1, 7).ToList();     // order ids; higher = newer
+
+    // Cursor: "give me orders older than the last one I saw"
+    public PagedResult GetPage(int? afterId, int limit)
+    {
+        var items = OrderIds.Where(id => afterId is null || id < afterId)
+                            .OrderByDescending(id => id)
+                            .Take(limit + 1)                  // fetch one extra to know if there's more
+                            .ToList();
+        bool hasMore = items.Count > limit;
+        if (hasMore) items.RemoveAt(items.Count - 1);
+        return new PagedResult(items, hasMore ? items[^1] : null);
+    }
+
+    // Offset: "skip N rows" (shown for comparison)
+    public List<int> GetPageByOffset(int page, int size) =>
+        OrderIds.OrderByDescending(id => id).Skip((page - 1) * size).Take(size).ToList();
+}
+
+public static class Program
+{
+    static string Show(PagedResult p) => $"{string.Join(", ", p.Items)} (next cursor: {(p.NextCursor?.ToString() ?? "none")})";
+
+    public static void Main()
+    {
+        var store = new OrderStore();
+        var page1 = store.GetPage(null, 3);
+        Console.WriteLine($"Page 1: {Show(page1)}");
+
+        store.OrderIds.Add(8);
+        Console.WriteLine("-- new order 8 arrives --");
+
+        var page2 = store.GetPage(page1.NextCursor, 3);
+        Console.WriteLine($"Cursor page 2: {Show(page2)}");
+        Console.WriteLine($"Offset page 2: {string.Join(", ", store.GetPageByOffset(2, 3))}   <- 5 shown twice");
+        Console.WriteLine($"Cursor page 3: {Show(store.GetPage(page2.NextCursor, 3))}");
+    }
+}
+```
+
+```java
+import java.util.*;
+import java.util.stream.Collectors;
+
+class PagedResult {
+    final List<Integer> items; final Integer nextCursor;
+    PagedResult(List<Integer> items, Integer nextCursor) { this.items = items; this.nextCursor = nextCursor; }
+    public String toString() {
+        return items.stream().map(String::valueOf).collect(Collectors.joining(", ")) + " (next cursor: " + (nextCursor == null ? "none" : nextCursor) + ")";
+    }
+}
+
+class OrderStore {
+    final List<Integer> orderIds = new ArrayList<>(List.of(1, 2, 3, 4, 5, 6, 7));   // higher = newer
+
+    // Cursor: "give me orders older than the last one I saw"
+    PagedResult getPage(Integer afterId, int limit) {
+        List<Integer> items = orderIds.stream()
+            .filter(id -> afterId == null || id < afterId)
+            .sorted(Comparator.reverseOrder())
+            .limit(limit + 1)                                   // fetch one extra to know if there's more
+            .collect(Collectors.toCollection(ArrayList::new));
+        boolean hasMore = items.size() > limit;
+        if (hasMore) items.remove(items.size() - 1);
+        return new PagedResult(items, hasMore ? items.get(items.size() - 1) : null);
+    }
+
+    // Offset: "skip N rows" (shown for comparison)
+    List<Integer> getPageByOffset(int page, int size) {
+        return orderIds.stream().sorted(Comparator.reverseOrder()).skip((long) (page - 1) * size).limit(size).collect(Collectors.toList());
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        OrderStore store = new OrderStore();
+        PagedResult page1 = store.getPage(null, 3);
+        System.out.println("Page 1: " + page1);
+
+        store.orderIds.add(8);
+        System.out.println("-- new order 8 arrives --");
+
+        PagedResult page2 = store.getPage(page1.nextCursor, 3);
+        System.out.println("Cursor page 2: " + page2);
+        String offset = store.getPageByOffset(2, 3).stream().map(String::valueOf).collect(Collectors.joining(", "));
+        System.out.println("Offset page 2: " + offset + "   <- 5 shown twice");
+        System.out.println("Cursor page 3: " + store.getPage(page2.nextCursor, 3));
+    }
+}
+```
+
+```python
+class OrderStore:
+    def __init__(self):
+        self.order_ids = list(range(1, 8))          # order ids; higher = newer
+
+    def get_page(self, after_id, limit):
+        """Cursor: 'give me orders older than the last one I saw'."""
+        items = sorted((i for i in self.order_ids if after_id is None or i < after_id), reverse=True)[:limit + 1]
+        has_more = len(items) > limit               # fetched one extra to know if there's more
+        items = items[:limit]
+        return items, (items[-1] if has_more else None)
+
+    def get_page_by_offset(self, page, size):
+        """Offset: 'skip N rows' (shown for comparison)."""
+        return sorted(self.order_ids, reverse=True)[(page - 1) * size:(page - 1) * size + size]
+
+
+def show(page):
+    items, cursor = page
+    return f"{', '.join(map(str, items))} (next cursor: {cursor if cursor is not None else 'none'})"
+
+
+if __name__ == "__main__":
+    store = OrderStore()
+    page1 = store.get_page(None, 3)
+    print(f"Page 1: {show(page1)}")
+
+    store.order_ids.append(8)
+    print("-- new order 8 arrives --")
+
+    page2 = store.get_page(page1[1], 3)
+    print(f"Cursor page 2: {show(page2)}")
+    print(f"Offset page 2: {', '.join(map(str, store.get_page_by_offset(2, 3)))}   <- 5 shown twice")
+    print(f"Cursor page 3: {show(store.get_page(page2[1], 3))}")
+```
+
+```cpp
+#include <algorithm>
+#include <functional>
+#include <iostream>
+#include <optional>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct PagedResult { vector<int> items; optional<int> nextCursor; };
+
+string join(const vector<int>& v) { string s; for (size_t i = 0; i < v.size(); i++) s += (i ? ", " : "") + to_string(v[i]); return s; }
+string show(const PagedResult& p) { return join(p.items) + " (next cursor: " + (p.nextCursor ? to_string(*p.nextCursor) : "none") + ")"; }
+
+class OrderStore {
+public:
+    vector<int> orderIds = {1, 2, 3, 4, 5, 6, 7};             // order ids; higher = newer
+
+    // Cursor: "give me orders older than the last one I saw"
+    PagedResult getPage(optional<int> afterId, int limit) const {
+        vector<int> items;
+        for (int id : sortedNewestFirst()) if (!afterId || id < *afterId) items.push_back(id);
+        bool hasMore = (int)items.size() > limit;
+        if ((int)items.size() > limit) items.resize(limit);
+        return {items, hasMore ? optional<int>(items.back()) : nullopt};
+    }
+
+    // Offset: "skip N rows" (shown for comparison)
+    vector<int> getPageByOffset(int page, int size) const {
+        vector<int> all = sortedNewestFirst();
+        int from = min((int)all.size(), (page - 1) * size), to = min((int)all.size(), from + size);
+        return vector<int>(all.begin() + from, all.begin() + to);
+    }
+private:
+    vector<int> sortedNewestFirst() const { vector<int> v = orderIds; sort(v.begin(), v.end(), greater<int>()); return v; }
+};
+
+int main() {
+    OrderStore store;
+    PagedResult page1 = store.getPage(nullopt, 3);
+    cout << "Page 1: " << show(page1) << "\n";
+
+    store.orderIds.push_back(8);
+    cout << "-- new order 8 arrives --\n";
+
+    PagedResult page2 = store.getPage(page1.nextCursor, 3);
+    cout << "Cursor page 2: " << show(page2) << "\n";
+    cout << "Offset page 2: " << join(store.getPageByOffset(2, 3)) << "   <- 5 shown twice\n";
+    cout << "Cursor page 3: " << show(store.getPage(page2.nextCursor, 3)) << "\n";
+}
+```
+
+**Output**
+
+```text
+Page 1: 7, 6, 5 (next cursor: 5)
+-- new order 8 arrives --
+Cursor page 2: 4, 3, 2 (next cursor: 2)
+Offset page 2: 5, 4, 3   <- 5 shown twice
+Cursor page 3: 1 (next cursor: none)
+```
+
 > Remember: offset pagination for small, admin-style lists with page numbers; cursor pagination for feeds, infinite scroll and large tables.
 
 ## Idempotency keys
@@ -229,6 +431,187 @@ def pay(req: PaymentRequest, idempotency_key: str = Header(...)):
 - If the same key arrives with a **different** request body, reject it (`422`): it's a client bug.
 - Pass the key on to downstream providers too; Stripe and Razorpay accept idempotency keys.
 
+### Run it: the complete program
+
+`Main` plays a phone on a bad network: it sends the same payment twice with the same `Idempotency-Key` (the first response was lost). The server charges once and replays the saved response for the retry.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public record Response(int Status, string Body);
+
+public class PaymentGateway
+{
+    public int Charges;
+    public string Charge(decimal amount) { Charges++; return $"PAY-{Charges}"; }
+}
+
+public class PaymentsEndpoint(PaymentGateway gateway)
+{
+    private readonly Dictionary<string, Response> _saved = new();     // in production: a DB table, Key = primary key
+
+    public Response Post(decimal amount, string? idempotencyKey)
+    {
+        if (string.IsNullOrWhiteSpace(idempotencyKey)) return new Response(400, "Idempotency-Key header is required.");
+        if (_saved.TryGetValue(idempotencyKey, out var previous)) return previous with { Body = previous.Body + " (replayed, not charged again)" };
+
+        string paymentId = gateway.Charge(amount);                     // the real work
+        var response = new Response(201, paymentId);
+        _saved[idempotencyKey] = response;                             // save BEFORE answering
+        return response with { Body = paymentId + " (charged)" };
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var gateway = new PaymentGateway();
+        var api = new PaymentsEndpoint(gateway);
+
+        foreach (var key in new[] { "k1", "k1", "k2", null })
+        {
+            var r = api.Post(450, key);
+            Console.WriteLine($"POST /payments key={key ?? "(none)"} -> {r.Status} {r.Body}");
+        }
+        Console.WriteLine($"Gateway charges: {gateway.Charges}");
+    }
+}
+```
+
+```java
+import java.util.HashMap;
+import java.util.Map;
+
+class Response {
+    final int status; final String body;
+    Response(int status, String body) { this.status = status; this.body = body; }
+}
+
+class PaymentGateway {
+    int charges = 0;
+    String charge(double amount) { charges++; return "PAY-" + charges; }
+}
+
+class PaymentsEndpoint {
+    private final PaymentGateway gateway;
+    private final Map<String, Response> saved = new HashMap<>();      // in production: a DB table, key = primary key
+    PaymentsEndpoint(PaymentGateway gateway) { this.gateway = gateway; }
+
+    Response post(double amount, String idempotencyKey) {
+        if (idempotencyKey == null || idempotencyKey.isBlank()) return new Response(400, "Idempotency-Key header is required.");
+        Response previous = saved.get(idempotencyKey);
+        if (previous != null) return new Response(previous.status, previous.body + " (replayed, not charged again)");
+
+        String paymentId = gateway.charge(amount);                     // the real work
+        saved.put(idempotencyKey, new Response(201, paymentId));       // save BEFORE answering
+        return new Response(201, paymentId + " (charged)");
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        PaymentGateway gateway = new PaymentGateway();
+        PaymentsEndpoint api = new PaymentsEndpoint(gateway);
+
+        for (String key : new String[] { "k1", "k1", "k2", null }) {
+            Response r = api.post(450, key);
+            System.out.println("POST /payments key=" + (key == null ? "(none)" : key) + " -> " + r.status + " " + r.body);
+        }
+        System.out.println("Gateway charges: " + gateway.charges);
+    }
+}
+```
+
+```python
+class PaymentGateway:
+    def __init__(self):
+        self.charges = 0
+    def charge(self, amount):
+        self.charges += 1
+        return f"PAY-{self.charges}"
+
+class PaymentsEndpoint:
+    def __init__(self, gateway):
+        self.gateway = gateway
+        self._saved = {}                           # in production: a DB table, key = primary key
+
+    def post(self, amount, idempotency_key):
+        if not idempotency_key:
+            return 400, "Idempotency-Key header is required."
+        if idempotency_key in self._saved:
+            status, body = self._saved[idempotency_key]
+            return status, body + " (replayed, not charged again)"
+        payment_id = self.gateway.charge(amount)   # the real work
+        self._saved[idempotency_key] = (201, payment_id)   # save BEFORE answering
+        return 201, payment_id + " (charged)"
+
+
+if __name__ == "__main__":
+    gateway = PaymentGateway()
+    api = PaymentsEndpoint(gateway)
+    for key in ["k1", "k1", "k2", None]:
+        status, body = api.post(450, key)
+        print(f"POST /payments key={key or '(none)'} -> {status} {body}")
+    print(f"Gateway charges: {gateway.charges}")
+```
+
+```cpp
+#include <iostream>
+#include <map>
+#include <optional>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Response { int status; string body; };
+
+struct PaymentGateway {
+    int charges = 0;
+    string charge(double) { charges++; return "PAY-" + to_string(charges); }
+};
+
+class PaymentsEndpoint {
+public:
+    explicit PaymentsEndpoint(PaymentGateway& gateway) : gateway_(gateway) {}
+
+    Response post(double amount, const optional<string>& idempotencyKey) {
+        if (!idempotencyKey || idempotencyKey->empty()) return {400, "Idempotency-Key header is required."};
+        auto it = saved_.find(*idempotencyKey);
+        if (it != saved_.end()) return {it->second.status, it->second.body + " (replayed, not charged again)"};
+
+        string paymentId = gateway_.charge(amount);                   // the real work
+        saved_[*idempotencyKey] = {201, paymentId};                   // save BEFORE answering
+        return {201, paymentId + " (charged)"};
+    }
+private:
+    PaymentGateway& gateway_;
+    map<string, Response> saved_;                                    // in production: a DB table, key = primary key
+};
+
+int main() {
+    PaymentGateway gateway;
+    PaymentsEndpoint api(gateway);
+    vector<optional<string>> keys = {"k1", "k1", "k2", nullopt};
+    for (auto& key : keys) {
+        Response r = api.post(450, key);
+        cout << "POST /payments key=" << (key ? *key : "(none)") << " -> " << r.status << " " << r.body << "\n";
+    }
+    cout << "Gateway charges: " << gateway.charges << "\n";
+}
+```
+
+**Output**
+
+```text
+POST /payments key=k1 -> 201 PAY-1 (charged)
+POST /payments key=k1 -> 201 PAY-1 (replayed, not charged again)
+POST /payments key=k2 -> 201 PAY-2 (charged)
+POST /payments key=(none) -> 400 Idempotency-Key header is required.
+Gateway charges: 2
+```
+
 > Remember: client sends a unique key per operation; server stores key → result; repeats get the stored result.
 
 > **In real projects:** Payments (Stripe's `Idempotency-Key` header is the best-known example), order placement, money transfers, and any `POST` a mobile app may retry on a bad network.
@@ -269,6 +652,136 @@ app.MapPost("/otp", SendOtp).RequireRateLimiting("per-user");
 The *Case study: rate limiter* lesson builds a **distributed** rate limiter with Redis, needed when you have many API servers.
 
 **Tell clients what's going on:** return `429` with a `Retry-After` header, and optionally `RateLimit-Limit` / `RateLimit-Remaining` headers so well-behaved clients can slow down.
+
+### Run it: the complete program
+
+A token bucket written by hand: the bucket holds up to 5 tokens and refills 1 token per second. `Main` sends bursts of requests at different times (in seconds); a request that finds no token gets HTTP 429.
+
+```csharp
+using System;
+
+public class TokenBucket(int capacity, double refillPerSecond)
+{
+    private double _tokens = capacity;
+    private double _lastRefill;
+
+    public bool TryTake(double now)
+    {
+        _tokens = Math.Min(capacity, _tokens + (now - _lastRefill) * refillPerSecond);   // add what dripped in since last time
+        _lastRefill = now;
+        if (_tokens < 1) return false;                                                    // empty -> 429
+        _tokens -= 1;
+        return true;
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var bucket = new TokenBucket(capacity: 5, refillPerSecond: 1);
+
+        foreach (var (time, count) in new[] { (0.0, 7), (2.0, 3), (10.0, 6) })
+        {
+            int allowed = 0, rejected = 0;
+            for (int i = 0; i < count; i++)
+                if (bucket.TryTake(time)) allowed++; else rejected++;
+            Console.WriteLine($"t={time}: {count} requests -> {allowed} allowed, {rejected} rejected (429)");
+        }
+    }
+}
+```
+
+```java
+class TokenBucket {
+    private final int capacity; private final double refillPerSecond;
+    private double tokens, lastRefill = 0;
+    TokenBucket(int capacity, double refillPerSecond) { this.capacity = capacity; this.refillPerSecond = refillPerSecond; this.tokens = capacity; }
+
+    synchronized boolean tryTake(double now) {
+        tokens = Math.min(capacity, tokens + (now - lastRefill) * refillPerSecond);   // add what dripped in since last time
+        lastRefill = now;
+        if (tokens < 1) return false;                                                  // empty -> 429
+        tokens -= 1;
+        return true;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        TokenBucket bucket = new TokenBucket(5, 1);
+        int[][] bursts = { { 0, 7 }, { 2, 3 }, { 10, 6 } };               // { time, number of requests }
+        for (int[] b : bursts) {
+            int allowed = 0, rejected = 0;
+            for (int i = 0; i < b[1]; i++) if (bucket.tryTake(b[0])) allowed++; else rejected++;
+            System.out.println("t=" + b[0] + ": " + b[1] + " requests -> " + allowed + " allowed, " + rejected + " rejected (429)");
+        }
+    }
+}
+```
+
+```python
+class TokenBucket:
+    def __init__(self, capacity, refill_per_second):
+        self.capacity, self.refill_per_second = capacity, refill_per_second
+        self.tokens, self.last_refill = capacity, 0
+
+    def try_take(self, now):
+        # add what dripped in since last time, but never more than the bucket holds
+        self.tokens = min(self.capacity, self.tokens + (now - self.last_refill) * self.refill_per_second)
+        self.last_refill = now
+        if self.tokens < 1:
+            return False                           # empty -> 429
+        self.tokens -= 1
+        return True
+
+
+if __name__ == "__main__":
+    bucket = TokenBucket(capacity=5, refill_per_second=1)
+    for time, count in [(0, 7), (2, 3), (10, 6)]:
+        results = [bucket.try_take(time) for _ in range(count)]
+        allowed = sum(results)
+        print(f"t={time}: {count} requests -> {allowed} allowed, {count - allowed} rejected (429)")
+```
+
+```cpp
+#include <algorithm>
+#include <iostream>
+#include <vector>
+using namespace std;
+
+class TokenBucket {
+public:
+    TokenBucket(int capacity, double refillPerSecond) : capacity_(capacity), refill_(refillPerSecond), tokens_(capacity) {}
+    bool tryTake(double now) {
+        tokens_ = min((double)capacity_, tokens_ + (now - last_) * refill_);   // add what dripped in since last time
+        last_ = now;
+        if (tokens_ < 1) return false;                                       // empty -> 429
+        tokens_ -= 1;
+        return true;
+    }
+private:
+    int capacity_; double refill_, tokens_, last_ = 0;
+};
+
+int main() {
+    TokenBucket bucket(5, 1);
+    vector<pair<int, int>> bursts = {{0, 7}, {2, 3}, {10, 6}};               // {time, number of requests}
+    for (auto [time, count] : bursts) {
+        int allowed = 0, rejected = 0;
+        for (int i = 0; i < count; i++) (bucket.tryTake(time) ? allowed : rejected)++;
+        cout << "t=" << time << ": " << count << " requests -> " << allowed << " allowed, " << rejected << " rejected (429)\n";
+    }
+}
+```
+
+**Output**
+
+```text
+t=0: 7 requests -> 5 allowed, 2 rejected (429)
+t=2: 3 requests -> 2 allowed, 1 rejected (429)
+t=10: 6 requests -> 5 allowed, 1 rejected (429)
+```
 
 > Remember: token bucket = smooth limit with bursts (the usual choice); fixed window = simplest but bursty at the edges; return 429 + `Retry-After`.
 

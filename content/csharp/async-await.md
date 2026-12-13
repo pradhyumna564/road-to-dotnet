@@ -49,6 +49,62 @@ await SaveOrderAsync(order);
 | Composition | Manual | `await`, `WhenAll`, `WhenAny`, continuations, cancellation |
 | Use | Very rarely directly | Almost always |
 
+### Run it: the complete program
+
+`Main` is `async Task Main`, so it can `await`. It calls an async method that returns a value and one that doesn't. `Task.Delay` stands in for the network and database waits.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+public record Menu(int RestaurantId, List<string> Items);
+
+public class MenuService
+{
+    public async Task<Menu> GetMenuAsync(int restaurantId)            // caller gets Task<Menu>
+    {
+        await Task.Delay(100);                                        // "HTTP call": waits without blocking a thread
+        return new Menu(restaurantId, new List<string> { "Dosa", "Idli" });   // the method "returns Menu"
+    }
+}
+
+public class OrderRepository
+{
+    public List<string> Saved { get; } = new();
+    public async Task SaveOrderAsync(string order)                    // Task: no value, just "done"
+    {
+        await Task.Delay(50);                                         // "database write"
+        Saved.Add(order);
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var menus = new MenuService();
+        var repo = new OrderRepository();
+
+        Task<Menu> pending = menus.GetMenuAsync(42);                  // started; not finished yet
+        Console.WriteLine($"task completed right away? {pending.IsCompleted}");
+        Menu menu = await pending;                                    // unwrap Task<Menu> -> Menu
+        Console.WriteLine($"menu {menu.RestaurantId}: {string.Join(", ", menu.Items)}");
+
+        await repo.SaveOrderAsync("1 x Dosa");
+        Console.WriteLine($"saved orders: {repo.Saved.Count}");
+    }
+}
+```
+
+**Output**
+
+```text
+task completed right away? False
+menu 42: Dosa, Idli
+saved orders: 1
+```
+
 > Remember: a Task is a promise of a result, not a thread. I/O-bound tasks don't hold a thread while waiting.
 
 ## What await actually does
@@ -75,6 +131,45 @@ public async Task<decimal> GetOrderTotalAsync(int orderId)
 **Exceptions:** if the awaited task failed, `await` **re-throws** its exception, so a normal `try/catch` around `await` works.
 
 > **Watch out:** `await` on an already-completed task just continues synchronously, with no pause.
+
+### Run it: the complete program
+
+`Main` starts the async method but doesn't await it straight away, so you can see the order things happen in: the method runs until its first `await`, hands control back to the caller, then resumes when the "database" answers.
+
+```csharp
+using System;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    static async Task<decimal> GetOrderTotalAsync(int orderId)
+    {
+        Console.WriteLine("1. GetOrderTotalAsync starts (synchronously, on the caller's thread)");
+        await Task.Delay(200);                                   // "query sent": method pauses, thread released
+        Console.WriteLine("4. resumed after the database answered");
+        return 640m;
+    }
+
+    public static async Task Main()
+    {
+        Task<decimal> totalTask = GetOrderTotalAsync(7);        // runs until its first await, then returns
+        Console.WriteLine("2. Main got a Task back and keeps going");
+        Console.WriteLine("3. Main does other work while the query runs");
+        decimal total = await totalTask;                         // now Main waits (without blocking a thread)
+        Console.WriteLine($"5. total = {total:0.00}");
+    }
+}
+```
+
+**Output**
+
+```text
+1. GetOrderTotalAsync starts (synchronously, on the caller's thread)
+2. Main got a Task back and keeps going
+3. Main does other work while the query runs
+4. resumed after the database answered
+5. total = 640.00
+```
 
 > Remember: await = pause the method (not the thread), return to the caller, resume when the result is ready.
 
@@ -125,6 +220,71 @@ await Parallel.ForEachAsync(customerIds, new ParallelOptions { MaxDegreeOfParall
 
 > **Watch out:** **don't** run several queries on the **same EF Core `DbContext`** at the same time with `WhenAll`; a `DbContext` isn't thread-safe. Await them one by one, or use separate contexts.
 
+### Run it: the complete program
+
+`Main` builds the restaurant page twice, first awaiting the three calls one by one and then starting all three and using `WhenAll`. It also shows `WhenAny` and `WaitAsync` as timeouts. The timings are printed as checks rather than exact numbers, because real times vary a little from run to run.
+
+```csharp
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading.Tasks;
+
+public static class Clients
+{
+    public static async Task<string> GetMenuAsync(int id)    { await Task.Delay(300); return "menu"; }
+    public static async Task<string> GetReviewsAsync(int id) { await Task.Delay(200); return "reviews"; }
+    public static async Task<int> GetEtaAsync(int id)        { await Task.Delay(250); return 25; }
+    public static async Task<decimal> GetPriceAsync(int itemId) { await Task.Delay(100); return itemId * 10m; }
+    public static async Task<string> GetCityAsync()          { await Task.Delay(3000); return "Pune"; }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var sw = Stopwatch.StartNew();
+        var menu = await Clients.GetMenuAsync(1);                // one after another: ~750 ms
+        var reviews = await Clients.GetReviewsAsync(1);
+        var eta = await Clients.GetEtaAsync(1);
+        Console.WriteLine($"sequential: {menu}, {reviews}, {eta} min - took at least 700 ms? {sw.ElapsedMilliseconds >= 700}");
+
+        sw.Restart();
+        var menuTask = Clients.GetMenuAsync(1);                  // all three started now
+        var reviewsTask = Clients.GetReviewsAsync(1);
+        var etaTask = Clients.GetEtaAsync(1);
+        await Task.WhenAll(menuTask, reviewsTask, etaTask);
+        Console.WriteLine($"concurrent: {menuTask.Result}, {reviewsTask.Result}, {etaTask.Result} min - under 600 ms? {sw.ElapsedMilliseconds < 600}");
+
+        decimal[] prices = await Task.WhenAll(new[] { 1, 2, 3 }.Select(Clients.GetPriceAsync));
+        Console.WriteLine($"prices: {string.Join(", ", prices)}");
+
+        var lookup = Clients.GetCityAsync();
+        var timeout = Task.Delay(500);
+        Console.WriteLine(await Task.WhenAny(lookup, timeout) == timeout ? "WhenAny: city lookup too slow, using 'Unknown city'" : await lookup);
+
+        try
+        {
+            await Clients.GetCityAsync().WaitAsync(TimeSpan.FromMilliseconds(500));
+        }
+        catch (TimeoutException)
+        {
+            Console.WriteLine("WaitAsync: TimeoutException after 500 ms");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+sequential: menu, reviews, 25 min - took at least 700 ms? True
+concurrent: menu, reviews, 25 min - under 600 ms? True
+prices: 10, 20, 30
+WhenAny: city lookup too slow, using 'Unknown city'
+WaitAsync: TimeoutException after 500 ms
+```
+
 > Remember: start independent tasks first, then `await Task.WhenAll`; use `WhenAny`/`WaitAsync` for timeouts; cap concurrency for large batches.
 
 ## CancellationToken
@@ -167,6 +327,89 @@ linked.CancelAfter(TimeSpan.FromSeconds(5));
 ```
 
 **Conventions:** `CancellationToken` is the **last** parameter, often `= default`; pass it to every async call; cancellation shows up as `OperationCanceledException` (or `TaskCanceledException`), which is normal, so don't log it as an error.
+
+### Run it: the complete program
+
+`Main` plays the caller three times: a search that finishes, a report cancelled by a 500 ms timeout, and a search cancelled when the "client disconnects", through a linked token.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class SearchService
+{
+    public async Task<List<string>> SearchAsync(string q, CancellationToken ct)
+    {
+        var results = new List<string>();
+        foreach (var name in new[] { $"{q} House", $"{q} Corner", $"{q} Express" })
+        {
+            ct.ThrowIfCancellationRequested();               // check between steps
+            await Task.Delay(100, ct);                       // pass the token down to every async call
+            results.Add(name);
+        }
+        return results;
+    }
+}
+
+public class ReportService
+{
+    public async Task GenerateAsync(CancellationToken ct)
+    {
+        for (int page = 1; page <= 10; page++)
+        {
+            await Task.Delay(200, ct);
+            Console.WriteLine($"  report page {page} done");
+        }
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var search = new SearchService();
+        var found = await search.SearchAsync("Dosa", CancellationToken.None);
+        Console.WriteLine($"search finished: {string.Join(", ", found)}");
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(500));   // a timeout
+        try
+        {
+            await new ReportService().GenerateAsync(cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine("report took too long, cancelled");
+        }
+
+        using var request = new CancellationTokenSource();                            // "the HTTP request"
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(request.Token);
+        linked.CancelAfter(TimeSpan.FromSeconds(5));                                   // OR a 5 s limit
+        var running = search.SearchAsync("Biryani", linked.Token);
+        await Task.Delay(150);
+        request.Cancel();                                                              // client disconnected
+        try
+        {
+            await running;
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine($"search cancelled: client disconnected? {request.IsCancellationRequested}");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+search finished: Dosa House, Dosa Corner, Dosa Express
+  report page 1 done
+  report page 2 done
+report took too long, cancelled
+search cancelled: client disconnected? True
+```
 
 > Remember: accept a `CancellationToken`, pass it everywhere, and treat `OperationCanceledException` as normal.
 
@@ -226,6 +469,60 @@ public ValueTask<Menu> GetMenuAsync(int id)
 
 **Use `Task` by default**; reach for `ValueTask` only in hot paths where profiling shows allocations matter (it's used throughout ASP.NET Core and `HybridCache` internals).
 
+### Run it: the complete program
+
+`Main` asks for the same menu three times. The first call is a real (slow) load; the next two come from the cache, finish immediately and allocate no `Task`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+public class MenuCache
+{
+    private readonly Dictionary<int, string> _cache = new();
+    public int Loads { get; private set; }
+
+    public ValueTask<string> GetMenuAsync(int id)
+    {
+        if (_cache.TryGetValue(id, out var menu))
+            return ValueTask.FromResult(menu);               // hit: already complete, no allocation
+        return new ValueTask<string>(LoadAndCacheAsync(id)); // miss: wrap a real Task
+    }
+
+    private async Task<string> LoadAndCacheAsync(int id)
+    {
+        await Task.Delay(100);
+        Loads++;
+        return _cache[id] = $"menu {id}";
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var cache = new MenuCache();
+        for (int call = 1; call <= 3; call++)
+        {
+            ValueTask<string> vt = cache.GetMenuAsync(7);
+            bool instant = vt.IsCompleted;                   // read the ValueTask once, then await it once
+            Console.WriteLine($"call {call}: {await vt} (completed immediately? {instant})");
+        }
+        Console.WriteLine($"real loads: {cache.Loads}");
+    }
+}
+```
+
+**Output**
+
+```text
+call 1: menu 7 (completed immediately? False)
+call 2: menu 7 (completed immediately? True)
+call 3: menu 7 (completed immediately? True)
+real loads: 1
+```
+
 > Remember: ValueTask = avoid allocations when results are often already available; consume it exactly once.
 
 ## async void, and why to avoid it
@@ -252,6 +549,55 @@ foreach (var o in orders) await SendReceiptAsync(o);
 
 **Background work in ASP.NET Core:** don't fire-and-forget from a request. Put work on a queue processed by a `BackgroundService`, or use a message broker; otherwise it can be lost or crash the app.
 
+### Run it: the complete program
+
+`Main` sends receipts the wrong way (`List.ForEach` with an async lambda, which is secretly `async void`) and the right way (`foreach` with `await`). Count how many receipts were sent at the moment each version "finishes".
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class ReceiptService
+{
+    public int Sent;                                         // updated from many continuations at once
+    public async Task SendReceiptAsync(int orderId)
+    {
+        await Task.Delay(100);                               // "email server"
+        Interlocked.Increment(ref Sent);                     // Sent++ would race when receipts finish together
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var orders = new List<int> { 1, 2, 3 };
+
+        var wrong = new ReceiptService();
+        orders.ForEach(async o => await wrong.SendReceiptAsync(o));   // Action<int> -> async void: nobody waits
+        Console.WriteLine($"ForEach(async ...) returned; receipts sent so far: {wrong.Sent}");
+
+        var right = new ReceiptService();
+        foreach (var o in orders) await right.SendReceiptAsync(o);    // each one awaited
+        Console.WriteLine($"foreach + await returned; receipts sent: {right.Sent}");
+
+        var parallel = new ReceiptService();
+        await Task.WhenAll(orders.ConvertAll(parallel.SendReceiptAsync));   // concurrent AND awaited
+        Console.WriteLine($"Task.WhenAll returned; receipts sent: {parallel.Sent}");
+    }
+}
+```
+
+**Output**
+
+```text
+ForEach(async ...) returned; receipts sent so far: 0
+foreach + await returned; receipts sent: 3
+Task.WhenAll returned; receipts sent: 3
+```
+
 > Remember: return `Task`, not `void`. `async void` only for UI event handlers.
 
 ## Async streams: IAsyncEnumerable
@@ -270,6 +616,77 @@ await foreach (var order in StreamOrdersAsync(today, ct))
 
 // ASP.NET Core streams IAsyncEnumerable results to the client as JSON
 app.MapGet("/orders/export", (OrderService s, CancellationToken ct) => s.StreamOrdersAsync(DateOnly.FromDateTime(DateTime.Today), ct));
+```
+
+### Run it: the complete program
+
+`Main` plays the CSV exporter: it receives each order as soon as the "database" produces it, instead of waiting for the whole list, and stops early through the cancellation token.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using System.Threading.Tasks;
+
+public record Order(int Id, decimal Total);
+
+public class OrderService
+{
+    public async IAsyncEnumerable<Order> StreamOrdersAsync([EnumeratorCancellation] CancellationToken ct = default)
+    {
+        for (int id = 1; id <= 5; id++)
+        {
+            await Task.Delay(50, ct);                        // "read the next row"
+            Console.WriteLine($"  db: read order {id}");
+            yield return new Order(id, id * 100m);           // handed out immediately
+        }
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var service = new OrderService();
+        await foreach (var order in service.StreamOrdersAsync())
+            Console.WriteLine($"export: {order.Id},{order.Total:0.00}");   // runs between reads
+
+        using var cts = new CancellationTokenSource();
+        try
+        {
+            await foreach (var order in service.StreamOrdersAsync(cts.Token))
+            {
+                Console.WriteLine($"preview: order {order.Id}");
+                if (order.Id == 2) cts.Cancel();             // e.g. the user closed the page
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            Console.WriteLine("stream stopped early");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+  db: read order 1
+export: 1,100.00
+  db: read order 2
+export: 2,200.00
+  db: read order 3
+export: 3,300.00
+  db: read order 4
+export: 4,400.00
+  db: read order 5
+export: 5,500.00
+  db: read order 1
+preview: order 1
+  db: read order 2
+preview: order 2
+stream stopped early
 ```
 
 > Remember: `IAsyncEnumerable<T>` + `await foreach` = async `yield return`, for streaming results.

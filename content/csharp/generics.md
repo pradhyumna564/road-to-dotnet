@@ -31,6 +31,53 @@ var ratings = new List<int> { 5, 4, 5 };    // ints stored directly — no boxin
 2. **No casting:** you get the right type back.
 3. **Performance:** value types (`int`, `decimal`, structs) are stored directly, without boxing.
 
+### Run it: the complete program
+
+`Main` runs the old `ArrayList` way (a wrong item slips in and crashes at run time) next to `List<MenuItem>`, where the same mistake can't even compile.
+
+```csharp
+using System;
+using System.Collections;
+using System.Collections.Generic;
+
+public record MenuItem(string Name, decimal Price);
+
+public static class Program
+{
+    public static void Main()
+    {
+        var oldCart = new ArrayList();
+        oldCart.Add(new MenuItem("Biryani", 249m));
+        oldCart.Add("oops, a string");                       // compiles fine...
+        try
+        {
+            foreach (MenuItem item in oldCart) Console.WriteLine($"old cart: {item.Name}");
+        }
+        catch (InvalidCastException)
+        {
+            Console.WriteLine("old cart: InvalidCastException at run time");
+        }
+
+        var cart = new List<MenuItem> { new("Biryani", 249m), new("Naan", 40m) };
+        // cart.Add("oops");                                 // compile error: caught before running
+        foreach (var item in cart) Console.WriteLine($"new cart: {item.Name} {item.Price:0.00}");   // no casts
+
+        var ratings = new List<int> { 5, 4, 5 };             // ints stored directly, no boxing
+        Console.WriteLine($"ratings count {ratings.Count}");
+    }
+}
+```
+
+**Output**
+
+```text
+old cart: Biryani
+old cart: InvalidCastException at run time
+new cart: Biryani 249.00
+new cart: Naan 40.00
+ratings count 3
+```
+
 > Remember: generics = write once, use with any type, with compile-time safety and no boxing.
 
 ## Generic classes and methods
@@ -105,6 +152,95 @@ Utils.Swap(ref x, ref y);                                // T inferred as int
 
 **`default(T)` / `default`:** the "empty" value for any type: `null` for reference types, `0` for numbers, `false` for `bool`.
 
+### Run it: the complete program
+
+`Main` uses each generic type with more than one type argument: `Result<T>` for an order and a price, the cache for menus and ETAs, and `MaxBy`/`Swap` with the type inferred.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public record MenuItem(string Name, decimal Price);
+
+public class Result<T>
+{
+    public bool IsSuccess { get; }
+    public T? Value { get; }
+    public string? Error { get; }
+    private Result(bool ok, T? value, string? error) => (IsSuccess, Value, Error) = (ok, value, error);
+    public static Result<T> Ok(T value) => new(true, value, null);
+    public static Result<T> Fail(string error) => new(false, default, error);
+    public override string ToString() => IsSuccess ? $"Ok({Value})" : $"Fail({Error})";
+}
+
+public class SimpleCache<TKey, TValue> where TKey : notnull
+{
+    private readonly Dictionary<TKey, (TValue Value, DateTime Expires)> _items = new();
+    public void Set(TKey key, TValue value, TimeSpan ttl) => _items[key] = (value, DateTime.UtcNow + ttl);
+    public bool TryGet(TKey key, out TValue? value)
+    {
+        if (_items.TryGetValue(key, out var entry) && entry.Expires > DateTime.UtcNow)
+        {
+            value = entry.Value;
+            return true;
+        }
+        value = default;
+        return false;
+    }
+}
+
+public static class Utils
+{
+    public static T MaxBy<T>(IEnumerable<T> items, Func<T, decimal> selector)
+    {
+        T best = default!;
+        decimal bestValue = decimal.MinValue;
+        foreach (var item in items)
+        {
+            var v = selector(item);
+            if (v > bestValue) (best, bestValue) = (item, v);
+        }
+        return best;
+    }
+    public static void Swap<T>(ref T a, ref T b) => (a, b) = (b, a);
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        Result<string> placed = Result<string>.Ok("order A-1001");
+        Result<decimal> price = Result<decimal>.Fail("Restaurant closed");
+        Console.WriteLine($"{placed} | {price}");
+
+        var menuCache = new SimpleCache<int, List<MenuItem>>();
+        var etaCache = new SimpleCache<string, TimeSpan>();
+        menuCache.Set(7, new List<MenuItem> { new("Dosa", 90m) }, TimeSpan.FromMinutes(5));
+        etaCache.Set("order-1", TimeSpan.FromMinutes(25), TimeSpan.Zero);       // expires immediately
+        Console.WriteLine($"menu 7 cached? {menuCache.TryGet(7, out var menu)} ({menu?.Count} item)");
+        Console.WriteLine($"eta cached? {etaCache.TryGet("order-1", out _)} (expired)");
+
+        var items = new[] { new MenuItem("Naan", 40m), new MenuItem("Thali", 320m), new MenuItem("Lassi", 60m) };
+        Console.WriteLine($"priciest: {Utils.MaxBy(items, i => i.Price).Name}");   // T = MenuItem
+        int x = 1, y = 2;
+        Utils.Swap(ref x, ref y);                                                   // T = int
+        string a = "left", b = "right";
+        Utils.Swap(ref a, ref b);                                                   // T = string
+        Console.WriteLine($"x={x} y={y} a={a} b={b}");
+    }
+}
+```
+
+**Output**
+
+```text
+Ok(order A-1001) | Fail(Restaurant closed)
+menu 7 cached? True (1 item)
+eta cached? False (expired)
+priciest: Thali
+x=2 y=1 a=right b=left
+```
+
 > Remember: `class Name<T>` for generic types, `Method<T>(...)` for generic methods; the compiler usually infers `T`.
 
 > **In real projects:** `List<T>`, `Dictionary<TKey,TValue>`, `Task<T>`, `ILogger<T>`, `DbSet<T>`, `IRepository<T>`, `Result<T>` wrappers, and `IOptions<T>` for configuration.
@@ -167,6 +303,65 @@ Sum(new[] { 1, 2, 3 });                 // int: 6
 Sum(new[] { 249.5m, 40m });             // decimal: 289.5
 ```
 
+### Run it: the complete program
+
+`Main` calls each constrained method with types that satisfy the constraint. The commented lines are the calls the compiler rejects because a type doesn't meet it.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+
+public interface IEntity { int Id { get; } }
+public record Restaurant(int Id, string Name) : IEntity;
+
+public class InMemoryRepository<T> where T : class, IEntity
+{
+    private readonly Dictionary<int, T> _items = new();
+    public void Add(T entity) => _items[entity.Id] = entity;         // .Id is allowed thanks to the constraint
+    public T? Find(int id) => _items.GetValueOrDefault(id);
+}
+
+public class Settings { public int Retries { get; set; } = 3; }
+
+public static class Program
+{
+    public static T CreateDefault<T>() where T : new() => new T();
+
+    public static T Clamp<T>(T value, T min, T max) where T : IComparable<T> =>
+        value.CompareTo(min) < 0 ? min : value.CompareTo(max) > 0 ? max : value;
+
+    public static T Sum<T>(IEnumerable<T> values) where T : INumber<T>
+    {
+        T total = T.Zero;
+        foreach (var v in values) total += v;
+        return total;
+    }
+
+    public static void Main()
+    {
+        var repo = new InMemoryRepository<Restaurant>();
+        repo.Add(new Restaurant(1, "Spice Garden"));
+        Console.WriteLine($"Find(1) = {repo.Find(1)?.Name}, Find(9) = {repo.Find(9)?.Name ?? "null"}");
+        // new InMemoryRepository<string>();          // compile error: string doesn't implement IEntity
+
+        Console.WriteLine($"CreateDefault<Settings>().Retries = {CreateDefault<Settings>().Retries}");
+        Console.WriteLine($"Clamp(15, 1, 10) = {Clamp(15, 1, 10)}, Clamp(\"m\", \"a\", \"f\") = {Clamp("m", "a", "f")}");
+        Console.WriteLine($"Sum ints = {Sum(new[] { 1, 2, 3 })}, Sum decimals = {Sum(new[] { 249.5m, 40m })}");
+        // Sum(new[] { "a", "b" });                   // compile error: string is not an INumber<string>
+    }
+}
+```
+
+**Output**
+
+```text
+Find(1) = Spice Garden, Find(9) = null
+CreateDefault<Settings>().Retries = 3
+Clamp(15, 1, 10) = 10, Clamp("m", "a", "f") = f
+Sum ints = 6, Sum decimals = 289.5
+```
+
 > Remember: constraints are promises about `T` that unlock members you can use. Add only the constraints you need.
 
 ## Covariance and contravariance (in and out)
@@ -203,6 +398,60 @@ public interface IValidator<in T>        { bool IsValid(T item); }              
 ```
 
 **Variant in .NET:** `IEnumerable<out T>`, `IReadOnlyList<out T>`, `IQueryable<out T>`, `Func<out TResult>`, `Func<in T, out TResult>`, `Action<in T>`, `IComparer<in T>`, `IEqualityComparer<in T>`. Classes like `List<T>` are always **invariant**.
+
+### Run it: the complete program
+
+`Main` shows the two allowed conversions (a list of gold customers read as customers, a customer greeter used as a gold-customer greeter) and the custom `out`/`in` interfaces doing the same.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+class Customer { public string Name { get; init; } = ""; }
+class GoldCustomer : Customer { }
+
+interface IReadRepository<out T> { IEnumerable<T> All(); }          // only gives T out
+interface IValidator<in T> { bool IsValid(T item); }                 // only takes T in
+
+class GoldRepository : IReadRepository<GoldCustomer>
+{
+    public IEnumerable<GoldCustomer> All() => new[] { new GoldCustomer { Name = "Rahul" }, new GoldCustomer { Name = "Meera" } };
+}
+
+class NameValidator : IValidator<Customer>
+{
+    public bool IsValid(Customer c) => c.Name.Length > 0;
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        IEnumerable<GoldCustomer> golds = new List<GoldCustomer> { new() { Name = "Rahul" } };
+        IEnumerable<Customer> everyone = golds;                       // covariance: read-only, safe
+        Console.WriteLine($"everyone: {string.Join(", ", everyone.Select(c => c.Name))}");
+
+        Action<Customer> greet = c => Console.WriteLine($"Hi {c.Name}");
+        Action<GoldCustomer> greetGold = greet;                       // contravariance: greet handles any customer
+        greetGold(new GoldCustomer { Name = "Meera" });
+
+        IReadRepository<Customer> repo = new GoldRepository();        // out T
+        IValidator<GoldCustomer> validator = new NameValidator();     // in T
+        Console.WriteLine($"repo has {repo.All().Count()} customers, all valid? {repo.All().OfType<GoldCustomer>().All(validator.IsValid)}");
+
+        // List<Customer> customers = new List<GoldCustomer>();       // compile error: List<T> is invariant
+    }
+}
+```
+
+**Output**
+
+```text
+everyone: Rahul
+Hi Meera
+repo has 2 customers, all valid? True
+```
 
 > Remember: `out` = only returned = covariant (child → parent allowed). `in` = only accepted = contravariant (parent → child allowed). Only interfaces and delegates can be variant.
 
@@ -241,6 +490,53 @@ items.Sort(new ByNameComparer());     // by name (IComparer)
 **Accept the smallest interface, return the most useful one:** a method that only loops should take `IEnumerable<T>`; a method returning data often returns `IReadOnlyList<T>` so callers can index and count but not modify.
 
 > **Watch out:** generic type parameters on **static** members: `MyClass<int>` and `MyClass<string>` are separate types at run time, each with its **own** static fields.
+### Run it: the complete program
+
+`Main` sorts the same menu twice: once by its natural order (`IComparable<T>`, price) and once by an order the caller picks (`IComparer<T>`, name).
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public class MenuItem(string name, decimal price) : IComparable<MenuItem>
+{
+    public string Name { get; } = name;
+    public decimal Price { get; } = price;
+    public int CompareTo(MenuItem? other) => Price.CompareTo(other?.Price);    // natural order: price
+    public override string ToString() => $"{Name} {Price:0}";
+}
+
+public class ByNameComparer : IComparer<MenuItem>
+{
+    public int Compare(MenuItem? x, MenuItem? y) => string.Compare(x?.Name, y?.Name, StringComparison.OrdinalIgnoreCase);
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var items = new List<MenuItem> { new("thali", 320m), new("Biryani", 249m), new("naan", 40m), new("Dosa", 90m) };
+
+        items.Sort();                                  // uses IComparable<MenuItem>
+        Console.WriteLine($"by price: {string.Join(", ", items)}");
+
+        items.Sort(new ByNameComparer());              // uses the IComparer the caller passed
+        Console.WriteLine($"by name:  {string.Join(", ", items)}");
+
+        Console.WriteLine($"cheapest via Min(): {items.Min()}");   // LINQ uses IComparable too
+    }
+}
+```
+
+**Output**
+
+```text
+by price: naan 40, Dosa 90, Biryani 249, thali 320
+by name:  Biryani 249, Dosa 90, naan 40, thali 320
+cheapest via Min(): naan 40
+```
+
 
 ## Interview answers
 **Why generics instead of object?**

@@ -20,6 +20,38 @@ Console.WriteLine(name);            // "SPICE GARDEN"
 
 **`string` is a reference type that behaves like a value:** it lives on the heap, but `==` compares the **text**, and since you can't modify it, sharing it is harmless.
 
+### Run it: the complete program
+
+`Main` calls string methods without keeping their results, then keeps them. Every "change" is really a new string object.
+
+```csharp
+using System;
+
+public static class Program
+{
+    public static void Main()
+    {
+        string name = "spice garden";
+        name.ToUpper();                                   // result thrown away
+        name.Replace("spice", "masala");                  // also thrown away
+        Console.WriteLine($"after calls without assigning: {name}");
+
+        string original = name;
+        name = name.ToUpper();                            // keep the new string
+        Console.WriteLine($"after name = name.ToUpper(): {name}");
+        Console.WriteLine($"original still: {original}; same object? {ReferenceEquals(original, name)}");
+    }
+}
+```
+
+**Output**
+
+```text
+after calls without assigning: spice garden
+after name = name.ToUpper(): SPICE GARDEN
+original still: spice garden; same object? False
+```
+
 > Remember: string methods return a **new** string; assign the result or it's lost.
 
 ## String interning
@@ -38,6 +70,38 @@ Console.WriteLine(ReferenceEquals(a, d));      // True
 ```
 
 You rarely need `string.Intern` yourself. The practical lesson: **always compare strings with `==` or `Equals`** (text), never by reference.
+### Run it: the complete program
+
+`Main` compares string literals, a string built at run time, and the interned copy of that string.
+
+```csharp
+using System;
+
+public static class Program
+{
+    public static void Main()
+    {
+        string a = "biryani";
+        string b = "biryani";
+        Console.WriteLine($"two literals, same object? {ReferenceEquals(a, b)}");
+
+        string c = new string("biryani".ToCharArray());  // built at run time
+        Console.WriteLine($"run-time string, same object? {ReferenceEquals(a, c)}; same text? {a == c}");
+
+        string d = string.Intern(c);
+        Console.WriteLine($"string.Intern(c), same object as the literal? {ReferenceEquals(a, d)}");
+    }
+}
+```
+
+**Output**
+
+```text
+two literals, same object? True
+run-time string, same object? False; same text? True
+string.Intern(c), same object as the literal? True
+```
+
 
 ## Building strings: + vs StringBuilder
 **The problem:** because strings are immutable, building one in a loop with `+` creates a **new string every iteration**, copying everything built so far. For 10,000 items that's 10,000 strings and about 50 million characters copied: O(n²) work.
@@ -71,6 +135,52 @@ string ids = string.Join(", ", orders.Select(o => o.Id));
 
 > **Watch out:** don't overuse `StringBuilder`. For 2–5 pieces, `$"{a} {b}"` is just as fast and far more readable.
 
+### Run it: the complete program
+
+`Main` builds the same 2,000-line CSV with `+=` and with `StringBuilder`, checks the two results are identical, and compares how much memory each one allocated.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+
+public record Order(int Id, decimal Total);
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Enumerable.Range(1, 2000).Select(i => new Order(i, i * 10m)).ToList();
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        string report = "";
+        foreach (var order in orders)
+            report += $"{order.Id},{order.Total}\n";              // a new, longer string every time
+        long plusBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        before = GC.GetAllocatedBytesForCurrentThread();
+        var sb = new StringBuilder(capacity: orders.Count * 12);
+        foreach (var order in orders)
+            sb.Append(order.Id).Append(',').Append(order.Total).Append('\n');
+        string csv = sb.ToString();
+        long sbBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Console.WriteLine($"same text? {report == csv}; {csv.Length} characters, first line '{csv[..csv.IndexOf('\n')]}'");
+        Console.WriteLine($"+= allocated more than 20x what StringBuilder did? {plusBytes > 20 * sbBytes}");
+        Console.WriteLine($"string.Join: {string.Join(", ", orders.Take(5).Select(o => o.Id))}");
+    }
+}
+```
+
+**Output**
+
+```text
+same text? True; 19786 characters, first line '1,10'
++= allocated more than 20x what StringBuilder did? True
+string.Join: 1, 2, 3, 4, 5
+```
+
 > Remember: `+` in a loop = O(n²) copying; use `StringBuilder` or `string.Join`.
 
 > **In real projects:** generating CSV exports, emails or reports line by line; building log messages; code generators.
@@ -102,6 +212,56 @@ string json = $$"""
 
 > **Watch out:** `{total:C}` uses the **current culture**. On a server in the US it prints `$1,249.50`. For fixed formats, pass a culture: `total.ToString("C", new CultureInfo("en-IN"))`.
 
+### Run it: the complete program
+
+`Main` prints the same values with each format specifier. Its first line switches to the invariant culture so you get exactly this output on any machine; your own machine's culture may change separators and month names.
+
+```csharp
+using System;
+using System.Globalization;
+
+public static class Program
+{
+    public static void Main()
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;   // same output everywhere
+
+        decimal total = 1249.5m;
+        DateTime placedAt = new(2026, 12, 11, 19, 45, 0);
+        int eta = 8;
+
+        Console.WriteLine($"Total: Rs. {total:N2}");
+        Console.WriteLine($"Placed: {placedAt:dd MMM yyyy, HH:mm}");
+        Console.WriteLine($"Rating: {4.66666:F1}");
+        Console.WriteLine($"Order #{42:D6}");
+        Console.WriteLine($"|{"Biryani",-12}|{"Rs.249",8}|");
+        Console.WriteLine($"ETA: {(eta <= 10 ? "soon" : $"{eta} min")}");
+
+        string path = @"C:\exports\orders.csv";
+        string json = $$"""
+            { "orderId": {{42}}, "status": "Paid" }
+            """;
+        Console.WriteLine(path);
+        Console.WriteLine(json);
+        Console.WriteLine($"Share: {0.256:P1}");
+    }
+}
+```
+
+**Output**
+
+```text
+Total: Rs. 1,249.50
+Placed: 11 Dec 2026, 19:45
+Rating: 4.7
+Order #000042
+|Biryani     |  Rs.249|
+ETA: soon
+C:\exports\orders.csv
+{ "orderId": 42, "status": "Paid" }
+Share: 25.6 %
+```
+
 > Remember: `$"{value:format}"`; `@` for backslashes; `"""` raw strings for JSON and multi-line text.
 
 ## Comparing strings and culture
@@ -132,6 +292,43 @@ Console.WriteLine(stock["PANEER"]);                      // 5
 
 > **Watch out:** `StartsWith`, `EndsWith`, `IndexOf` and `CompareTo` with a string argument use **culture-sensitive** rules by default. Pass `StringComparison.Ordinal` explicitly in non-UI code.
 
+### Run it: the complete program
+
+`Main` compares two spellings of the same dish name in four ways, and looks up stock in a case-insensitive dictionary.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class Program
+{
+    public static void Main()
+    {
+        string a = "BIRYANI", b = "biryani";
+        Console.WriteLine($"a == b: {a == b}");
+        Console.WriteLine($"string.Equals(a, b, OrdinalIgnoreCase): {string.Equals(a, b, StringComparison.OrdinalIgnoreCase)}");
+        Console.WriteLine($"a.Equals(b, OrdinalIgnoreCase): {a.Equals(b, StringComparison.OrdinalIgnoreCase)}");
+        Console.WriteLine($"a.ToLower() == b.ToLower(): {a.ToLower() == b.ToLower()} (works, but makes two new strings)");
+
+        var stock = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        stock["Paneer"] = 5;
+        Console.WriteLine($"stock[\"PANEER\"] = {stock["PANEER"]}");
+        Console.WriteLine($"\"apple\".CompareTo(\"Banana\") < 0? {string.Compare("apple", "Banana", StringComparison.OrdinalIgnoreCase) < 0} (sort order, ignoring case)");
+    }
+}
+```
+
+**Output**
+
+```text
+a == b: False
+string.Equals(a, b, OrdinalIgnoreCase): True
+a.Equals(b, OrdinalIgnoreCase): True
+a.ToLower() == b.ToLower(): True (works, but makes two new strings)
+stock["PANEER"] = 5
+"apple".CompareTo("Banana") < 0? True (sort order, ignoring case)
+```
+
 > Remember: `OrdinalIgnoreCase` for most code comparisons; culture-aware only for sorting text users see.
 
 ## Useful string methods
@@ -149,6 +346,46 @@ string.IsNullOrWhiteSpace(input)               // the right check for "is there 
 "7".PadLeft(3, '0')                            // "007"
 string.Join(" | ", new[] { "Veg", "Spicy" })   // "Veg | Spicy"
 ```
+### Run it: the complete program
+
+`Main` cleans up a messy dish list typed by a restaurant owner, using each method from the table. Brackets show exactly where each string starts and ends.
+
+```csharp
+using System;
+
+public static class Program
+{
+    public static void Main()
+    {
+        string input = "  Paneer Tikka, Dal Makhani ,Naan  ";
+        Console.WriteLine($"Trim: [{input.Trim()}]");
+        var dishes = input.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        Console.WriteLine($"Split + TrimEntries: [{string.Join("] [", dishes)}]");
+
+        string dish = "Paneer Tikka";
+        Console.WriteLine($"Contains(\"tikka\", OrdinalIgnoreCase): {dish.Contains("tikka", StringComparison.OrdinalIgnoreCase)}");
+        Console.WriteLine($"Replace: {dish.Replace("Tikka", "Butter Masala")}");
+        Console.WriteLine($"Substring(0, 6): {dish.Substring(0, 6)}, [..6]: {dish[..6]}, IndexOf(' '): {dish.IndexOf(' ')}");
+        Console.WriteLine($"IsNullOrWhiteSpace(\"   \"): {string.IsNullOrWhiteSpace("   ")}, PadLeft: {"7".PadLeft(3, '0')}");
+        Console.WriteLine($"StartsWith(\"Pan\"): {dish.StartsWith("Pan")}, ToUpperInvariant: {dish.ToUpperInvariant()}");
+        Console.WriteLine(string.Join(" | ", new[] { "Veg", "Spicy" }));
+    }
+}
+```
+
+**Output**
+
+```text
+Trim: [Paneer Tikka, Dal Makhani ,Naan]
+Split + TrimEntries: [Paneer Tikka] [Dal Makhani] [Naan]
+Contains("tikka", OrdinalIgnoreCase): True
+Replace: Paneer Butter Masala
+Substring(0, 6): Paneer, [..6]: Paneer, IndexOf(' '): 6
+IsNullOrWhiteSpace("   "): True, PadLeft: 007
+StartsWith("Pan"): True, ToUpperInvariant: PANEER TIKKA
+Veg | Spicy
+```
+
 
 ## Spans: parsing without allocating
 **In plain words:** `Substring` and `Split` create **new strings** every time. **`ReadOnlySpan<char>`** is a lightweight **view** into part of an existing string, with no copying and no allocation. It's useful when you process a lot of text (parsing logs, CSV files, protocol messages).
@@ -174,6 +411,52 @@ static int CountFields(ReadOnlySpan<char> line)
 ```
 
 **Limits:** a `Span<T>` is a `ref struct`: it can only live on the stack, so it can't be stored in a class field, captured in a lambda, or used across an `await`. Use `Memory<T>` for those cases (see *Memory and garbage collection*).
+
+### Run it: the complete program
+
+`Main` parses order codes and counts CSV fields with spans, then shows that 1,000 parses allocated nothing on the heap.
+
+```csharp
+using System;
+
+public static class Program
+{
+    static int ParseOrderNumber(string code)
+    {
+        ReadOnlySpan<char> span = code.AsSpan();
+        int lastDash = span.LastIndexOf('-');
+        return int.Parse(span[(lastDash + 1)..]);       // no substring created
+    }
+
+    static int CountFields(ReadOnlySpan<char> line)
+    {
+        int count = 1;
+        foreach (char c in line) if (c == ',') count++;
+        return count;
+    }
+
+    public static void Main()
+    {
+        Console.WriteLine($"ParseOrderNumber(\"ORD-2026-000042\") = {ParseOrderNumber("ORD-2026-000042")}");
+        Console.WriteLine($"CountFields(\"42,Priya,Pune,,640.00\") = {CountFields("42,Priya,Pune,,640.00")}");
+
+        ParseOrderNumber("ORD-2026-000001");             // warm up
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int sum = 0;
+        for (int i = 0; i < 1000; i++) sum += ParseOrderNumber("ORD-2026-000042");
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"1000 parses: sum {sum}, heap bytes allocated {bytes}");
+    }
+}
+```
+
+**Output**
+
+```text
+ParseOrderNumber("ORD-2026-000042") = 42
+CountFields("42,Priya,Pune,,640.00") = 5
+1000 parses: sum 42000, heap bytes allocated 0
+```
 
 > Remember: spans are slices of existing memory: zero-copy parsing for hot paths. Don't use them everywhere; regular strings are fine for normal code.
 

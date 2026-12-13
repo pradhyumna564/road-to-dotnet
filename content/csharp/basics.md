@@ -51,6 +51,45 @@ namespace QuickBite
 - Only **one** file per project may have top-level statements.
 - `args` is still available in top-level code.
 
+### Run it: the complete program
+
+This is the "old style" layout written out in full: two namespaces and a `Program` class whose `Main` is the entry point. The .NET runtime calls `Main` when you start the program.
+
+```csharp
+using System;
+using QuickBite.Menu;                                   // bring the namespace into scope
+
+namespace QuickBite.Menu
+{
+    public class MenuService
+    {
+        public string Special() => "Paneer Butter Masala";
+    }
+}
+
+namespace QuickBite
+{
+    public static class Program
+    {
+        public static void Main(string[] args)          // the runtime calls this first
+        {
+            var menu = new MenuService();
+            Console.WriteLine($"Today's special: {menu.Special()}");
+            Console.WriteLine($"MenuService lives in namespace {typeof(MenuService).Namespace}");
+            Console.WriteLine($"command-line arguments received: {args.Length}");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+Today's special: Paneer Butter Masala
+MenuService lives in namespace QuickBite.Menu
+command-line arguments received: 0
+```
+
 > Remember: namespaces group types and avoid name clashes; top-level statements are just a hidden `Main`.
 
 > **In real projects:** Every new ASP.NET Core app's `Program.cs` uses top-level statements (`var builder = WebApplication.CreateBuilder(args); ...`), and teams use file-scoped namespaces matching the folder structure.
@@ -109,6 +148,54 @@ public class DeliveryRules
 
 > **Real life:** `const` is printed on the product box ("Weight: 500 g"). `readonly` is the delivery date stamped when the parcel is packed: decided at packing time, then never changed.
 
+### Run it: the complete program
+
+`Main` checks what `var` inferred, shows why money uses `decimal` and not `double`, and reads the three kinds of "fixed" values from `DeliveryRules`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public class DeliveryRules
+{
+    public const int MaxItemsPerOrder = 50;                      // compile-time constant
+    public readonly TimeSpan CutoffTime;                         // fixed after the constructor
+    public static readonly DateTime StartedAt = DateTime.UtcNow; // computed once at run time
+
+    public DeliveryRules(TimeSpan cutoff) => CutoffTime = cutoff;
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var total = 0m;
+        var items = new List<string>();
+        Console.WriteLine($"var total = 0m -> {total.GetType().Name}; var items -> List<{items.GetType().GetGenericArguments()[0].Name}>");
+
+        double d = 0.1 + 0.2;
+        decimal m = 0.1m + 0.2m;
+        Console.WriteLine($"double 0.1 + 0.2 = {d} (== 0.3? {d == 0.3}); decimal 0.1 + 0.2 = {m} (== 0.3? {m == 0.3m})");
+        Console.WriteLine($"int range: {int.MinValue} to {int.MaxValue}");
+
+        var rules = new DeliveryRules(new TimeSpan(22, 0, 0));
+        var firstRead = DeliveryRules.StartedAt;
+        var secondRead = DeliveryRules.StartedAt;
+        Console.WriteLine($"MaxItemsPerOrder {DeliveryRules.MaxItemsPerOrder}, cutoff {rules.CutoffTime}, StartedAt same on every read? {firstRead == secondRead}");
+        // rules.CutoffTime = TimeSpan.Zero;                     // compile error: readonly
+    }
+}
+```
+
+**Output**
+
+```text
+var total = 0m -> Decimal; var items -> List<String>
+double 0.1 + 0.2 = 0.30000000000000004 (== 0.3? False); decimal 0.1 + 0.2 = 0.3 (== 0.3? True)
+int range: -2147483648 to 2147483647
+MaxItemsPerOrder 50, cutoff 22:00:00, StartedAt same on every read? True
+```
+
 > Remember: `var` is still strongly typed; `decimal` for money; `const` for true constants (like π), `readonly` for values fixed after construction.
 
 ## Operators and casting
@@ -148,6 +235,57 @@ checked { int x = int.MaxValue; x++; }  // throws OverflowException instead of s
 ```
 
 > **Watch out:** integer overflow is **silent** by default: `int.MaxValue + 1` becomes `-2147483648`. Use `long`, or `checked`, for money and counters that can grow.
+
+### Run it: the complete program
+
+`Main` runs each conversion and prints the result, including the two classic surprises: integer division and a cast that cuts off decimals instead of rounding.
+
+```csharp
+using System;
+
+public static class Program
+{
+    public static void Main()
+    {
+        int qty = 3;
+        long big = qty;                                       // implicit: always safe
+        double avg = 7 / 2;                                   // integer division first
+        double avg2 = 7 / 2.0;
+        Console.WriteLine($"long big = {big}; 7 / 2 = {avg}; 7 / 2.0 = {avg2}");
+
+        double rating = 4.7;
+        Console.WriteLine($"(int)4.7 = {(int)rating}; Math.Round(4.7) = {(int)Math.Round(rating)}");
+
+        string userInput = "abc";
+        bool ok = int.TryParse(userInput, out int value);
+        Console.WriteLine($"int.Parse(\"42\") = {int.Parse("42")}; TryParse(\"abc\") = {ok}, value = {value}");
+
+        object o = 42;
+        try { string s1 = (string)o; }
+        catch (InvalidCastException) { Console.WriteLine("(string)o -> InvalidCastException"); }
+        string? s2 = o as string;
+        Console.WriteLine($"o as string -> {(s2 is null ? "null" : s2)}; o is int n -> {(o is int n ? $"true, n = {n}" : "false")}");
+
+        int x = int.MaxValue;
+        int wrapped = unchecked(x + 1);
+        Console.WriteLine($"unchecked int.MaxValue + 1 = {wrapped}");
+        try { checked { x++; } }
+        catch (OverflowException) { Console.WriteLine("checked int.MaxValue + 1 -> OverflowException"); }
+    }
+}
+```
+
+**Output**
+
+```text
+long big = 3; 7 / 2 = 3; 7 / 2.0 = 3.5
+(int)4.7 = 4; Math.Round(4.7) = 5
+int.Parse("42") = 42; TryParse("abc") = False, value = 0
+(string)o -> InvalidCastException
+o as string -> null; o is int n -> true, n = 42
+unchecked int.MaxValue + 1 = -2147483648
+checked int.MaxValue + 1 -> OverflowException
+```
 
 > Remember: `TryParse` for user input; `is` patterns for safe casting; integer division truncates.
 
@@ -195,6 +333,91 @@ string message = order.Status switch
 
 > **Watch out:** you can't add or remove items from a `List<T>` while `foreach`-ing over it (you get `InvalidOperationException: Collection was modified`). Loop over a copy, use `RemoveAll`, or loop backwards with `for`.
 
+### Run it: the complete program
+
+`Main` sends three orders through the `if` chain, the `switch` statement and the `switch` expression, then runs each kind of loop once.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public enum OrderStatus { Placed, Paid, OutForDelivery, Delivered }
+public record Order(int Id, decimal Total, bool IsGoldCustomer, OrderStatus Status);
+
+public static class Program
+{
+    static decimal DeliveryFee(Order order)
+    {
+        if (order.Total >= 500m) return 0m;
+        else if (order.IsGoldCustomer) return 20m;
+        else return 40m;
+    }
+
+    static void Notify(Order order)
+    {
+        switch (order.Status)
+        {
+            case OrderStatus.Placed:
+            case OrderStatus.Paid:
+                Console.WriteLine($"  order {order.Id}: Preparing your food");
+                break;
+            case OrderStatus.OutForDelivery:
+                Console.WriteLine($"  order {order.Id}: On the way!");
+                break;
+            default:
+                Console.WriteLine($"  order {order.Id}: (no notification)");
+                break;
+        }
+    }
+
+    static string Message(OrderStatus status) => status switch
+    {
+        OrderStatus.Placed or OrderStatus.Paid => "Preparing your food",
+        OrderStatus.OutForDelivery => "On the way!",
+        OrderStatus.Delivered => "Enjoy your meal",
+        _ => "Unknown status"
+    };
+
+    public static void Main()
+    {
+        Order[] orders = { new(1, 650m, false, OrderStatus.Paid), new(2, 300m, true, OrderStatus.OutForDelivery), new(3, 300m, false, OrderStatus.Delivered) };
+        foreach (var o in orders) Console.WriteLine($"order {o.Id}: fee {DeliveryFee(o)}, message '{Message(o.Status)}'");
+        Console.WriteLine("switch statement:");
+        foreach (var o in orders) Notify(o);
+
+        var steps = new List<string>();
+        for (int i = 1; i <= 3; i++) steps.Add($"for {i}");
+        Console.WriteLine(string.Join("  ", steps));
+        int minutes = 0;
+        while (minutes < 30) minutes += 10;
+        int tries = 0;
+        do { tries++; } while (tries < 0);                       // a do-while body runs at least once
+        Console.WriteLine($"while ended at {minutes} min; do-while ran {tries} time");
+        foreach (var o in orders)
+        {
+            if (o.Total < 500m) continue;                         // skip
+            Console.WriteLine($"first big order: {o.Id}");
+            break;                                                // stop the loop
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+order 1: fee 0, message 'Preparing your food'
+order 2: fee 20, message 'On the way!'
+order 3: fee 40, message 'Enjoy your meal'
+switch statement:
+  order 1: Preparing your food
+  order 2: On the way!
+  order 3: (no notification)
+for 1  for 2  for 3
+while ended at 30 min; do-while ran 1 time
+first big order: 1
+```
+
 > Remember: prefer switch **expressions** for mapping values; `foreach` for collections.
 
 ## Methods, parameters and overloading
@@ -234,6 +457,67 @@ public void Notify(Customer customer, string text, Channel channel) { /* specifi
 
 **Local functions** are methods inside a method; useful for helpers only that method needs.
 
+### Run it: the complete program
+
+`Main` calls the calculator with default, named and `params` arguments, then calls `Notify` three ways; the compiler picks the overload from the arguments.
+
+```csharp
+using System;
+using System.Linq;
+
+public enum Channel { Sms, Push, Email }
+public record Customer(string Name);
+
+public class PriceCalculator
+{
+    public decimal Total(decimal subtotal, decimal discountPercent = 0, bool includeTax = true)
+    {
+        var afterDiscount = subtotal * (1 - discountPercent / 100);
+        return includeTax ? afterDiscount * 1.05m : afterDiscount;
+    }
+
+    public decimal Tax(decimal amount) => amount * 0.05m;
+    public decimal Sum(params decimal[] amounts) => amounts.Sum();
+}
+
+public class Notifier
+{
+    public void Notify(string phone, string text) => Console.WriteLine($"  SMS to {phone}: {text}");
+    public void Notify(Customer customer, string text) => Console.WriteLine($"  push to {customer.Name}: {text}");
+    public void Notify(Customer customer, string text, Channel channel) => Console.WriteLine($"  {channel} to {customer.Name}: {text}");
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var calc = new PriceCalculator();
+        Console.WriteLine($"Total(500) = {calc.Total(500m):0.00}");
+        Console.WriteLine($"Total(500, includeTax: false) = {calc.Total(500m, includeTax: false):0.00}");
+        Console.WriteLine($"Total(500, 10) = {calc.Total(500m, 10):0.00}");
+        Console.WriteLine($"Tax(200) = {calc.Tax(200m):0.00}, Sum(120, 80, 45.5) = {calc.Sum(120m, 80m, 45.5m)}");
+
+        var n = new Notifier();
+        var priya = new Customer("Priya");
+        n.Notify("98xxxxxx10", "OTP 4821");
+        n.Notify(priya, "Order placed");
+        n.Notify(priya, "Invoice attached", Channel.Email);
+    }
+}
+```
+
+**Output**
+
+```text
+Total(500) = 525.00
+Total(500, includeTax: false) = 500.00
+Total(500, 10) = 472.50
+Tax(200) = 10.00, Sum(120, 80, 45.5) = 245.5
+  SMS to 98xxxxxx10: OTP 4821
+  push to Priya: Order placed
+  Email to Priya: Invoice attached
+```
+
 > Remember: overloading = same name, different parameters, chosen at compile time (not the same as overriding, which is about inheritance).
 
 ## Arrays and strings, briefly
@@ -253,6 +537,47 @@ Array.Sort(ratings);
 ```
 
 Need a size that changes? Use `List<T>` (see *Collections*). **Strings** have their own lesson (*Strings*): immutable, use `StringBuilder` for building in loops, compare with `StringComparison`.
+
+### Run it: the complete program
+
+`Main` indexes, slices and sorts an array of ratings, then fills a 2-D seat grid and a jagged array.
+
+```csharp
+using System;
+
+public static class Program
+{
+    public static void Main()
+    {
+        int[] ratings = { 5, 4, 4, 3, 5 };
+        Console.WriteLine($"ratings[0] = {ratings[0]}, Length = {ratings.Length}, ratings[^1] = {ratings[^1]}");
+        int[] firstThree = ratings[0..3];
+        Console.WriteLine($"ratings[0..3] = [{string.Join(", ", firstThree)}]");
+        Array.Sort(ratings);
+        Console.WriteLine($"sorted = [{string.Join(", ", ratings)}]");
+
+        int[,] grid = new int[3, 4];
+        grid[1, 2] = 1;
+        Console.WriteLine($"grid is {grid.GetLength(0)} x {grid.GetLength(1)}, grid[1, 2] = {grid[1, 2]}, grid[0, 0] = {grid[0, 0]}");
+
+        int[][] jagged = { new[] { 1 }, new[] { 2, 3 } };
+        Console.WriteLine($"jagged rows have {jagged[0].Length} and {jagged[1].Length} items");
+        try { Console.WriteLine(ratings[5]); }
+        catch (IndexOutOfRangeException) { Console.WriteLine("ratings[5] -> IndexOutOfRangeException (valid indexes are 0-4)"); }
+    }
+}
+```
+
+**Output**
+
+```text
+ratings[0] = 5, Length = 5, ratings[^1] = 5
+ratings[0..3] = [5, 4, 4]
+sorted = [3, 4, 4, 5, 5]
+grid is 3 x 4, grid[1, 2] = 1, grid[0, 0] = 0
+jagged rows have 1 and 2 items
+ratings[5] -> IndexOutOfRangeException (valid indexes are 0-4)
+```
 
 > Remember: arrays are fixed-size; `^1` is the last element; use `List<T>` when the size changes.
 

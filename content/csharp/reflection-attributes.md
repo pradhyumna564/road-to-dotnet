@@ -64,6 +64,78 @@ var handlers = typeof(Program).Assembly.GetTypes()
 foreach (var h in handlers) builder.Services.AddScoped(typeof(IOrderHandler), h);
 ```
 
+### Run it: the complete program
+
+`Main` inspects types, then does the things frameworks do with reflection: creates an object from a type name (as if it came from configuration), sets a property and calls a method by name, and finds every handler class to "register".
+
+```csharp
+using System;
+using System.Linq;
+using System.Reflection;
+
+namespace QuickBite
+{
+    public interface IPaymentGateway { string Charge(decimal amount); }
+    public abstract class PaymentMethod { }
+    public class UpiPayment : PaymentMethod, IPaymentGateway { public string Charge(decimal amount) => $"UPI charged {amount}"; }
+
+    public class Order
+    {
+        public int Id { get; set; }
+        public string Status { get; set; } = "Draft";
+        public decimal Total { get; set; }
+        public void Place() => Status = "Placed";
+    }
+
+    public interface IOrderHandler { }
+    public class SmsHandler : IOrderHandler { }
+    public class EmailHandler : IOrderHandler { }
+    public abstract class BaseHandler : IOrderHandler { }
+
+    public static class Program
+    {
+        public static void Main()
+        {
+            Type t1 = typeof(Order);
+            object payment = new UpiPayment();
+            Type t2 = payment.GetType();                                       // the real run-time type
+            Console.WriteLine($"{t1.Name} | {t1.FullName} | {t2.Name} extends {t2.BaseType?.Name} | is a class? {t2.IsClass} | implements IPaymentGateway? {typeof(IPaymentGateway).IsAssignableFrom(t2)}");
+            Console.WriteLine($"Order properties: {string.Join(", ", t1.GetProperties().Select(p => $"{p.Name}: {p.PropertyType.Name}"))}");
+
+            string configValue = "QuickBite.UpiPayment";                       // e.g. from appsettings.json
+            var gatewayType = Type.GetType(configValue)!;
+            var gateway = (IPaymentGateway)Activator.CreateInstance(gatewayType)!;
+            Console.WriteLine($"created from config: {gateway.Charge(640m)}");
+
+            var order = new Order { Id = 7 };
+            PropertyInfo statusProp = t1.GetProperty("Status")!;
+            Console.WriteLine($"Status read by name: {statusProp.GetValue(order)}");
+            t1.GetMethod("Place")!.Invoke(order, null);
+            Console.WriteLine($"after Invoke(\"Place\"): {order.Status}");
+            statusProp.SetValue(order, "Paid");
+            Console.WriteLine($"after SetValue: {order.Status}");
+
+            var handlers = typeof(Program).Assembly.GetTypes()
+                .Where(t => t is { IsClass: true, IsAbstract: false } && typeof(IOrderHandler).IsAssignableFrom(t))
+                .Select(t => t.Name).Order();
+            Console.WriteLine($"handlers to register: {string.Join(", ", handlers)}");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+Order | QuickBite.Order | UpiPayment extends PaymentMethod | is a class? True | implements IPaymentGateway? True
+Order properties: Id: Int32, Status: String, Total: Decimal
+created from config: UPI charged 640
+Status read by name: Draft
+after Invoke("Place"): Placed
+after SetValue: Paid
+handlers to register: EmailHandler, SmsHandler
+```
+
 > Remember: `typeof(T)` (compile time) and `obj.GetType()` (run time) give you a `Type`; from it you can list and use members dynamically.
 
 ## Attributes: labels on your code
@@ -112,6 +184,74 @@ public class Restaurant
 ```
 
 **Syntax notes:** the `Attribute` suffix is optional (`[Required]` = `[RequiredAttribute]`); attributes can take constructor arguments and named properties (`[Range(1, 20, ErrorMessage = "...")]`); several can be stacked or combined (`[Required, StringLength(100)]`); targets can be explicit (`[return: NotNull]`, `[assembly: InternalsVisibleTo("Tests")]`).
+
+### Run it: the complete program
+
+`Main` plays the framework: it runs the built-in DataAnnotations validator on a bad request (which is what ASP.NET Core model validation does) and reads the JSON and `Obsolete` attributes back with reflection.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Reflection;
+using System.Text.Json.Serialization;
+
+public class CreateOrderRequest
+{
+    [Required]
+    [StringLength(100)]
+    public string CustomerName { get; set; } = "";
+
+    [Range(1, 20)]
+    public int Quantity { get; set; }
+
+    [JsonPropertyName("restaurant_id")]
+    public int RestaurantId { get; set; }
+
+    [JsonIgnore]
+    public string? InternalNote { get; set; }
+}
+
+public class OrdersApi
+{
+    [Obsolete("Use Create instead.")]
+    public void CreateOld() { }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var request = new CreateOrderRequest { CustomerName = "", Quantity = 50, RestaurantId = 7 };
+        var errors = new List<ValidationResult>();
+        bool valid = Validator.TryValidateObject(request, new ValidationContext(request), errors, validateAllProperties: true);
+        Console.WriteLine($"valid? {valid}");
+        foreach (var e in errors) Console.WriteLine($"  {e.ErrorMessage}");
+
+        foreach (var p in typeof(CreateOrderRequest).GetProperties())
+        {
+            var jsonName = p.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name;
+            bool ignored = p.GetCustomAttribute<JsonIgnoreAttribute>() is not null;
+            if (jsonName is not null || ignored) Console.WriteLine($"{p.Name}: {(ignored ? "left out of JSON" : $"sent as \"{jsonName}\"")}");
+        }
+
+        var obsolete = typeof(OrdersApi).GetMethod("CreateOld")!.GetCustomAttribute<ObsoleteAttribute>();
+        Console.WriteLine($"CreateOld is obsolete: {obsolete?.Message}");
+    }
+}
+```
+
+**Output**
+
+```text
+valid? False
+  The CustomerName field is required.
+  The field Quantity must be between 1 and 20.
+RestaurantId: sent as "restaurant_id"
+InternalNote: left out of JSON
+CreateOld is obsolete: Use Create instead.
+```
 
 > Remember: attributes are metadata labels; frameworks and the compiler read them to change behaviour.
 
@@ -169,6 +309,79 @@ public sealed class IndianMobileAttribute : ValidationAttribute
 public record SignupRequest([property: IndianMobile] string Phone);
 ```
 
+### Run it: the complete program
+
+`Main` logs a customer through `SafeLogger`, which reads the custom `[Sensitive]` attribute to mask values, and then validates phone numbers with the custom `[IndianMobile]` validation attribute.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using System.Reflection;
+
+[AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
+public sealed class SensitiveAttribute(string mask = "****") : Attribute
+{
+    public string Mask { get; } = mask;
+}
+
+public class Customer
+{
+    public string Name { get; set; } = "";
+    [Sensitive] public string Phone { get; set; } = "";
+    [Sensitive("[hidden]")] public string? Email { get; set; }
+}
+
+public static class SafeLogger
+{
+    public static string Describe(object obj) =>
+        string.Join(", ", obj.GetType().GetProperties().Select(p =>
+        {
+            var sensitive = p.GetCustomAttribute<SensitiveAttribute>();
+            var value = sensitive is null ? p.GetValue(obj) : sensitive.Mask;
+            return $"{p.Name}={value}";
+        }));
+}
+
+public sealed class IndianMobileAttribute : ValidationAttribute
+{
+    protected override ValidationResult? IsValid(object? value, ValidationContext ctx) =>
+        value is string s && s.Length == 10 && s.All(char.IsDigit) && s[0] >= '6'
+            ? ValidationResult.Success
+            : new ValidationResult("Enter a valid 10-digit Indian mobile number.");
+}
+
+public class SignupRequest
+{
+    [IndianMobile] public string Phone { get; set; } = "";
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        Console.WriteLine(SafeLogger.Describe(new Customer { Name = "Priya", Phone = "9876543210", Email = "p@x.com" }));
+
+        foreach (var phone in new[] { "9876543210", "12345" })
+        {
+            var req = new SignupRequest { Phone = phone };
+            var errors = new List<ValidationResult>();
+            bool ok = Validator.TryValidateObject(req, new ValidationContext(req), errors, true);
+            Console.WriteLine($"{phone}: {(ok ? "valid" : errors[0].ErrorMessage)}");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+Name=Priya, Phone=****, Email=[hidden]
+9876543210: valid
+12345: Enter a valid 10-digit Indian mobile number.
+```
+
 > Remember: custom attribute = class deriving from `Attribute`; read it with `GetCustomAttribute<T>()`; frameworks give you hooks (validation, filters) that use them.
 
 ## The cost of reflection, and source generators
@@ -214,6 +427,71 @@ public static partial class Log
 ```
 
 Other examples: ASP.NET Core's minimal API **Request Delegate Generator** and configuration binding generator (enabled for Native AOT), Mapperly (object mapping), and the community `[GenerateAutomaticInterface]`-style generators.
+
+### Run it: the complete program
+
+`Main` reads a property a million times directly and through reflection to show the cost, then uses two source generators: JSON serialization code and a regex, both written at compile time, so no reflection happens at run time.
+
+```csharp
+using System;
+using System.Diagnostics;
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+
+public class Order
+{
+    public int Id { get; set; }
+    public string Status { get; set; } = "";
+    public decimal Total { get; set; }
+}
+
+[JsonSerializable(typeof(Order))]
+internal partial class AppJsonContext : JsonSerializerContext { }   // serializer code generated at build time
+
+public static partial class Patterns
+{
+    [GeneratedRegex(@"^ORD-\d{6}$")]
+    public static partial Regex OrderCode();
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var order = new Order { Id = 42, Status = "Paid", Total = 640m };
+        PropertyInfo prop = typeof(Order).GetProperty(nameof(Order.Total))!;
+
+        var sw = Stopwatch.StartNew();
+        decimal direct = 0;
+        for (int i = 0; i < 1_000_000; i++) direct += order.Total;
+        long directMs = sw.ElapsedTicks;
+
+        sw.Restart();
+        decimal viaReflection = 0;
+        for (int i = 0; i < 1_000_000; i++) viaReflection += (decimal)prop.GetValue(order)!;   // also boxes every time
+        long reflectionMs = sw.ElapsedTicks;
+        Console.WriteLine($"same result? {direct == viaReflection}; reflection slower? {reflectionMs > directMs}");
+
+        string json = JsonSerializer.Serialize(order, AppJsonContext.Default.Order);
+        Console.WriteLine($"source-generated JSON: {json}");
+        var back = JsonSerializer.Deserialize(json, AppJsonContext.Default.Order)!;
+        Console.WriteLine($"round trip: order {back.Id} is {back.Status}");
+
+        Console.WriteLine($"ORD-000042 valid? {Patterns.OrderCode().IsMatch("ORD-000042")}, ORD-42 valid? {Patterns.OrderCode().IsMatch("ORD-42")}");
+    }
+}
+```
+
+**Output**
+
+```text
+same result? True; reflection slower? True
+source-generated JSON: {"Id":42,"Status":"Paid","Total":640}
+round trip: order 42 is Paid
+ORD-000042 valid? True, ORD-42 valid? False
+```
 
 > Remember: reflection = flexible but slower and AOT-unfriendly; source generators = the same convenience, generated at compile time.
 

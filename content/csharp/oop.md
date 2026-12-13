@@ -62,6 +62,87 @@ public class MenuService(IMenuRepository repo)                 // primary constr
 
 **The constructor's job is to guarantee a valid object.** If an `Order` must always have a customer, require it in the constructor; then no code can ever create an order without one.
 
+### Run it: the complete program
+
+`Main` creates three restaurant objects with three different constructors (normal, chained and target-typed `new`), uses them, and shows the constructor rejecting an invalid name.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public class MenuItem
+{
+    public string Name { get; init; } = "";
+    public decimal Price { get; init; }
+
+    public MenuItem() { }
+    public MenuItem(string name, decimal price) { Name = name; Price = price; }
+}
+
+public class Restaurant
+{
+    private readonly List<MenuItem> _menu = new();        // field: private data
+
+    public int Id { get; }
+    public string Name { get; private set; }
+    public bool IsOpen { get; private set; }
+    public int MenuCount => _menu.Count;
+
+    public Restaurant(int id, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Name is required.", nameof(name));
+        Id = id;
+        Name = name;
+        Console.WriteLine($"  constructor ran for #{id} {name}");
+    }
+
+    public Restaurant(string name) : this(0, name) { }      // chains to the constructor above
+
+    public void Open() => IsOpen = true;
+    public void AddToMenu(MenuItem item) => _menu.Add(item);
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var spiceGarden = new Restaurant(1, "Spice Garden");               // object 1
+        var dosaPlaza = new Restaurant(2, "Dosa Plaza");                   // object 2: its own data
+        var popUp = new Restaurant("Pop-up Stall");                        // chained constructor -> Id 0
+
+        spiceGarden.Open();
+        spiceGarden.AddToMenu(new MenuItem("Paneer Tikka", 249m));         // constructor
+        spiceGarden.AddToMenu(new MenuItem { Name = "Naan", Price = 40m }); // object initializer
+        MenuItem lassi = new("Lassi", 60m);                                // target-typed new
+        dosaPlaza.AddToMenu(lassi);
+
+        Console.WriteLine($"{spiceGarden.Name}: open={spiceGarden.IsOpen}, items={spiceGarden.MenuCount}");
+        Console.WriteLine($"{dosaPlaza.Name}: open={dosaPlaza.IsOpen}, items={dosaPlaza.MenuCount}");
+        Console.WriteLine($"{popUp.Name}: id={popUp.Id}");
+        try
+        {
+            new Restaurant(3, " ");
+        }
+        catch (ArgumentException e)
+        {
+            Console.WriteLine($"Rejected: {e.Message}");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+  constructor ran for #1 Spice Garden
+  constructor ran for #2 Dosa Plaza
+  constructor ran for #0 Pop-up Stall
+Spice Garden: open=True, items=2
+Dosa Plaza: open=False, items=1
+Pop-up Stall: id=0
+Rejected: Name is required. (Parameter 'name')
+```
+
 > Remember: class = blueprint, object = instance. Constructors make objects valid from birth.
 
 ## Access modifiers (encapsulation in practice)
@@ -112,6 +193,83 @@ public class Order
 }
 ```
 
+### Run it: the complete program
+
+`Main` plays a customer using the cart in every wrong way. The encapsulated `Order` refuses each invalid action, and the lines that would break its rules directly (`order.Total = 0`) don't even compile.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public enum OrderStatus { Draft, Placed }
+public record MenuItem(string Name, decimal Price);
+public record OrderLine(string Name, decimal Price, int Qty);
+
+public class Order
+{
+    private readonly List<OrderLine> _lines = new();
+    public IReadOnlyList<OrderLine> Lines => _lines;                 // read-only view
+    public decimal Total => _lines.Sum(l => l.Price * l.Qty);        // always calculated, never set
+    public OrderStatus Status { get; private set; } = OrderStatus.Draft;
+
+    public void AddItem(MenuItem item, int qty)
+    {
+        if (Status != OrderStatus.Draft) throw new InvalidOperationException("Order already placed.");
+        if (qty is < 1 or > 20) throw new ArgumentOutOfRangeException(nameof(qty), "Quantity must be 1-20.");
+        _lines.Add(new OrderLine(item.Name, item.Price, qty));
+    }
+
+    public void Place()
+    {
+        if (_lines.Count == 0) throw new InvalidOperationException("Cart is empty.");
+        Status = OrderStatus.Placed;
+    }
+}
+
+public static class Program
+{
+    static void Try(string action, Action a)
+    {
+        try
+        {
+            a();
+            Console.WriteLine($"{action}: ok");
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine($"{action}: {e.GetType().Name} - {e.Message.Split(" (")[0]}");
+        }
+    }
+
+    public static void Main()
+    {
+        var order = new Order();
+        var biryani = new MenuItem("Biryani", 280m);
+
+        Try("Place empty order", () => order.Place());
+        Try("Add 2 biryani", () => order.AddItem(biryani, 2));
+        Try("Add 50 biryani", () => order.AddItem(biryani, 50));
+        Try("Place order", () => order.Place());
+        Try("Add after placing", () => order.AddItem(biryani, 1));
+        // order.Total = 0;                    // compile error: Total has no setter
+        // order.Status = OrderStatus.Draft;   // compile error: the setter is private
+        Console.WriteLine($"Status {order.Status}, lines {order.Lines.Count}, total {order.Total:0.00}");
+    }
+}
+```
+
+**Output**
+
+```text
+Place empty order: InvalidOperationException - Cart is empty.
+Add 2 biryani: ok
+Add 50 biryani: ArgumentOutOfRangeException - Quantity must be 1-20.
+Place order: ok
+Add after placing: InvalidOperationException - Order already placed.
+Status Placed, lines 1, total 560.00
+```
+
 > Remember: keep fields private, expose only what callers need, and let methods enforce the rules.
 
 ## Properties
@@ -145,6 +303,70 @@ public class MenuItem
 
     public void ChangePrice(decimal newPrice) => Price = newPrice > 0 ? newPrice : throw new ArgumentException("Price must be positive.");
 }
+```
+
+### Run it: the complete program
+
+`Main` creates a menu item using each kind of property: settable, private set, `init`, `required`, computed and validated. The commented lines are the ones the compiler refuses.
+
+```csharp
+using System;
+
+public class MenuItem
+{
+    public string Name { get; set; } = "";                   // auto-property
+    public decimal Price { get; private set; }               // read-only from outside
+    public int RestaurantId { get; init; }                   // settable only while creating
+    public required string Category { get; init; }           // must be set when creating (C# 11)
+    public bool IsExpensive => Price > 500m;                 // computed every time it's read
+
+    private int _spiceLevel;
+    public int SpiceLevel                                    // full property with validation
+    {
+        get => _spiceLevel;
+        set => _spiceLevel = value is >= 0 and <= 5
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), "Spice level is 0-5.");
+    }
+
+    public void ChangePrice(decimal newPrice) =>
+        Price = newPrice > 0 ? newPrice : throw new ArgumentException("Price must be positive.");
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var item = new MenuItem { Name = "Chicken 65", RestaurantId = 7, Category = "Starters" };
+        item.ChangePrice(320m);
+        item.SpiceLevel = 4;
+        Console.WriteLine($"{item.Name} | {item.Category} | restaurant {item.RestaurantId} | {item.Price:0.00} | expensive? {item.IsExpensive} | spice {item.SpiceLevel}");
+
+        item.ChangePrice(650m);
+        Console.WriteLine($"after price change: {item.Price:0.00}, expensive? {item.IsExpensive}");
+
+        try
+        {
+            item.SpiceLevel = 9;
+        }
+        catch (ArgumentOutOfRangeException e)
+        {
+            Console.WriteLine($"SpiceLevel = 9 rejected: {e.Message.Split(" (")[0]}");
+        }
+
+        // item.Price = 1;                  // compile error: the setter is private
+        // item.RestaurantId = 8;           // compile error: init-only
+        // new MenuItem { Name = "X" };     // compile error: required member 'Category' must be set
+    }
+}
+```
+
+**Output**
+
+```text
+Chicken 65 | Starters | restaurant 7 | 320.00 | expensive? False | spice 4
+after price change: 650.00, expensive? True
+SpiceLevel = 9 rejected: Spice level is 0-5.
 ```
 
 > Remember: public data as properties, never public fields; `private set` or `init` when callers shouldn't change it.
@@ -203,6 +425,65 @@ foreach (var c in customers)
 > **Watch out:** inheritance is the **tightest** coupling there is. Use it only for real "is-a" relationships. For "has-a" or "uses-a", prefer **composition** (an object holding other objects) and interfaces. "Favour composition over inheritance" is classic advice.
 
 > **Watch out:** don't call virtual methods from a constructor. The child's override runs **before the child's constructor has finished**, so its fields may still be unset.
+
+### Run it: the complete program
+
+`CheckoutPage` only knows about `Customer`. `Main` hands it three different kinds of customer, and each object's own `DeliveryFee` runs, including `StaffCustomer` reusing the parent's rule through `base`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public class Customer
+{
+    public string Name { get; }
+    public Customer(string name) => Name = name;
+
+    public virtual decimal DeliveryFee(decimal orderTotal) => orderTotal >= 500m ? 0m : 40m;   // children MAY replace
+    public override string ToString() => Name;
+}
+
+public class GoldCustomer : Customer
+{
+    public GoldCustomer(string name) : base(name) { }
+    public override decimal DeliveryFee(decimal orderTotal) => 0m;
+}
+
+public sealed class StaffCustomer : Customer                   // nobody can inherit from this
+{
+    public StaffCustomer(string name) : base(name) { }
+    public override decimal DeliveryFee(decimal orderTotal) => base.DeliveryFee(orderTotal) / 2;   // reuse the parent's rule
+}
+
+public class CheckoutPage                                     // knows only about Customer
+{
+    public void ShowFee(Customer c, decimal total) =>
+        Console.WriteLine($"{c,-6} ({c.GetType().Name,-13}) order {total:0.00} -> delivery {c.DeliveryFee(total):0.00}");
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        List<Customer> customers = [new Customer("Priya"), new GoldCustomer("Rahul"), new StaffCustomer("Anita")];
+        var page = new CheckoutPage();
+        foreach (var total in new[] { 300m, 650m })
+            foreach (var c in customers)
+                page.ShowFee(c, total);                        // the OBJECT's own DeliveryFee runs
+    }
+}
+```
+
+**Output**
+
+```text
+Priya  (Customer     ) order 300.00 -> delivery 40.00
+Rahul  (GoldCustomer ) order 300.00 -> delivery 0.00
+Anita  (StaffCustomer) order 300.00 -> delivery 20.00
+Priya  (Customer     ) order 650.00 -> delivery 0.00
+Rahul  (GoldCustomer ) order 650.00 -> delivery 0.00
+Anita  (StaffCustomer) order 650.00 -> delivery 0.00
+```
 
 > Remember: `virtual` + `override` = run-time polymorphism; one base class only; prefer composition when it isn't truly "is-a".
 
@@ -276,6 +557,104 @@ public class OrderShippedNotification(string userId, string orderId) : Notificat
 
 **Rule of thumb:** start with an **interface** (great for DI and mocking in tests). Add an abstract base class only when several implementations genuinely share code.
 
+### Run it: the complete program
+
+`Main` uses both tools side by side: two unrelated payment gateways through one interface, and three notifications that share the abstract class's `SendAsync` flow while filling in their own message and opt-out rule.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+
+public record PaymentResult(bool Success, string Reference);
+
+public interface IPaymentGateway                                  // a capability
+{
+    Task<PaymentResult> ChargeAsync(decimal amount, string customerId);
+}
+
+public class RazorpayGateway : IPaymentGateway
+{
+    public Task<PaymentResult> ChargeAsync(decimal a, string c) => Task.FromResult(new PaymentResult(true, $"rzp_{c}_{a:0}"));
+}
+
+public class StripeGateway : IPaymentGateway
+{
+    public Task<PaymentResult> ChargeAsync(decimal a, string c) => Task.FromResult(new PaymentResult(true, $"pi_{c}_{a:0}"));
+}
+
+public abstract class Notification                                // shared flow + fill-in-the-blank steps
+{
+    public string UserId { get; }
+    protected Notification(string userId) => UserId = userId;
+
+    public async Task SendAsync()
+    {
+        if (await IsOptedOutAsync())
+        {
+            Console.WriteLine($"  {GetType().Name}: {UserId} opted out, skipped");
+            return;
+        }
+        await DeliverAsync(BuildMessage());
+    }
+
+    protected abstract string BuildMessage();                     // children MUST implement
+    protected virtual Task<bool> IsOptedOutAsync() => Task.FromResult(false);   // children MAY override
+
+    private Task DeliverAsync(string message)
+    {
+        Console.WriteLine($"  to {UserId}: {message}");
+        return Task.CompletedTask;
+    }
+}
+
+public class OrderShippedNotification(string userId, string orderId) : Notification(userId)
+{
+    protected override string BuildMessage() => $"Order {orderId} is on its way!";
+}
+
+public class PromoNotification(string userId, bool optedOut) : Notification(userId)
+{
+    protected override string BuildMessage() => "50% off biryani tonight!";
+    protected override Task<bool> IsOptedOutAsync() => Task.FromResult(optedOut);
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        Console.WriteLine("Interface: same call, different gateways");
+        foreach (IPaymentGateway g in new IPaymentGateway[] { new RazorpayGateway(), new StripeGateway() })
+        {
+            var r = await g.ChargeAsync(450m, "C42");
+            Console.WriteLine($"  {g.GetType().Name}: success={r.Success}, ref={r.Reference}");
+        }
+
+        Console.WriteLine("Abstract class: shared SendAsync flow");
+        var notifications = new List<Notification>
+        {
+            new OrderShippedNotification("U1", "A-1001"),
+            new PromoNotification("U2", optedOut: false),
+            new PromoNotification("U3", optedOut: true),
+        };
+        foreach (var n in notifications) await n.SendAsync();
+        // new Notification("U4");     // compile error: cannot create an instance of an abstract type
+    }
+}
+```
+
+**Output**
+
+```text
+Interface: same call, different gateways
+  RazorpayGateway: success=True, ref=rzp_C42_450
+  StripeGateway: success=True, ref=pi_C42_450
+Abstract class: shared SendAsync flow
+  to U1: Order A-1001 is on its way!
+  to U2: 50% off biryani tonight!
+  PromoNotification: U3 opted out, skipped
+```
+
 > Remember: interface = contract (many allowed); abstract class = shared base with some code (only one).
 
 > **In real projects:** ASP.NET Core is full of interfaces (`ILogger<T>`, `IConfiguration`, `IHostedService`) registered in DI; abstract classes appear as framework bases (`ControllerBase`, `BackgroundService`, `DbContext`).
@@ -306,6 +685,55 @@ Console.WriteLine(PriceFormatter.Rupees(1249.5m));    // called on the class, no
 
 > **Watch out:** static **mutable** state (a static list, a static "current user") is shared by every request and thread in a web app. It causes race conditions and makes code hard to test. Prefer services registered in DI (as singletons if needed).
 
+### Run it: the complete program
+
+`Main` creates orders normally, through a static factory, and then 1,000 at once on many threads. The static counter is shared by all of them, and `Interlocked.Increment` keeps it exact.
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class Order
+{
+    private static int _createdCount;                         // one copy, shared by every Order
+    public static int CreatedCount => _createdCount;
+    public int Number { get; }
+
+    public Order() => Number = Interlocked.Increment(ref _createdCount);   // thread-safe ++
+    public static Order CreateDraft() => new();               // static factory method
+}
+
+public static class PriceFormatter                             // static class: no objects, just functions
+{
+    public static string Rupees(decimal amount) => $"Rs. {amount:N2}";
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var a = new Order();
+        var b = Order.CreateDraft();
+        Console.WriteLine($"a is order #{a.Number}, b is order #{b.Number}, Order.CreatedCount = {Order.CreatedCount}");
+
+        Parallel.For(0, 1000, _ => new Order());               // 1000 orders created on many threads at once
+        Console.WriteLine($"after 1000 parallel creations: {Order.CreatedCount}");
+
+        Console.WriteLine(PriceFormatter.Rupees(1249.5m));     // called on the class
+        // new PriceFormatter();                               // compile error: static classes can't be instantiated
+    }
+}
+```
+
+**Output**
+
+```text
+a is order #1, b is order #2, Order.CreatedCount = 2
+after 1000 parallel creations: 1002
+Rs. 1,249.50
+```
+
 > Remember: static = one per class, shared by all; great for stateless helpers, risky for changing data.
 
 ## Method hiding with new
@@ -324,6 +752,44 @@ Console.WriteLine(p.Describe()); // "Parent"  ← hiding: chosen by the variable
 ```
 
 Hiding is rarely what you want; it mostly appears when a base class you don't control adds a member with the same name as yours. Prefer `virtual`/`override`.
+
+### Run it: the complete program
+
+The same object is called through a `Child` variable and a `Parent` variable. The hidden method (`new`) follows the variable's type; the overridden one (`override`) follows the object.
+
+```csharp
+using System;
+
+public class Parent
+{
+    public string Describe() => "Parent.Describe";
+    public virtual string Kind() => "Parent.Kind";
+}
+
+public class Child : Parent
+{
+    public new string Describe() => "Child.Describe";          // hides: chosen by the VARIABLE's type
+    public override string Kind() => "Child.Kind";             // overrides: chosen by the OBJECT's type
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        Child c = new Child();
+        Parent p = c;                                          // same object, parent-typed variable
+        Console.WriteLine($"c.Describe() = {c.Describe()},  p.Describe() = {p.Describe()}");
+        Console.WriteLine($"c.Kind()     = {c.Kind()},      p.Kind()     = {p.Kind()}");
+    }
+}
+```
+
+**Output**
+
+```text
+c.Describe() = Child.Describe,  p.Describe() = Parent.Describe
+c.Kind()     = Child.Kind,      p.Kind()     = Child.Kind
+```
 
 > Remember: `override` follows the **object**; `new` (hiding) follows the **variable type**.
 

@@ -40,6 +40,56 @@ int idx = cart.BinarySearch("Soup");     // O(log n), only on a sorted list
 **How it grows:** a `List<T>` has an internal array with spare **capacity**. When it's full, it allocates a new array **twice as big** and copies everything. Copies are rare, so `Add` is O(1) **amortised**. If you know the size, set it upfront: `new List<Order>(capacity: 10_000)`.
 
 > **Watch out:** `list.Contains(x)` inside a loop over another list is O(n × m). Put the items in a `HashSet<T>` first for O(1) checks.
+### Run it: the complete program
+
+`Main` edits a cart step by step and prints it after each operation. It also shows the hidden array growing: `Capacity` doubles when it runs out of room, which is why `Add` is fast on average.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class Program
+{
+    static void Show(string step, List<string> cart) => Console.WriteLine($"{step,-28} [{string.Join(", ", cart)}]");
+
+    public static void Main()
+    {
+        var cart = new List<string> { "Biryani", "Raita" };
+        Show("start", cart);
+        cart.Add("Gulab Jamun");                 Show("Add(\"Gulab Jamun\")", cart);
+        cart.Insert(0, "Soup");                  Show("Insert(0, \"Soup\")", cart);
+        cart.Remove("Raita");                    Show("Remove(\"Raita\")", cart);
+        cart.RemoveAll(i => i.StartsWith("G"));  Show("RemoveAll(starts with G)", cart);
+        Console.WriteLine($"Contains(\"Biryani\") = {cart.Contains("Biryani")}, cart[0] = {cart[0]}");
+        cart.Sort();                             Show("Sort()", cart);
+        Console.WriteLine($"BinarySearch(\"Soup\") = {cart.BinarySearch("Soup")}");
+
+        var numbers = new List<int>();
+        var seen = new List<string>();
+        for (int i = 1; i <= 9; i++)
+        {
+            numbers.Add(i);
+            if (i is 1 or 5 or 9) seen.Add($"{i} items -> capacity {numbers.Capacity}");
+        }
+        Console.WriteLine(string.Join(", ", seen));
+    }
+}
+```
+
+**Output**
+
+```text
+start                        [Biryani, Raita]
+Add("Gulab Jamun")           [Biryani, Raita, Gulab Jamun]
+Insert(0, "Soup")            [Soup, Biryani, Raita, Gulab Jamun]
+Remove("Raita")              [Soup, Biryani, Gulab Jamun]
+RemoveAll(starts with G)     [Soup, Biryani]
+Contains("Biryani") = True, cart[0] = Soup
+Sort()                       [Biryani, Soup]
+BinarySearch("Soup") = 1
+1 items -> capacity 4, 5 items -> capacity 8, 9 items -> capacity 16
+```
+
 
 ## Dictionary<TKey, TValue>
 **In plain words:** Stores **key → value** pairs and finds a value by its key almost instantly, no matter how many items there are.
@@ -87,6 +137,54 @@ Key "Naan" ──GetHashCode()──► 74839201 ──% bucketCount──► bu
 
 > **Real life:** A library where the first letter of the author's surname tells you exactly which shelf to walk to (the hash → bucket). You only search that one shelf, not the whole library.
 
+### Run it: the complete program
+
+`Main` builds a price list, shows which lookups throw and which are safe, and counts dish orders with the `GetValueOrDefault(...) + 1` pattern.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class Program
+{
+    public static void Main()
+    {
+        var prices = new Dictionary<string, decimal> { ["Biryani"] = 249m, ["Naan"] = 40m };
+        prices["Lassi"] = 60m;                               // add or overwrite
+        prices.Add("Raita", 50m);                            // add
+        Console.WriteLine($"prices[\"Naan\"] = {prices["Naan"]}");
+
+        try { prices.Add("Naan", 45m); }
+        catch (ArgumentException) { Console.WriteLine("Add(\"Naan\") again -> ArgumentException (key exists)"); }
+        try { _ = prices["Dosa"]; }
+        catch (KeyNotFoundException) { Console.WriteLine("prices[\"Dosa\"] -> KeyNotFoundException"); }
+
+        Console.WriteLine($"TryGetValue(\"Dosa\") = {prices.TryGetValue("Dosa", out var dosa)}, GetValueOrDefault(\"Tea\", 20) = {prices.GetValueOrDefault("Tea", 20m)}");
+        foreach (var (item, price) in prices) Console.WriteLine($"  {item}: {price}");
+
+        var orderedDishes = new[] { "Biryani", "Naan", "Biryani", "Lassi", "Biryani" };
+        var counts = new Dictionary<string, int>();
+        foreach (var dish in orderedDishes)
+            counts[dish] = counts.GetValueOrDefault(dish) + 1;
+        Console.WriteLine($"counts: {string.Join(", ", counts)}");
+    }
+}
+```
+
+**Output**
+
+```text
+prices["Naan"] = 40
+Add("Naan") again -> ArgumentException (key exists)
+prices["Dosa"] -> KeyNotFoundException
+TryGetValue("Dosa") = False, GetValueOrDefault("Tea", 20) = 20
+  Biryani: 249
+  Naan: 40
+  Lassi: 60
+  Raita: 50
+counts: [Biryani, 3], [Naan, 1], [Lassi, 1]
+```
+
 > Remember: Dictionary = O(1) lookup by key via hash codes and buckets; use `TryGetValue`; keys must have consistent `Equals`/`GetHashCode` and never change.
 
 ## HashSet<T>
@@ -101,6 +199,48 @@ var vegItems = new HashSet<int> { 1, 4, 7 };
 var inCart = new HashSet<int> { 4, 5 };
 vegItems.IntersectWith(inCart);               // {4}: set operations
 // also: UnionWith, ExceptWith, IsSubsetOf, Overlaps
+```
+
+### Run it: the complete program
+
+`Main` applies three coupon codes to an order (the third is a repeat in different letter case) and then runs every set operation on two small sets.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public static class Program
+{
+    static string S(IEnumerable<int> set) => "{" + string.Join(", ", set.Order()) + "}";
+
+    public static void Main()
+    {
+        var seenCoupons = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var code in new[] { "SAVE50", "FREEDEL", "save50" })
+            Console.WriteLine(seenCoupons.Add(code) ? $"{code}: applied" : $"{code}: already used in this order");
+
+        var vegItems = new HashSet<int> { 1, 4, 7 };
+        var inCart = new HashSet<int> { 4, 5 };
+        var both = new HashSet<int>(vegItems); both.IntersectWith(inCart);
+        var either = new HashSet<int>(vegItems); either.UnionWith(inCart);
+        var onlyVeg = new HashSet<int>(vegItems); onlyVeg.ExceptWith(inCart);
+        Console.WriteLine($"veg {S(vegItems)}, cart {S(inCart)}");
+        Console.WriteLine($"Intersect {S(both)}, Union {S(either)}, Except {S(onlyVeg)}");
+        Console.WriteLine($"{S(both)} IsSubsetOf cart? {both.IsSubsetOf(inCart)}, veg Overlaps cart? {vegItems.Overlaps(inCart)}");
+    }
+}
+```
+
+**Output**
+
+```text
+SAVE50: applied
+FREEDEL: applied
+save50: already used in this order
+veg {1, 4, 7}, cart {4, 5}
+Intersect {4}, Union {1, 4, 5, 7}, Except {1, 7}
+{4} IsSubsetOf cart? True, veg Overlaps cart? True
 ```
 
 > Remember: HashSet for uniqueness and fast membership tests.
@@ -137,6 +277,57 @@ playlist.Remove(node);                   // O(1)
 | Memory | Compact array, CPU-cache friendly | An extra object per item + two pointers |
 
 In practice `List<T>` wins almost always, because CPU caches love contiguous arrays. `LinkedList<T>` is useful for things like an LRU cache (paired with a dictionary pointing to nodes).
+### Run it: the complete program
+
+`Main` runs the kitchen queue, the cart's undo history and a playlist, printing what comes out of each one.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class Program
+{
+    public static void Main()
+    {
+        var kitchen = new Queue<string>();                    // first in, first out
+        kitchen.Enqueue("Order #1");
+        kitchen.Enqueue("Order #2");
+        kitchen.Enqueue("Order #3");
+        Console.WriteLine($"Dequeue -> {kitchen.Dequeue()}");
+        kitchen.TryPeek(out var upcoming);
+        Console.WriteLine($"TryPeek -> {upcoming} (still {kitchen.Count} waiting)");
+
+        var undo = new Stack<string>();                       // last in, first out
+        undo.Push("Added Naan");
+        undo.Push("Removed Raita");
+        undo.Push("Changed qty of Biryani");
+        Console.WriteLine($"Pop -> {undo.Pop()}");
+        Console.WriteLine($"Pop -> {undo.Pop()}");
+        Console.WriteLine($"Peek -> {undo.Peek()}");
+
+        var playlist = new LinkedList<string>();
+        var a = playlist.AddLast("Song A");
+        playlist.AddAfter(a, "Song B");                       // O(1): we hold the node
+        playlist.AddFirst("Intro");
+        Console.WriteLine($"playlist: {string.Join(" -> ", playlist)}");
+        playlist.Remove(a);                                   // O(1)
+        Console.WriteLine($"after Remove(Song A): {string.Join(" -> ", playlist)}");
+    }
+}
+```
+
+**Output**
+
+```text
+Dequeue -> Order #1
+TryPeek -> Order #2 (still 2 waiting)
+Pop -> Changed qty of Biryani
+Pop -> Removed Raita
+Peek -> Added Naan
+playlist: Intro -> Song A -> Song B
+after Remove(Song A): Intro -> Song B
+```
+
 
 ## PriorityQueue, SortedDictionary and SortedSet
 ```csharp
@@ -163,6 +354,52 @@ var midRange = prices.GetViewBetween(50m, 200m);        // 60, 180
 ```
 
 `PriorityQueue` is a binary heap (see the *Heap* lesson in DSA). It doesn't support "update priority"; the usual trick is to enqueue again and skip stale entries.
+### Run it: the complete program
+
+`Main` dispatches orders by priority (smallest number first, then largest first with a reversed comparer), lists table slots in time order, and runs a range query on a sorted set of prices.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class Program
+{
+    public static void Main()
+    {
+        var dispatch = new PriorityQueue<string, int>();
+        dispatch.Enqueue("Normal order", 3);
+        dispatch.Enqueue("Gold member order", 1);
+        dispatch.Enqueue("Late order", 2);
+        Console.Write("min-first:");
+        while (dispatch.TryDequeue(out var order, out var priority)) Console.Write($" {order} ({priority});");
+        Console.WriteLine();
+
+        var biggestFirst = new PriorityQueue<string, int>(Comparer<int>.Create((a, b) => b.CompareTo(a)));
+        biggestFirst.Enqueue("small refund", 50);
+        biggestFirst.Enqueue("big refund", 900);
+        biggestFirst.Enqueue("medium refund", 300);
+        Console.WriteLine($"max-first: {biggestFirst.Dequeue()}");
+
+        var slots = new SortedDictionary<TimeOnly, int> { [new TimeOnly(20, 0)] = 5, [new TimeOnly(19, 0)] = 2, [new TimeOnly(21, 30)] = 8 };
+        foreach (var (time, free) in slots) Console.WriteLine($"  {time:HH\\:mm}: {free} tables free");
+
+        var prices = new SortedSet<decimal> { 249, 40, 60, 180, 60 };     // duplicate 60 ignored
+        Console.WriteLine($"prices: {string.Join(", ", prices)} | Min {prices.Min} | Max {prices.Max} | between 50 and 200: {string.Join(", ", prices.GetViewBetween(50m, 200m))}");
+    }
+}
+```
+
+**Output**
+
+```text
+min-first: Gold member order (1); Late order (2); Normal order (3);
+max-first: big refund
+  19:00: 2 tables free
+  20:00: 5 tables free
+  21:30: 8 tables free
+prices: 40, 60, 180, 249 | Min 40 | Max 249 | between 50 and 200: 60, 180
+```
+
 
 ## The collection interfaces
 **In plain words:** Collections implement a **ladder of interfaces**, each adding abilities. Methods should ask for the **smallest** one they need.
@@ -184,6 +421,59 @@ public IReadOnlyList<OrderLine> Lines => _lines;
 ```
 
 > **Watch out:** a method that takes `IEnumerable<T>` and loops over it **twice** may run an expensive query twice (see deferred execution in *LINQ*). Materialise with `.ToList()` once if you need multiple passes.
+### Run it: the complete program
+
+`Main` passes three different collection types to the same `Total` method, then shows that the order's `Lines` property gives callers a view they can read but not change.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public class Order
+{
+    private readonly List<OrderLine> _lines = new();
+    public IReadOnlyList<OrderLine> Lines => _lines.AsReadOnly();   // read and index, never modify
+    public void Add(OrderLine line) => _lines.Add(line);
+}
+
+public static class Program
+{
+    static decimal Total(IEnumerable<OrderLine> lines) => lines.Sum(l => l.Price * l.Qty);   // accepts anything loopable
+
+    public static void Main()
+    {
+        var list = new List<OrderLine> { new("Biryani", 249m, 2), new("Naan", 40m, 3) };
+        OrderLine[] array = [new("Dosa", 120m, 1)];
+        var hashSet = new HashSet<OrderLine> { new("Lassi", 60m, 2) };
+        Console.WriteLine($"List {Total(list)}, array {Total(array)}, HashSet {Total(hashSet)}, LINQ query {Total(list.Where(l => l.Qty > 2))}");
+
+        var order = new Order();
+        order.Add(new("Thali", 320m, 1));
+        Console.WriteLine($"order.Lines.Count = {order.Lines.Count}, order.Lines[0] = {order.Lines[0].Dish}");
+        // order.Lines.Add(...);                                  // compile error: IReadOnlyList has no Add
+        try
+        {
+            ((IList<OrderLine>)order.Lines).Add(new("Hack", 0m, 1));   // even a cast can't change it
+        }
+        catch (NotSupportedException)
+        {
+            Console.WriteLine("casting the view to IList and calling Add -> NotSupportedException");
+        }
+    }
+}
+```
+
+**Output**
+
+```text
+List 618, array 120, HashSet 120, LINQ query 120
+order.Lines.Count = 1, order.Lines[0] = Thali
+casting the view to IList and calling Add -> NotSupportedException
+```
+
 
 ## IEnumerable vs IQueryable
 **In plain words:**
@@ -248,6 +538,53 @@ var work = new ConcurrentQueue<Order>();     // thread-safe FIFO; see also Block
 ```
 
 > **Watch out:** a normal `Dictionary` or `List` used by several threads at once (e.g. a static field in a web app) can **corrupt** itself or throw. Use concurrent collections or a lock.
+
+### Run it: the complete program
+
+`Main` shows an immutable list returning a *new* list on `Add`, a frozen dictionary used for fast read-only lookups, and a concurrent dictionary updated from 1,000 parallel tasks without losing a single count.
+
+```csharp
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    public static void Main()
+    {
+        ImmutableList<string> cuisines = ImmutableList.Create("Indian", "Chinese");
+        var more = cuisines.Add("Italian");                         // a new list
+        Console.WriteLine($"cuisines: {cuisines.Count} items, more: {more.Count} items");
+
+        FrozenDictionary<string, decimal> gstRates = new Dictionary<string, decimal>
+        {
+            ["food"] = 0.05m, ["beverages"] = 0.18m
+        }.ToFrozenDictionary();
+        Console.WriteLine($"GST on beverages: {gstRates["beverages"]:P0}");
+
+        var ordersPerCity = new ConcurrentDictionary<string, int>();
+        Parallel.For(0, 1000, i => ordersPerCity.AddOrUpdate(i % 4 == 0 ? "Mumbai" : "Pune", 1, (_, n) => n + 1));
+        Console.WriteLine($"Pune {ordersPerCity["Pune"]}, Mumbai {ordersPerCity["Mumbai"]} (total {ordersPerCity["Pune"] + ordersPerCity["Mumbai"]})");
+
+        var activeRiders = new ConcurrentDictionary<string, string>();
+        var first = activeRiders.GetOrAdd("R7", _ => "Koregaon Park");   // created
+        var again = activeRiders.GetOrAdd("R7", _ => "Somewhere else");  // existing value returned
+        Console.WriteLine($"GetOrAdd twice: {first}, {again}");
+    }
+}
+```
+
+**Output**
+
+```text
+cuisines: 2 items, more: 3 items
+GST on beverages: 18%
+Pune 750, Mumbai 250 (total 1000)
+GetOrAdd twice: Koregaon Park, Koregaon Park
+```
 
 > Remember: immutable = never changes (share freely); frozen = build once, read super fast; concurrent = many threads writing.
 

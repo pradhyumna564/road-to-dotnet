@@ -28,6 +28,75 @@ public record OrderLine(string Dish, decimal Price, int Qty);
 public record Restaurant(string Name, string Cuisine, double Rating);
 ```
 
+### Run it: the complete program
+
+`Main` answers the same question ("totals of delivered Pune orders, biggest first") with a loop and with LINQ. Every LINQ program in this lesson uses the same `Data` class: 6 orders and 4 restaurants.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public record Order(int Id, string Customer, string City, string Restaurant, string Status, DateTime PlacedAt, List<OrderLine> Lines)
+{
+    public decimal Total => Lines.Sum(l => l.Price * l.Qty);
+}
+
+public record Restaurant(string Name, string Cuisine, double Rating);
+
+public static class Data                                   // the same sample data in every program
+{
+    public static readonly List<Restaurant> Restaurants =
+    [
+        new("Spice Garden", "North Indian", 4.5), new("Dosa Plaza", "South Indian", 4.2),
+        new("Green Leaf", "Veg", 4.7), new("Wok Express", "Chinese", 3.9),
+    ];
+
+    public static readonly List<Order> Orders =
+    [
+        new(1, "Priya", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 1, 12, 30, 0), [new("Biryani", 249m, 2), new("Naan", 40m, 2)]),
+        new(2, "Rahul", "Mumbai", "Dosa Plaza",   "Delivered", new(2026, 12, 1, 13, 10, 0), [new("Masala Dosa", 120m, 2)]),
+        new(3, "Priya", "Pune",   "Green Leaf",   "Cancelled", new(2026, 12, 1, 19, 45, 0), [new("Paneer Wrap", 180m, 1)]),
+        new(4, "Anita", "Pune",   "Wok Express",  "Delivered", new(2026, 12, 1, 20, 5, 0),  [new("Hakka Noodles", 210m, 1), new("Spring Roll", 150m, 1)]),
+        new(5, "Rahul", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 2, 12, 0, 0),  [new("Biryani", 249m, 3)]),
+        new(6, "Meera", "Delhi",  "Pizza Hub",    "Delivered", new(2026, 12, 2, 21, 0, 0),  [new("Margherita", 399m, 1)]),
+    ];
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Data.Orders;
+
+        var result = new List<decimal>();                     // without LINQ
+        foreach (var o in orders)
+            if (o.City == "Pune" && o.Status == "Delivered")
+                result.Add(o.Total);
+        result.Sort();
+        result.Reverse();
+
+        var totals = orders                                   // with LINQ
+            .Where(o => o.City == "Pune" && o.Status == "Delivered")
+            .OrderByDescending(o => o.Total)
+            .Select(o => o.Total)
+            .ToList();
+
+        Console.WriteLine($"loop: {string.Join(", ", result)}");
+        Console.WriteLine($"LINQ: {string.Join(", ", totals)}");
+    }
+}
+```
+
+**Output**
+
+```text
+loop: 747, 578, 360
+LINQ: 747, 578, 360
+```
+
 > Remember: LINQ = describe **what** you want from a collection; it works on memory and databases alike.
 
 ## Method syntax vs query syntax
@@ -49,6 +118,74 @@ var bigPuneOrders2 =
 ```
 
 Some operators (`Count`, `First`, `Take`, `Distinct`, `ToList`) exist only as methods, so you often mix: `(from o in orders where ... select o).Count()`.
+
+### Run it: the complete program
+
+`Main` runs the same query in both syntaxes and checks that they return the same results.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public record Order(int Id, string Customer, string City, string Restaurant, string Status, DateTime PlacedAt, List<OrderLine> Lines)
+{
+    public decimal Total => Lines.Sum(l => l.Price * l.Qty);
+}
+
+public record Restaurant(string Name, string Cuisine, double Rating);
+
+public static class Data                                   // the same sample data in every program
+{
+    public static readonly List<Restaurant> Restaurants =
+    [
+        new("Spice Garden", "North Indian", 4.5), new("Dosa Plaza", "South Indian", 4.2),
+        new("Green Leaf", "Veg", 4.7), new("Wok Express", "Chinese", 3.9),
+    ];
+
+    public static readonly List<Order> Orders =
+    [
+        new(1, "Priya", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 1, 12, 30, 0), [new("Biryani", 249m, 2), new("Naan", 40m, 2)]),
+        new(2, "Rahul", "Mumbai", "Dosa Plaza",   "Delivered", new(2026, 12, 1, 13, 10, 0), [new("Masala Dosa", 120m, 2)]),
+        new(3, "Priya", "Pune",   "Green Leaf",   "Cancelled", new(2026, 12, 1, 19, 45, 0), [new("Paneer Wrap", 180m, 1)]),
+        new(4, "Anita", "Pune",   "Wok Express",  "Delivered", new(2026, 12, 1, 20, 5, 0),  [new("Hakka Noodles", 210m, 1), new("Spring Roll", 150m, 1)]),
+        new(5, "Rahul", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 2, 12, 0, 0),  [new("Biryani", 249m, 3)]),
+        new(6, "Meera", "Delhi",  "Pizza Hub",    "Delivered", new(2026, 12, 2, 21, 0, 0),  [new("Margherita", 399m, 1)]),
+    ];
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Data.Orders;
+
+        var bigPuneOrders = orders
+            .Where(o => o.City == "Pune" && o.Total > 500)
+            .OrderBy(o => o.PlacedAt)
+            .Select(o => new { o.Id, o.Customer, o.Total });
+
+        var bigPuneOrders2 =
+            from o in orders
+            where o.City == "Pune" && o.Total > 500
+            orderby o.PlacedAt
+            select new { o.Id, o.Customer, o.Total };
+
+        foreach (var o in bigPuneOrders) Console.WriteLine(o);
+        Console.WriteLine($"same results? {bigPuneOrders.SequenceEqual(bigPuneOrders2)}");
+    }
+}
+```
+
+**Output**
+
+```text
+{ Id = 1, Customer = Priya, Total = 578 }
+{ Id = 5, Customer = Rahul, Total = 747 }
+same results? True
+```
 
 > Remember: method syntax is the default; query syntax is optional sugar, handy for joins and `let`.
 
@@ -73,6 +210,77 @@ var dishesSold = orders
 ```
 
 > **Real life (SelectMany):** you have 3 shopping bags, each with several items. `Select` gives you "3 bags". `SelectMany` tips all the bags onto the table: one pile of items.
+
+### Run it: the complete program
+
+`Main` runs `Where`, the three forms of `Select`, and `SelectMany` on the sample data. Watch the count change when `SelectMany` flattens the lists.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public record Order(int Id, string Customer, string City, string Restaurant, string Status, DateTime PlacedAt, List<OrderLine> Lines)
+{
+    public decimal Total => Lines.Sum(l => l.Price * l.Qty);
+}
+
+public record Restaurant(string Name, string Cuisine, double Rating);
+
+public static class Data                                   // the same sample data in every program
+{
+    public static readonly List<Restaurant> Restaurants =
+    [
+        new("Spice Garden", "North Indian", 4.5), new("Dosa Plaza", "South Indian", 4.2),
+        new("Green Leaf", "Veg", 4.7), new("Wok Express", "Chinese", 3.9),
+    ];
+
+    public static readonly List<Order> Orders =
+    [
+        new(1, "Priya", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 1, 12, 30, 0), [new("Biryani", 249m, 2), new("Naan", 40m, 2)]),
+        new(2, "Rahul", "Mumbai", "Dosa Plaza",   "Delivered", new(2026, 12, 1, 13, 10, 0), [new("Masala Dosa", 120m, 2)]),
+        new(3, "Priya", "Pune",   "Green Leaf",   "Cancelled", new(2026, 12, 1, 19, 45, 0), [new("Paneer Wrap", 180m, 1)]),
+        new(4, "Anita", "Pune",   "Wok Express",  "Delivered", new(2026, 12, 1, 20, 5, 0),  [new("Hakka Noodles", 210m, 1), new("Spring Roll", 150m, 1)]),
+        new(5, "Rahul", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 2, 12, 0, 0),  [new("Biryani", 249m, 3)]),
+        new(6, "Meera", "Delhi",  "Pizza Hub",    "Delivered", new(2026, 12, 2, 21, 0, 0),  [new("Margherita", 399m, 1)]),
+    ];
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Data.Orders;
+        var restaurants = Data.Restaurants;
+
+        Console.WriteLine($"Where veg: {string.Join(", ", restaurants.Where(r => r.Cuisine == "Veg").Select(r => r.Name))}");
+        Console.WriteLine($"Select names: {string.Join(", ", restaurants.Select(r => r.Name))}");
+        var cards = restaurants.Select(r => new { r.Name, Stars = Math.Round(r.Rating, MidpointRounding.AwayFromZero) });
+        Console.WriteLine($"Select anonymous: {cards.First()}");
+        Console.WriteLine($"Select with index: {string.Join(" | ", restaurants.Select((r, index) => $"{index + 1}. {r.Name}"))}");
+
+        IEnumerable<List<OrderLine>> nested = orders.Select(o => o.Lines);
+        IEnumerable<OrderLine> allLines = orders.SelectMany(o => o.Lines);
+        Console.WriteLine($"Select gives {nested.Count()} lists; SelectMany gives {allLines.Count()} lines");
+
+        var dishesSold = orders.SelectMany(o => o.Lines).Select(l => l.Dish).Distinct();
+        Console.WriteLine($"dishes sold: {string.Join(", ", dishesSold)}");
+    }
+}
+```
+
+**Output**
+
+```text
+Where veg: Green Leaf
+Select names: Spice Garden, Dosa Plaza, Green Leaf, Wok Express
+Select anonymous: { Name = Spice Garden, Stars = 5 }
+Select with index: 1. Spice Garden | 2. Dosa Plaza | 3. Green Leaf | 4. Wok Express
+Select gives 6 lists; SelectMany gives 8 lines
+dishes sold: Biryani, Naan, Masala Dosa, Paneer Wrap, Hakka Noodles, Spring Roll, Margherita
+```
 
 > Remember: Where filters, Select transforms one-to-one, SelectMany transforms one-to-many and flattens.
 
@@ -127,6 +335,97 @@ var priyasOrders = ordersByCustomer["Priya"];                                 //
 
 > **Watch out:** for joins **in memory**, `Join` uses a hash table internally, so it's fast. Writing `orders.Select(o => restaurants.First(r => r.Name == o.Restaurant))` is O(n × m); use `Join` or a dictionary instead.
 
+### Run it: the complete program
+
+`Main` builds a small report: restaurants ranked, revenue per city, orders joined with their cuisine (inner and left join; order 6 is from a restaurant that isn't in the list), and fast lookups.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public record Order(int Id, string Customer, string City, string Restaurant, string Status, DateTime PlacedAt, List<OrderLine> Lines)
+{
+    public decimal Total => Lines.Sum(l => l.Price * l.Qty);
+}
+
+public record Restaurant(string Name, string Cuisine, double Rating);
+
+public static class Data                                   // the same sample data in every program
+{
+    public static readonly List<Restaurant> Restaurants =
+    [
+        new("Spice Garden", "North Indian", 4.5), new("Dosa Plaza", "South Indian", 4.2),
+        new("Green Leaf", "Veg", 4.7), new("Wok Express", "Chinese", 3.9),
+    ];
+
+    public static readonly List<Order> Orders =
+    [
+        new(1, "Priya", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 1, 12, 30, 0), [new("Biryani", 249m, 2), new("Naan", 40m, 2)]),
+        new(2, "Rahul", "Mumbai", "Dosa Plaza",   "Delivered", new(2026, 12, 1, 13, 10, 0), [new("Masala Dosa", 120m, 2)]),
+        new(3, "Priya", "Pune",   "Green Leaf",   "Cancelled", new(2026, 12, 1, 19, 45, 0), [new("Paneer Wrap", 180m, 1)]),
+        new(4, "Anita", "Pune",   "Wok Express",  "Delivered", new(2026, 12, 1, 20, 5, 0),  [new("Hakka Noodles", 210m, 1), new("Spring Roll", 150m, 1)]),
+        new(5, "Rahul", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 2, 12, 0, 0),  [new("Biryani", 249m, 3)]),
+        new(6, "Meera", "Delhi",  "Pizza Hub",    "Delivered", new(2026, 12, 2, 21, 0, 0),  [new("Margherita", 399m, 1)]),
+    ];
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Data.Orders;
+        var restaurants = Data.Restaurants;
+
+        var ranked = restaurants.OrderByDescending(r => r.Rating).ThenBy(r => r.Name);
+        Console.WriteLine($"ranked: {string.Join(", ", ranked.Select(r => $"{r.Name} {r.Rating}"))}");
+
+        var revenueByCity = orders
+            .GroupBy(o => o.City)
+            .Select(g => new { City = g.Key, Orders = g.Count(), Revenue = g.Sum(o => o.Total) })
+            .OrderByDescending(x => x.Revenue);
+        foreach (var c in revenueByCity) Console.WriteLine($"  {c.City}: {c.Orders} orders, Rs. {c.Revenue:N0}");
+
+        var byCityAndRestaurant = orders.GroupBy(o => new { o.City, o.Restaurant });
+        Console.WriteLine($"city+restaurant groups: {byCityAndRestaurant.Count()}, biggest: {byCityAndRestaurant.MaxBy(g => g.Count())!.Key}");
+        Console.WriteLine($"CountBy city: {string.Join(", ", orders.CountBy(o => o.City).Select(kv => $"{kv.Key}={kv.Value}"))}");
+
+        var withCuisine =
+            from o in orders
+            join r in restaurants on o.Restaurant equals r.Name
+            select new { o.Id, r.Cuisine };
+        Console.WriteLine($"inner join: {string.Join(", ", withCuisine.Select(x => $"{x.Id} {x.Cuisine}"))}");
+
+        var leftJoined =
+            from o in orders
+            join r in restaurants on o.Restaurant equals r.Name into matches
+            from r in matches.DefaultIfEmpty()
+            select new { o.Id, Cuisine = r?.Cuisine ?? "Unknown" };
+        Console.WriteLine($"left join last row: {leftJoined.Last()}");
+
+        Dictionary<string, Restaurant> byName = restaurants.ToDictionary(r => r.Name);
+        ILookup<string, Order> ordersByCustomer = orders.ToLookup(o => o.Customer);
+        Console.WriteLine($"byName[\"Dosa Plaza\"].Rating = {byName["Dosa Plaza"].Rating}; Priya's orders: {string.Join(", ", ordersByCustomer["Priya"].Select(o => o.Id))}; Zoya's: {ordersByCustomer["Zoya"].Count()}");
+    }
+}
+```
+
+**Output**
+
+```text
+ranked: Green Leaf 4.7, Spice Garden 4.5, Dosa Plaza 4.2, Wok Express 3.9
+  Pune: 4 orders, Rs. 1,865
+  Delhi: 1 orders, Rs. 399
+  Mumbai: 1 orders, Rs. 240
+city+restaurant groups: 5, biggest: { City = Pune, Restaurant = Spice Garden }
+CountBy city: Pune=4, Mumbai=1, Delhi=1
+inner join: 1 North Indian, 2 South Indian, 3 Veg, 4 Chinese, 5 North Indian
+left join last row: { Id = 6, Cuisine = Unknown }
+byName["Dosa Plaza"].Rating = 4.2; Priya's orders: 1, 3; Zoya's: 0
+```
+
 > Remember: OrderBy + ThenBy for multi-level sorts; GroupBy then Select to summarise each group; Join or ToDictionary to combine sequences efficiently.
 
 ## Quantifiers and element operators: Any, All, First, Single
@@ -155,6 +454,74 @@ decimal maxTotal = orders.Max(o => o.Total);                         // just the
 | `SingleOrDefault` | `null`/default | Returns it | **Throws** | Zero or one allowed; more is a bug |
 
 > **Watch out:** `Single` must check that there isn't a second match, so it scans further (in SQL it fetches `TOP 2`). Use it when "more than one" would be a data bug you want to catch; otherwise `First`/`FirstOrDefault` is cheaper.
+
+### Run it: the complete program
+
+`Main` asks yes/no questions with `Any`/`All`, picks single items, and triggers the two exceptions you'll meet most: no match for `First`, and more than one match for `Single`.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public record Order(int Id, string Customer, string City, string Restaurant, string Status, DateTime PlacedAt, List<OrderLine> Lines)
+{
+    public decimal Total => Lines.Sum(l => l.Price * l.Qty);
+}
+
+public record Restaurant(string Name, string Cuisine, double Rating);
+
+public static class Data                                   // the same sample data in every program
+{
+    public static readonly List<Restaurant> Restaurants =
+    [
+        new("Spice Garden", "North Indian", 4.5), new("Dosa Plaza", "South Indian", 4.2),
+        new("Green Leaf", "Veg", 4.7), new("Wok Express", "Chinese", 3.9),
+    ];
+
+    public static readonly List<Order> Orders =
+    [
+        new(1, "Priya", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 1, 12, 30, 0), [new("Biryani", 249m, 2), new("Naan", 40m, 2)]),
+        new(2, "Rahul", "Mumbai", "Dosa Plaza",   "Delivered", new(2026, 12, 1, 13, 10, 0), [new("Masala Dosa", 120m, 2)]),
+        new(3, "Priya", "Pune",   "Green Leaf",   "Cancelled", new(2026, 12, 1, 19, 45, 0), [new("Paneer Wrap", 180m, 1)]),
+        new(4, "Anita", "Pune",   "Wok Express",  "Delivered", new(2026, 12, 1, 20, 5, 0),  [new("Hakka Noodles", 210m, 1), new("Spring Roll", 150m, 1)]),
+        new(5, "Rahul", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 2, 12, 0, 0),  [new("Biryani", 249m, 3)]),
+        new(6, "Meera", "Delhi",  "Pizza Hub",    "Delivered", new(2026, 12, 2, 21, 0, 0),  [new("Margherita", 399m, 1)]),
+    ];
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Data.Orders;
+        var dishes = orders.SelectMany(o => o.Lines).Select(l => l.Dish).ToList();
+
+        Console.WriteLine($"Any cancelled? {orders.Any(o => o.Status == "Cancelled")} | Any at all? {orders.Any()} | All paid? {orders.All(o => o.Total > 0)} | Contains Biryani? {dishes.Contains("Biryani")}");
+        Console.WriteLine($"First Pune: #{orders.First(o => o.City == "Pune").Id} | FirstOrDefault Goa: {orders.FirstOrDefault(o => o.City == "Goa")?.Id.ToString() ?? "null"}");
+        Console.WriteLine($"Single Id 4: {orders.Single(o => o.Id == 4).Customer} | SingleOrDefault Id 99: {orders.SingleOrDefault(o => o.Id == 99)?.Customer ?? "null"}");
+        Console.WriteLine($"Last: #{orders.Last().Id} | ElementAt(2): #{orders.ElementAt(2).Id} | MinBy total: #{orders.MinBy(o => o.Total)!.Id} | Max total: {orders.Max(o => o.Total)}");
+
+        try { orders.First(o => o.City == "Goa"); }
+        catch (InvalidOperationException e) { Console.WriteLine($"First(Goa): {e.Message}"); }
+        try { orders.Single(o => o.City == "Pune"); }
+        catch (InvalidOperationException e) { Console.WriteLine($"Single(Pune): {e.Message}"); }
+    }
+}
+```
+
+**Output**
+
+```text
+Any cancelled? True | Any at all? True | All paid? True | Contains Biryani? True
+First Pune: #1 | FirstOrDefault Goa: null
+Single Id 4: Anita | SingleOrDefault Id 99: null
+Last: #6 | ElementAt(2): #3 | MinBy total: #3 | Max total: 747
+First(Goa): Sequence contains no matching element
+Single(Pune): Sequence contains more than one matching element
+```
 
 > Remember: Any for "is there?", First when order matters or one is enough, Single when duplicates would be a bug.
 
@@ -211,6 +578,86 @@ if (minTotal is not null) q = q.Where(o => o.Total >= minTotal);
 var page = await q.OrderByDescending(o => o.PlacedAt).Skip(skip).Take(20).ToListAsync();   // ONE SQL query
 ```
 
+### Run it: the complete program
+
+`Main` proves that a query is only a recipe: it sees items added later, a slow filter runs again on every enumeration until you call `ToList`, and a query over a disposed source fails only when it's finally run.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public class FakeDb : IDisposable                          // stands in for a DbContext
+{
+    private bool _disposed;
+    public IEnumerable<int> OrderTotals
+    {
+        get
+        {
+            foreach (var t in new[] { 80, 150, 420 })
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                yield return t;
+            }
+        }
+    }
+    public void Dispose() => _disposed = true;
+}
+
+public static class Program
+{
+    static int checks;
+    static bool IsLate(int orderId) { checks++; return orderId > 2; }   // pretend this is slow
+
+    static IEnumerable<int> GetBigOrders()
+    {
+        using var db = new FakeDb();
+        return db.OrderTotals.Where(t => t > 100);          // not executed yet...
+    }                                                        // ...db disposed here
+
+    static IEnumerable<int> GetBigOrdersFixed()
+    {
+        using var db = new FakeDb();
+        return db.OrderTotals.Where(t => t > 100).ToList(); // executed while db is alive
+    }
+
+    public static void Main()
+    {
+        var dishes = new List<string> { "Biryani", "Naan" };
+        var query = dishes.Where(d => d.StartsWith("B"));    // nothing runs yet
+        dishes.Add("Butter Chicken");
+        Console.WriteLine($"query sees the new item: {string.Join(", ", query)}");
+        var snapshot = query.ToList();                       // runs now, results stored
+        dishes.Add("Bhel");
+        Console.WriteLine($"snapshot count {snapshot.Count}, query count now {query.Count()}");
+
+        int[] orderIds = { 1, 2, 3, 4, 5 };
+        IEnumerable<int> late = orderIds.Where(IsLate);
+        if (late.Any()) { _ = late.Count(); foreach (var o in late) { } }
+        Console.WriteLine($"without ToList: IsLate called {checks} times");
+        checks = 0;
+        var lateList = orderIds.Where(IsLate).ToList();
+        if (lateList.Count > 0) { _ = lateList.Count; foreach (var o in lateList) { } }
+        Console.WriteLine($"with ToList: IsLate called {checks} times");
+
+        try { foreach (var t in GetBigOrders()) { } }
+        catch (ObjectDisposedException) { Console.WriteLine("deferred query over a disposed db -> ObjectDisposedException"); }
+        Console.WriteLine($"fixed with ToList: {string.Join(", ", GetBigOrdersFixed())}");
+    }
+}
+```
+
+**Output**
+
+```text
+query sees the new item: Biryani, Butter Chicken
+snapshot count 2, query count now 3
+without ToList: IsLate called 13 times
+with ToList: IsLate called 5 times
+deferred query over a disposed db -> ObjectDisposedException
+fixed with ToList: 150, 420
+```
+
 > Remember: LINQ queries are recipes; they run when iterated, and every time they're iterated. Call `ToList()` to run once and keep the results.
 
 ## Aggregate, Zip, Chunk, DistinctBy and friends
@@ -245,6 +692,84 @@ var hours = Enumerable.Range(9, 14);          // 9..22
 var zeros = Enumerable.Repeat(0, 7);
 var none  = Enumerable.Empty<Order>();
 ```
+### Run it: the complete program
+
+`Main` runs the "and friends" operators on the sample data, plus `Chunk` sending 1,200 customer ids in batches of 500.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+public record OrderLine(string Dish, decimal Price, int Qty);
+
+public record Order(int Id, string Customer, string City, string Restaurant, string Status, DateTime PlacedAt, List<OrderLine> Lines)
+{
+    public decimal Total => Lines.Sum(l => l.Price * l.Qty);
+}
+
+public record Restaurant(string Name, string Cuisine, double Rating);
+
+public static class Data                                   // the same sample data in every program
+{
+    public static readonly List<Restaurant> Restaurants =
+    [
+        new("Spice Garden", "North Indian", 4.5), new("Dosa Plaza", "South Indian", 4.2),
+        new("Green Leaf", "Veg", 4.7), new("Wok Express", "Chinese", 3.9),
+    ];
+
+    public static readonly List<Order> Orders =
+    [
+        new(1, "Priya", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 1, 12, 30, 0), [new("Biryani", 249m, 2), new("Naan", 40m, 2)]),
+        new(2, "Rahul", "Mumbai", "Dosa Plaza",   "Delivered", new(2026, 12, 1, 13, 10, 0), [new("Masala Dosa", 120m, 2)]),
+        new(3, "Priya", "Pune",   "Green Leaf",   "Cancelled", new(2026, 12, 1, 19, 45, 0), [new("Paneer Wrap", 180m, 1)]),
+        new(4, "Anita", "Pune",   "Wok Express",  "Delivered", new(2026, 12, 1, 20, 5, 0),  [new("Hakka Noodles", 210m, 1), new("Spring Roll", 150m, 1)]),
+        new(5, "Rahul", "Pune",   "Spice Garden", "Delivered", new(2026, 12, 2, 12, 0, 0),  [new("Biryani", 249m, 3)]),
+        new(6, "Meera", "Delhi",  "Pizza Hub",    "Delivered", new(2026, 12, 2, 21, 0, 0),  [new("Margherita", 399m, 1)]),
+    ];
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var orders = Data.Orders;
+        var restaurants = Data.Restaurants;
+        string[] dishes = { "Biryani", "Naan", "Lassi" };
+        decimal[] prices = { 249m, 40m, 60m };
+
+        Console.WriteLine($"Sum {orders.Sum(o => o.Total)} | Average rating {restaurants.Average(r => r.Rating):0.0} | Count {orders.Count(o => o.City == "Pune")}");
+        Console.WriteLine($"Aggregate: {dishes.Aggregate((acc, d) => acc + ", " + d)} | 3 years at 10%: {Enumerable.Range(1, 3).Aggregate(1000m, (amt, _) => amt * 1.1m):0.00}");
+        Console.WriteLine($"Zip: {string.Join(", ", dishes.Zip(prices, (d, p) => $"{d}: Rs.{p}"))}");
+
+        var customerIds = Enumerable.Range(1, 1200).ToArray();
+        foreach (int[] batch in customerIds.Chunk(500))
+            Console.WriteLine($"  Chunk: send batch of {batch.Length} (ids {batch[0]}-{batch[^1]})");
+
+        Console.WriteLine($"DistinctBy restaurant: {string.Join(", ", orders.DistinctBy(o => o.Restaurant).Select(o => o.Id))} | MaxBy rating: {restaurants.MaxBy(r => r.Rating)!.Name}");
+        Console.WriteLine($"page 2 (size 2): {string.Join(", ", orders.OrderBy(o => o.Id).Skip(2).Take(2).Select(o => o.Id))}");
+        Console.WriteLine(string.Join("  ", dishes.Index().Select(x => $"{x.Index + 1}. {x.Item}")));
+        var hours = Enumerable.Range(9, 14);
+        Console.WriteLine($"Range(9, 14): {hours.First()}..{hours.Last()} | Repeat(0, 7): {Enumerable.Repeat(0, 7).Count()} zeros | Empty: {Enumerable.Empty<Order>().Count()}");
+    }
+}
+```
+
+**Output**
+
+```text
+Sum 2504 | Average rating 4.3 | Count 4
+Aggregate: Biryani, Naan, Lassi | 3 years at 10%: 1331.00
+Zip: Biryani: Rs.249, Naan: Rs.40, Lassi: Rs.60
+  Chunk: send batch of 500 (ids 1-500)
+  Chunk: send batch of 500 (ids 501-1000)
+  Chunk: send batch of 200 (ids 1001-1200)
+DistinctBy restaurant: 1, 2, 3, 4, 6 | MaxBy rating: Green Leaf
+page 2 (size 2): 3, 4
+1. Biryani  2. Naan  3. Lassi
+Range(9, 14): 9..22 | Repeat(0, 7): 7 zeros | Empty: 0
+```
+
 
 ## LINQ with EF Core: things to know
 - Keep the query `IQueryable` until the end (filter, sort, page in SQL), then `ToListAsync()` (see *Collections → IEnumerable vs IQueryable*).

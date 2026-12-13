@@ -403,7 +403,7 @@
     const hasAnim = window.Anim?.has(t.key);
     const notes = await fetchText(`content/${t.key}.md`);
     const solvedCount = t.problems.filter((p) => pStatus(p) !== 'todo').length;
-    const kind = tr.id === 'sql' ? 'sql' : (tr.id === 'csharp' || tr.id === 'dsa') ? 'csharp' : null;
+    const kind = tr.id === 'sql' ? 'sql' : (tr.id === 'csharp' || tr.id === 'dsa') ? 'csharp' : tr.id === 'java' ? 'java' : null;
 
     setTimeout(() => {
       if (hasAnim) {
@@ -420,6 +420,9 @@
         java: `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, ${t.title.replace(/"/g, '')}!");\n    }\n}\n`,
         python: `# Practise ${t.title} here. Press "Run here".\nnums = [3, 1, 2]\nprint(sorted(nums))\n`,
         cpp: `#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    cout << "Hello, ${t.title.replace(/"/g, '')}!" << endl;\n}\n`,
+      } });
+      else if (tr.id === 'java') window.Playground.code($('#pg'), { id: `scratch:${t.key}`, title: 'Java scratchpad', starters: {
+        java: `// Practise ${t.title.replace(/`/g, '')} here: paste any program from the notes, then press Run.\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello, Java!");\n    }\n}\n`,
       } });
       else if (kind === 'csharp') window.Playground.csharp($('#pg'), { title: 'C# scratchpad', code: `// Practise ${t.title} here.\nusing System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nConsole.WriteLine("Hello, ${t.title.replace(/"/g, '')}!");\n` });
     });

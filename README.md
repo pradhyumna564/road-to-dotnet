@@ -6,7 +6,7 @@ My roadmap to becoming a **.NET developer** — notes, solved problems, progress
 
 ```
 Overall   ░░░░░░░░░░░░░░░░░░░░ 0%
-Topics    0 / 120 completed
+Topics    0 / 133 completed
 Problems  0 / 274 solved
 Updated   2026-12-10
 ```
@@ -17,13 +17,14 @@ Updated   2026-12-10
 |---|---|---|---|---|
 | 1 | [Developer foundations](#developer-foundations) | Week 1 | 5 | 0/5 |
 | 2 | [C# language](#c-language) | Weeks 1–4 | 17 | 0/17 |
-| 3 | [Data structures and algorithms](#data-structures-and-algorithms) | Weeks 3–20, daily | 22 | 0/22 |
-| 4 | [SQL and databases](#sql-and-databases) | Weeks 5–8 | 14 | 0/14 |
-| 5 | [.NET and ASP.NET Core](#net-and-aspnet-core) | Weeks 8–16 | 21 | 0/21 |
-| 6 | [Frontend essentials](#frontend-essentials) *(optional)* | Weeks 12–16, optional | 5 | 0/5 |
-| 7 | [System design](#system-design) | Weeks 16–21 | 17 | 0/17 |
-| 8 | [Azure cloud](#azure-cloud) | Weeks 19–24 | 13 | 0/13 |
-| 9 | [Interview readiness](#interview-readiness) | Weeks 22–26 | 6 | 0/6 |
+| 3 | [Core Java](#core-java) | Any time, for B.Tech and Java roles | 13 | 0/13 |
+| 4 | [Data structures and algorithms](#data-structures-and-algorithms) | Weeks 3–20, daily | 22 | 0/22 |
+| 5 | [SQL and databases](#sql-and-databases) | Weeks 5–8 | 14 | 0/14 |
+| 6 | [.NET and ASP.NET Core](#net-and-aspnet-core) | Weeks 8–16 | 21 | 0/21 |
+| 7 | [Frontend essentials](#frontend-essentials) *(optional)* | Weeks 12–16, optional | 5 | 0/5 |
+| 8 | [System design](#system-design) | Weeks 16–21 | 17 | 0/17 |
+| 9 | [Azure cloud](#azure-cloud) | Weeks 19–24 | 13 | 0/13 |
+| 10 | [Interview readiness](#interview-readiness) | Weeks 22–26 | 6 | 0/6 |
 
 Legend: ✅ completed · 🟡 in progress · ⬜ not started. Click a topic to read its notes.
 
@@ -58,6 +59,24 @@ _C# fundamentals are the first technical round at almost every .NET company._
 - ⬜ [Reflection and attributes](content/csharp/reflection-attributes.md)
 - ⬜ [Iterators, extension methods and more](content/csharp/iterators-extensions.md)
 - ⬜ [C# 12 to 14 features](content/csharp/latest-csharp.md)
+
+### Core Java
+
+_Java is the language most colleges teach and most campus placement tests use; every concept here maps straight onto C# too._
+
+- ⬜ [Java basics and the JVM](content/java/basics.md)
+- ⬜ [Data types, variables and operators](content/java/data-types.md)
+- ⬜ [Control flow, loops, arrays and methods](content/java/control-flow.md)
+- ⬜ Classes, objects and encapsulation
+- ⬜ Inheritance, polymorphism, abstraction and interfaces
+- ⬜ Strings, StringBuilder and the String pool
+- ⬜ Exception handling and file I/O
+- ⬜ Collections framework
+- ⬜ Generics
+- ⬜ Java 8: lambdas, streams and Optional
+- ⬜ Multithreading and concurrency
+- ⬜ JVM internals, memory and garbage collection
+- ⬜ Modern Java: 10 to 21
 
 ### Data structures and algorithms
 

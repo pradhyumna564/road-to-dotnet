@@ -30,7 +30,7 @@
   --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
   --hue-slate: #5f6b7a; --hue-violet: #7f77dd; --hue-teal: #1d9e75; --hue-blue: #378add;
-  --hue-indigo: #534ab7; --hue-pink: #d4537e; --hue-amber: #ba7517; --hue-sky: #2f8fc9; --hue-green: #639922;
+  --hue-indigo: #534ab7; --hue-pink: #d4537e; --hue-amber: #ba7517; --hue-sky: #2f8fc9; --hue-green: #639922; --hue-orange: #d85a30;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {

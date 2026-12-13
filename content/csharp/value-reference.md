@@ -26,6 +26,38 @@ Console.WriteLine(cart1.Count);   // 2 — cart1 sees the change
                                     cart2: [ ref ]──┘
 ```
 
+### Run it: the complete program
+
+`Main` copies an `int` and a `List`, changes the copy, and prints the original: the value type is unaffected, while the reference type changes because both variables point at the same list.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public static class Program
+{
+    public static void Main()
+    {
+        int a = 10;
+        int b = a;                                   // copies the value 10
+        b = 99;
+        Console.WriteLine($"int:  a = {a}, b = {b}");
+
+        var cart1 = new List<string> { "Biryani" };
+        var cart2 = cart1;                           // copies the reference: same list
+        cart2.Add("Raita");
+        Console.WriteLine($"List: cart1 has {cart1.Count} items [{string.Join(", ", cart1)}]; same object? {ReferenceEquals(cart1, cart2)}");
+    }
+}
+```
+
+**Output**
+
+```text
+int:  a = 10, b = 99
+List: cart1 has 2 items [Biryani, Raita]; same object? True
+```
+
 > Remember: value types copy the **data**; reference types copy the **pointer** to shared data.
 
 ## struct vs class
@@ -79,6 +111,61 @@ public readonly struct Money(decimal amount, string currency)
 
 > **Watch out:** `list[0].X = 5;` doesn't compile when the list holds structs, because `list[0]` returns a **copy**. This is C# protecting you from changing a temporary copy.
 
+### Run it: the complete program
+
+`Main` copies a `Coordinates` struct and a `Rider` class, then adds two `Money` values. The readonly struct returns a new value and the original stays the same.
+
+```csharp
+using System;
+
+public struct Coordinates
+{
+    public double Lat { get; }
+    public double Lng { get; }
+    public Coordinates(double lat, double lng) => (Lat, Lng) = (lat, lng);
+}
+
+public class Rider
+{
+    public string Name { get; set; } = "";
+    public Coordinates Location { get; set; }
+}
+
+public readonly struct Money(decimal amount, string currency)
+{
+    public decimal Amount { get; } = amount;
+    public string Currency { get; } = currency;
+    public Money Add(Money other) => new(Amount + other.Amount, Currency);
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var p1 = new Coordinates(18.52, 73.85);
+        var p2 = p1;                                 // full copy of both doubles
+        Console.WriteLine($"p2 = ({p2.Lat}, {p2.Lng}); equal values? {p1.Equals(p2)}");
+
+        var r1 = new Rider { Name = "Imran", Location = p1 };
+        var r2 = r1;                                 // same Rider object
+        r2.Name = "Arjun";
+        Console.WriteLine($"r1.Name after changing r2.Name: {r1.Name}");
+
+        var biryani = new Money(249m, "INR");
+        var total = biryani.Add(new Money(40m, "INR"));
+        Console.WriteLine($"total {total.Amount} {total.Currency}; biryani still {biryani.Amount}");
+    }
+}
+```
+
+**Output**
+
+```text
+p2 = (18.52, 73.85); equal values? True
+r1.Name after changing r2.Name: Arjun
+total 289 INR; biryani still 249
+```
+
 > Remember: class by default; struct only for small, immutable value-like data.
 
 > **In real projects:** `DateTime`, `decimal`, `Guid` and `CancellationToken` are structs; domain entities (`Order`, `Customer`), services and DTOs are classes; performance-sensitive libraries use `readonly struct` to avoid allocations.
@@ -107,6 +194,66 @@ void PlaceOrder()
 
 The accurate rule: **value types are stored inline; reference types are always separate heap objects reached through a reference.**
 
+### Run it: the complete program
+
+`Main` creates 1,000 structs and then 1,000 class objects in a loop, and asks the runtime how many heap bytes each loop allocated. Structs used as local variables live in the stack frame, so they cost the GC nothing.
+
+```csharp
+using System;
+
+public struct PointStruct { public double X, Y; }
+public class PointClass { public double X, Y; }
+
+public static class Program
+{
+    static double SumStructs()
+    {
+        double sum = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            var p = new PointStruct { X = i, Y = 1 };    // local struct: no heap allocation
+            sum += p.X + p.Y;
+        }
+        return sum;
+    }
+
+    static double SumClasses()
+    {
+        double sum = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            var p = new PointClass { X = i, Y = 1 };     // reference on the stack, object on the heap
+            sum += p.X + p.Y;
+        }
+        return sum;
+    }
+
+    public static void Main()
+    {
+        SumStructs(); SumClasses();                      // warm up
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        double s1 = SumStructs();
+        long structBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        before = GC.GetAllocatedBytesForCurrentThread();
+        double s2 = SumClasses();
+        long classBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Console.WriteLine($"same sums? {s1 == s2}");
+        Console.WriteLine($"1000 structs: {structBytes} heap bytes");
+        Console.WriteLine($"1000 class objects: more than 20,000 heap bytes? {classBytes > 20_000}");
+    }
+}
+```
+
+**Output**
+
+```text
+same sums? True
+1000 structs: 0 heap bytes
+1000 class objects: more than 20,000 heap bytes? True
+```
+
 > Remember: stack = method calls and locals, freed on return; heap = objects, freed by the GC. Value types live inside whatever contains them.
 
 ## Boxing and unboxing
@@ -133,6 +280,50 @@ string s2 = $"{count}";                   // modern interpolation avoids boxing
 **Why it's slow:** each box is a heap allocation (more GC work) plus copying; unboxing also needs a type check. In tight loops this adds up.
 
 **How to avoid it:** use **generics** (`List<int>`, `Dictionary<string, int>`), not `ArrayList`/`Hashtable`; implement `IEquatable<T>` on structs; avoid passing structs as `object` or non-generic interfaces in hot paths.
+
+### Run it: the complete program
+
+`Main` boxes an `int` and shows the box is a separate copy, then fills an `ArrayList` and a `List<int>` with 100,000 numbers and compares how much memory each one allocated.
+
+```csharp
+using System;
+using System.Collections;
+using System.Collections.Generic;
+
+public static class Program
+{
+    public static void Main()
+    {
+        int count = 42;
+        object boxed = count;                            // BOXING: copy onto the heap
+        count = 7;
+        int back = (int)boxed;                           // UNBOXING: copy back out
+        Console.WriteLine($"count = {count}, unboxed = {back} (the box kept its own copy)");
+        try { long wrong = (long)boxed; }
+        catch (InvalidCastException) { Console.WriteLine("(long)boxed -> InvalidCastException: unbox to the exact type"); }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var list = new ArrayList();
+        for (int i = 0; i < 100_000; i++) list.Add(i);   // 100,000 boxes
+        long boxedBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        before = GC.GetAllocatedBytesForCurrentThread();
+        var fast = new List<int>();
+        for (int i = 0; i < 100_000; i++) fast.Add(i);   // ints stored directly
+        long genericBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Console.WriteLine($"ArrayList allocated more than 3x List<int>? {boxedBytes > 3 * genericBytes}");
+    }
+}
+```
+
+**Output**
+
+```text
+count = 7, unboxed = 42 (the box kept its own copy)
+(long)boxed -> InvalidCastException: unbox to the exact type
+ArrayList allocated more than 3x List<int>? True
+```
 
 > Remember: boxing = value type wrapped in a heap object. Generics exist largely to avoid it.
 
@@ -176,6 +367,70 @@ double Distance(in Coordinates a, in Coordinates b) => Math.Sqrt(Math.Pow(a.Lat 
 
 Today, **tuples** or small records are often cleaner than several `out` parameters: `(bool found, TimeSpan eta) GetEta(...)`.
 
+### Run it: the complete program
+
+`Main` calls each kind of method and prints the caller's variables afterwards, which shows which calls could change them.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public readonly struct Coordinates(double lat, double lng)
+{
+    public double Lat { get; } = lat;
+    public double Lng { get; } = lng;
+}
+
+public static class Program
+{
+    static void AddItem(List<string> cart) => cart.Add("Lassi");             // changes the shared object
+    static void Replace(List<string> cart) => cart = new List<string>();     // changes only the local copy
+    static void ReplaceRef(ref List<string> cart) => cart = new List<string> { "Fresh cart" };
+    static void ApplyDiscount(ref decimal price) => price *= 0.9m;
+
+    static bool TryGetEta(string orderId, out TimeSpan eta)
+    {
+        eta = orderId.StartsWith("A") ? TimeSpan.FromMinutes(25) : TimeSpan.Zero;   // must be assigned
+        return eta > TimeSpan.Zero;
+    }
+
+    static double Distance(in Coordinates a, in Coordinates b) =>             // read-only reference
+        Math.Sqrt(Math.Pow(a.Lat - b.Lat, 2) + Math.Pow(a.Lng - b.Lng, 2));
+
+    public static void Main()
+    {
+        var myCart = new List<string> { "Biryani" };
+        AddItem(myCart);
+        Console.WriteLine($"after AddItem: [{string.Join(", ", myCart)}]");
+        Replace(myCart);
+        Console.WriteLine($"after Replace: [{string.Join(", ", myCart)}]");
+        ReplaceRef(ref myCart);
+        Console.WriteLine($"after ReplaceRef(ref): [{string.Join(", ", myCart)}]");
+
+        decimal p = 200m;
+        ApplyDiscount(ref p);
+        Console.WriteLine($"price after ApplyDiscount(ref p): {p:0.00}");
+
+        if (TryGetEta("A-1", out var eta)) Console.WriteLine($"ETA for A-1: {eta.TotalMinutes} minutes");
+        Console.WriteLine($"TryGetEta(\"B-9\") = {TryGetEta("B-9", out _)}");
+
+        Console.WriteLine($"distance: {Distance(new Coordinates(0, 0), new Coordinates(3, 4))}");
+    }
+}
+```
+
+**Output**
+
+```text
+after AddItem: [Biryani, Lassi]
+after Replace: [Biryani, Lassi]
+after ReplaceRef(ref): [Fresh cart]
+price after ApplyDiscount(ref p): 180.00
+ETA for A-1: 25 minutes
+TryGetEta("B-9") = False
+distance: 5
+```
+
 > Remember: `ref` = read/write the caller's variable; `out` = method must set it (TryParse style); `in` = read-only by reference.
 
 ## Nullable value types
@@ -198,6 +453,52 @@ public class Order
 ```
 
 **Don't confuse this with nullable reference types** (`string?`), which are a compile-time **warning** system for reference types (see *Records, pattern matching and nullability*). `int?` is a real different type (`Nullable<int>`); `string?` is the same `string` type with an annotation.
+
+### Run it: the complete program
+
+`Main` reads a rating before and after the customer gives one, and shows the one way to crash: reading `.Value` while it's null.
+
+```csharp
+using System;
+
+public class Order
+{
+    public DateTime CreatedAt { get; set; }
+    public DateTime? DeliveredAt { get; set; }       // null until delivered
+}
+
+public static class Program
+{
+    static void ShowRating(int? rating) =>
+        Console.WriteLine($"HasValue {rating.HasValue} | ?? 0 -> {rating ?? 0} | GetValueOrDefault() -> {rating.GetValueOrDefault()}");
+
+    public static void Main()
+    {
+        int? rating = null;
+        ShowRating(rating);
+        try { Console.WriteLine(rating!.Value); }
+        catch (InvalidOperationException e) { Console.WriteLine($".Value on null -> {e.Message}"); }
+
+        rating = 4;
+        ShowRating(rating);
+
+        var order = new Order { CreatedAt = new DateTime(2026, 12, 14, 12, 0, 0) };
+        Console.WriteLine(order.DeliveredAt is null ? "order not delivered yet" : $"delivered at {order.DeliveredAt:HH:mm}");
+        order.DeliveredAt = order.CreatedAt.AddMinutes(32);
+        Console.WriteLine(order.DeliveredAt is null ? "order not delivered yet" : $"delivered at {order.DeliveredAt:HH:mm}");
+    }
+}
+```
+
+**Output**
+
+```text
+HasValue False | ?? 0 -> 0 | GetValueOrDefault() -> 0
+.Value on null -> Nullable object must have a value.
+HasValue True | ?? 0 -> 4 | GetValueOrDefault() -> 4
+order not delivered yet
+delivered at 12:32
+```
 
 > Remember: `T?` on a value type = "might be missing"; use `HasValue`, `??` or `GetValueOrDefault()`.
 
@@ -231,6 +532,50 @@ Console.WriteLine(ReferenceEquals(a, a));   // True — always checks identity
 **To give a class value equality**, override `Equals` and `GetHashCode` together (and ideally `==`/`!=` and `IEquatable<T>`), or simply use a `record`.
 
 > **Watch out:** if you override `Equals` but not `GetHashCode`, the object breaks inside `Dictionary` and `HashSet`: two "equal" objects land in different buckets. Always override both, using the same fields.
+
+### Run it: the complete program
+
+`Main` compares two identical-looking customers (a class), two strings, and two records, and prints what each comparison really checks.
+
+```csharp
+using System;
+
+public class Customer
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+}
+
+public record CustomerDto(int Id, string Name);
+
+public static class Program
+{
+    public static void Main()
+    {
+        var a = new Customer { Id = 1, Name = "Priya" };
+        var b = new Customer { Id = 1, Name = "Priya" };
+        Console.WriteLine($"class:  a == b {a == b}, a.Equals(b) {a.Equals(b)}  (compares references)");
+
+        string s1 = "biryani", s2 = new string("biryani".ToCharArray());
+        Console.WriteLine($"string: s1 == s2 {s1 == s2}, same object? {ReferenceEquals(s1, s2)}  (compares contents)");
+
+        var d1 = new CustomerDto(1, "Priya");
+        var d2 = new CustomerDto(1, "Priya");
+        Console.WriteLine($"record: d1 == d2 {d1 == d2}, same object? {ReferenceEquals(d1, d2)}  (compares values)");
+
+        Console.WriteLine($"ReferenceEquals(a, a) {ReferenceEquals(a, a)}");
+    }
+}
+```
+
+**Output**
+
+```text
+class:  a == b False, a.Equals(b) False  (compares references)
+string: s1 == s2 True, same object? False  (compares contents)
+record: d1 == d2 True, same object? False  (compares values)
+ReferenceEquals(a, a) True
+```
 
 > Remember: classes compare references by default; strings and records compare values; override `Equals` + `GetHashCode` together.
 

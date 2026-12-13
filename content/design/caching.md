@@ -113,6 +113,263 @@ def update_menu(restaurant_id, menu):
 **Pros:** simple; only data that's actually requested gets cached; if Redis goes down, the app still works (just slower).
 **Cons:** the first request after a miss is slow; data can be stale until the TTL expires or the key is deleted.
 
+### Run it: the complete program
+
+`Main` plays customers opening a menu and the restaurant editing it. Time is a number of minutes so you can see the 10-minute expiry; the "cache" is a dictionary standing in for Redis.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+public class FakeDatabase
+{
+    public int Reads;
+    private readonly Dictionary<string, string> _menus = new() { ["R12"] = "Paneer Tikka, Dal Makhani" };
+    public string LoadMenu(string id) { Reads++; return _menus[id]; }
+    public void SaveMenu(string id, string menu) => _menus[id] = menu;
+}
+
+public class FakeCache                                  // stands in for Redis: value + expiry time
+{
+    private readonly Dictionary<string, (string Value, int ExpiresAt)> _items = new();
+    public string? Get(string key, int now) => _items.TryGetValue(key, out var e) && e.ExpiresAt > now ? e.Value : null;
+    public void Set(string key, string value, int now, int ttl) => _items[key] = (value, now + ttl);
+    public void Remove(string key) => _items.Remove(key);
+}
+
+public class MenuService(FakeCache cache, FakeDatabase db)
+{
+    public string GetMenu(string restaurantId, int now)
+    {
+        string key = $"menu:{restaurantId}";
+        string? cached = cache.Get(key, now);
+        if (cached != null) { Console.WriteLine($"t={now}: HIT  -> {cached}"); return cached; }
+
+        string menu = db.LoadMenu(restaurantId);                  // MISS -> database
+        cache.Set(key, menu, now, ttl: 10);                         // keep it for 10 minutes
+        Console.WriteLine($"t={now}: MISS -> {menu} (loaded from DB)");
+        return menu;
+    }
+
+    public void UpdateMenu(string restaurantId, string menu, int now)
+    {
+        db.SaveMenu(restaurantId, menu);                          // 1. update the source of truth
+        cache.Remove($"menu:{restaurantId}");                     // 2. delete the cached copy
+        Console.WriteLine($"t={now}: menu updated, cache key deleted");
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var db = new FakeDatabase();
+        var menus = new MenuService(new FakeCache(), db);
+
+        menus.GetMenu("R12", now: 0);
+        menus.GetMenu("R12", now: 1);
+        menus.UpdateMenu("R12", "Paneer Tikka, Dal Makhani, Gulab Jamun", now: 2);
+        menus.GetMenu("R12", now: 3);
+        menus.GetMenu("R12", now: 8);
+        menus.GetMenu("R12", now: 14);                             // 11 minutes after it was cached: expired
+        Console.WriteLine($"Database reads: {db.Reads} for 5 requests");
+    }
+}
+```
+
+```java
+import java.util.HashMap;
+import java.util.Map;
+
+class FakeDatabase {
+    int reads = 0;
+    private final Map<String, String> menus = new HashMap<>(Map.of("R12", "Paneer Tikka, Dal Makhani"));
+    String loadMenu(String id) { reads++; return menus.get(id); }
+    void saveMenu(String id, String menu) { menus.put(id, menu); }
+}
+
+class FakeCache {                                          // stands in for Redis: value + expiry time
+    private final Map<String, String> values = new HashMap<>();
+    private final Map<String, Integer> expiresAt = new HashMap<>();
+    String get(String key, int now) { return values.containsKey(key) && expiresAt.get(key) > now ? values.get(key) : null; }
+    void set(String key, String value, int now, int ttl) { values.put(key, value); expiresAt.put(key, now + ttl); }
+    void remove(String key) { values.remove(key); expiresAt.remove(key); }
+}
+
+class MenuService {
+    private final FakeCache cache; private final FakeDatabase db;
+    MenuService(FakeCache cache, FakeDatabase db) { this.cache = cache; this.db = db; }
+
+    String getMenu(String restaurantId, int now) {
+        String key = "menu:" + restaurantId;
+        String cached = cache.get(key, now);
+        if (cached != null) { System.out.println("t=" + now + ": HIT  -> " + cached); return cached; }
+
+        String menu = db.loadMenu(restaurantId);                  // MISS -> database
+        cache.set(key, menu, now, 10);                              // keep it for 10 minutes
+        System.out.println("t=" + now + ": MISS -> " + menu + " (loaded from DB)");
+        return menu;
+    }
+
+    void updateMenu(String restaurantId, String menu, int now) {
+        db.saveMenu(restaurantId, menu);                          // 1. update the source of truth
+        cache.remove("menu:" + restaurantId);                     // 2. delete the cached copy
+        System.out.println("t=" + now + ": menu updated, cache key deleted");
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        FakeDatabase db = new FakeDatabase();
+        MenuService menus = new MenuService(new FakeCache(), db);
+
+        menus.getMenu("R12", 0);
+        menus.getMenu("R12", 1);
+        menus.updateMenu("R12", "Paneer Tikka, Dal Makhani, Gulab Jamun", 2);
+        menus.getMenu("R12", 3);
+        menus.getMenu("R12", 8);
+        menus.getMenu("R12", 14);                                   // 11 minutes after it was cached: expired
+        System.out.println("Database reads: " + db.reads + " for 5 requests");
+    }
+}
+```
+
+```python
+class FakeDatabase:
+    def __init__(self):
+        self.reads = 0
+        self._menus = {"R12": "Paneer Tikka, Dal Makhani"}
+    def load_menu(self, rid):
+        self.reads += 1
+        return self._menus[rid]
+    def save_menu(self, rid, menu):
+        self._menus[rid] = menu
+
+class FakeCache:                                   # stands in for Redis: value + expiry time
+    def __init__(self):
+        self._items = {}
+    def get(self, key, now):
+        item = self._items.get(key)
+        return item[0] if item and item[1] > now else None
+    def set(self, key, value, now, ttl):
+        self._items[key] = (value, now + ttl)
+    def remove(self, key):
+        self._items.pop(key, None)
+
+class MenuService:
+    def __init__(self, cache, db):
+        self.cache, self.db = cache, db
+
+    def get_menu(self, restaurant_id, now):
+        key = f"menu:{restaurant_id}"
+        cached = self.cache.get(key, now)
+        if cached is not None:
+            print(f"t={now}: HIT  -> {cached}")
+            return cached
+        menu = self.db.load_menu(restaurant_id)     # MISS -> database
+        self.cache.set(key, menu, now, ttl=10)      # keep it for 10 minutes
+        print(f"t={now}: MISS -> {menu} (loaded from DB)")
+        return menu
+
+    def update_menu(self, restaurant_id, menu, now):
+        self.db.save_menu(restaurant_id, menu)      # 1. update the source of truth
+        self.cache.remove(f"menu:{restaurant_id}")  # 2. delete the cached copy
+        print(f"t={now}: menu updated, cache key deleted")
+
+
+if __name__ == "__main__":
+    db = FakeDatabase()
+    menus = MenuService(FakeCache(), db)
+
+    menus.get_menu("R12", now=0)
+    menus.get_menu("R12", now=1)
+    menus.update_menu("R12", "Paneer Tikka, Dal Makhani, Gulab Jamun", now=2)
+    menus.get_menu("R12", now=3)
+    menus.get_menu("R12", now=8)
+    menus.get_menu("R12", now=14)                   # 11 minutes after it was cached: expired
+    print(f"Database reads: {db.reads} for 5 requests")
+```
+
+```cpp
+#include <iostream>
+#include <map>
+#include <optional>
+#include <string>
+using namespace std;
+
+class FakeDatabase {
+public:
+    int reads = 0;
+    string loadMenu(const string& id) { reads++; return menus_[id]; }
+    void saveMenu(const string& id, const string& menu) { menus_[id] = menu; }
+private:
+    map<string, string> menus_ = {{"R12", "Paneer Tikka, Dal Makhani"}};
+};
+
+class FakeCache {                                          // stands in for Redis: value + expiry time
+public:
+    optional<string> get(const string& key, int now) const {
+        auto it = items_.find(key);
+        if (it == items_.end() || it->second.second <= now) return nullopt;
+        return it->second.first;
+    }
+    void set(const string& key, const string& value, int now, int ttl) { items_[key] = {value, now + ttl}; }
+    void remove(const string& key) { items_.erase(key); }
+private:
+    map<string, pair<string, int>> items_;
+};
+
+class MenuService {
+public:
+    MenuService(FakeCache& cache, FakeDatabase& db) : cache_(cache), db_(db) {}
+
+    string getMenu(const string& restaurantId, int now) {
+        string key = "menu:" + restaurantId;
+        if (auto cached = cache_.get(key, now)) { cout << "t=" << now << ": HIT  -> " << *cached << "\n"; return *cached; }
+
+        string menu = db_.loadMenu(restaurantId);                 // MISS -> database
+        cache_.set(key, menu, now, 10);                             // keep it for 10 minutes
+        cout << "t=" << now << ": MISS -> " << menu << " (loaded from DB)\n";
+        return menu;
+    }
+
+    void updateMenu(const string& restaurantId, const string& menu, int now) {
+        db_.saveMenu(restaurantId, menu);                         // 1. update the source of truth
+        cache_.remove("menu:" + restaurantId);                    // 2. delete the cached copy
+        cout << "t=" << now << ": menu updated, cache key deleted\n";
+    }
+private:
+    FakeCache& cache_;
+    FakeDatabase& db_;
+};
+
+int main() {
+    FakeDatabase db;
+    FakeCache cache;
+    MenuService menus(cache, db);
+
+    menus.getMenu("R12", 0);
+    menus.getMenu("R12", 1);
+    menus.updateMenu("R12", "Paneer Tikka, Dal Makhani, Gulab Jamun", 2);
+    menus.getMenu("R12", 3);
+    menus.getMenu("R12", 8);
+    menus.getMenu("R12", 14);                                       // 11 minutes after it was cached: expired
+    cout << "Database reads: " << db.reads << " for 5 requests\n";
+}
+```
+
+**Output**
+
+```text
+t=0: MISS -> Paneer Tikka, Dal Makhani (loaded from DB)
+t=1: HIT  -> Paneer Tikka, Dal Makhani
+t=2: menu updated, cache key deleted
+t=3: MISS -> Paneer Tikka, Dal Makhani, Gulab Jamun (loaded from DB)
+t=8: HIT  -> Paneer Tikka, Dal Makhani, Gulab Jamun
+t=14: MISS -> Paneer Tikka, Dal Makhani, Gulab Jamun (loaded from DB)
+Database reads: 3 for 5 requests
+```
+
 > Remember: cache-aside = check cache → miss → load DB → store with TTL. On writes: update the DB, then **delete** the key.
 
 > **In real projects:** This is the pattern behind most `IDistributedCache`/Redis usage in ASP.NET Core apps: product pages, menus, user profiles, permission lists.

@@ -43,6 +43,42 @@
 
 > **Watch out:** don't call `GC.Collect()` in application code. The GC tunes itself; forcing collections usually makes performance worse.
 
+### Run it: the complete program
+
+`Main` asks the GC which generation an object is in: new objects start in gen 0, survivors move up one generation per collection, and a big array goes straight to the Large Object Heap (reported as gen 2).
+
+```csharp
+using System;
+
+public static class Program
+{
+    public static void Main()
+    {
+        var order = new object();
+        Console.WriteLine($"new object: gen {GC.GetGeneration(order)}");
+        GC.Collect();                                            // order is still referenced: it survives
+        Console.WriteLine($"after 1 collection: gen {GC.GetGeneration(order)}");
+        GC.Collect();
+        Console.WriteLine($"after 2 collections: gen {GC.GetGeneration(order)} (oldest)");
+
+        var report = new byte[100_000];                          // >= 85,000 bytes -> Large Object Heap
+        Console.WriteLine($"100,000-byte array: gen {GC.GetGeneration(report)} (LOH counts as gen 2)");
+        Console.WriteLine($"max generation: {GC.MaxGeneration}");
+        GC.KeepAlive(order);
+    }
+}
+```
+
+**Output**
+
+```text
+new object: gen 0
+after 1 collection: gen 1
+after 2 collections: gen 2 (oldest)
+100,000-byte array: gen 2 (LOH counts as gen 2)
+max generation: 2
+```
+
 > Remember: Gen 0 = new and cheap; Gen 2 = old and expensive; ≥ 85 KB goes to the LOH. Most objects should die young.
 
 ## IDisposable and using
@@ -74,6 +110,71 @@ using (var reader = new StreamReader("menu.csv"))
 - **`IAsyncDisposable`** + `await using` for resources whose cleanup is async (streams, `DbContext`).
 - **Dependency injection disposes for you:** services registered as scoped/transient are disposed when the request scope ends. Don't manually dispose objects the container gave you.
 - **`HttpClient` is the famous exception:** don't create and dispose one per request (it exhausts sockets). Use `IHttpClientFactory` / typed clients.
+
+### Run it: the complete program
+
+`Main` opens two resources with `using` declarations and one with a `using` block. Each resource prints when it's disposed, so you can see the reverse order and that disposal still happens when an exception is thrown.
+
+```csharp
+using System;
+
+public sealed class Resource(string name) : IDisposable
+{
+    public void Use() => Console.WriteLine($"  using {name}");
+    public void Dispose() => Console.WriteLine($"  disposed {name}");
+}
+
+public static class Program
+{
+    static void Export(bool fail)
+    {
+        using var file = new Resource("file");
+        using var connection = new Resource("connection");
+        file.Use();
+        connection.Use();
+        if (fail) throw new InvalidOperationException("export failed");
+        Console.WriteLine("  export finished");
+    }   // connection disposed, then file (reverse order)
+
+    public static void Main()
+    {
+        Console.WriteLine("normal run:");
+        Export(fail: false);
+
+        Console.WriteLine("failing run:");
+        try { Export(fail: true); }
+        catch (InvalidOperationException e) { Console.WriteLine($"  caught: {e.Message}"); }
+
+        Console.WriteLine("using block:");
+        using (var reader = new Resource("reader"))
+        {
+            reader.Use();
+        }
+        Console.WriteLine("after the block");
+    }
+}
+```
+
+**Output**
+
+```text
+normal run:
+  using file
+  using connection
+  export finished
+  disposed connection
+  disposed file
+failing run:
+  using file
+  using connection
+  disposed connection
+  disposed file
+  caught: export failed
+using block:
+  using reader
+  disposed reader
+after the block
+```
 
 > Remember: `IDisposable` releases non-memory resources right away; always wrap disposables in `using` (or let DI manage them).
 
@@ -135,6 +236,72 @@ public sealed class ReportExporter(Stream output) : IDisposable
 }
 ```
 
+### Run it: the complete program
+
+`Main` uses one buffer correctly (`using`, so `Dispose` runs and the finalizer is skipped) and forgets to dispose another. That one is cleaned up only when the GC runs its finalizer, later and on another thread.
+
+```csharp
+using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+public class NativeImageBuffer : IDisposable
+{
+    private IntPtr _handle;
+    private bool _disposed;
+    private readonly string _name;
+
+    public NativeImageBuffer(string name, int size) { _name = name; _handle = Marshal.AllocHGlobal(size); }
+
+    public void Dispose()
+    {
+        Dispose(disposing: true);
+        GC.SuppressFinalize(this);                               // finalizer no longer needed
+    }
+
+    protected virtual void Dispose(bool disposing)
+    {
+        if (_disposed) return;
+        Marshal.FreeHGlobal(_handle);                            // free the unmanaged memory
+        _handle = IntPtr.Zero;
+        _disposed = true;
+        Console.WriteLine($"  {_name}: freed by {(disposing ? "Dispose()" : "the finalizer")}");
+    }
+
+    ~NativeImageBuffer() => Dispose(disposing: false);           // safety net
+}
+
+public static class Program
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static void Forget() => new NativeImageBuffer("forgotten buffer", 1024);   // never disposed
+
+    public static void Main()
+    {
+        Console.WriteLine("with using:");
+        using (var buffer = new NativeImageBuffer("good buffer", 1024)) { }
+
+        Console.WriteLine("without Dispose:");
+        Forget();
+        Console.WriteLine("  (nothing freed yet)");
+        GC.Collect();
+        GC.WaitForPendingFinalizers();                           // only for the demo
+        Console.WriteLine("done");
+    }
+}
+```
+
+**Output**
+
+```text
+with using:
+  good buffer: freed by Dispose()
+without Dispose:
+  (nothing freed yet)
+  forgotten buffer: freed by the finalizer
+done
+```
+
 > Remember: Dispose = deterministic cleanup by you; finalizer = last-resort cleanup by the GC for unmanaged handles. Use `SafeHandle`, and you'll rarely need a finalizer.
 
 ## Memory leaks in managed code
@@ -173,6 +340,72 @@ public sealed class OrderPage : IDisposable
 ```
 
 **How to find leaks:** watch memory over time with `dotnet-counters` (GC heap size, Gen 2 count) or Application Insights; take two memory dumps (`dotnet-gcdump`, Visual Studio diagnostic tools) and compare which object counts keep growing; then follow the **"paths to root"** to see who is holding them.
+
+### Run it: the complete program
+
+`Main` opens and "closes" two pages that subscribe to a long-lived tracker. A `WeakReference` checks whether the GC could free each page: the one that never unsubscribes is still alive, so it leaked.
+
+```csharp
+using System;
+using System.Runtime.CompilerServices;
+
+public class OrderTracker                                        // lives for the whole app (singleton)
+{
+    public event EventHandler? StatusChanged;
+    public int Subscribers => StatusChanged?.GetInvocationList().Length ?? 0;
+}
+
+public class LeakyOrderPage
+{
+    private readonly byte[] _bigData = new byte[1_000_000];
+    public LeakyOrderPage(OrderTracker tracker) => tracker.StatusChanged += OnChanged;   // never removed
+    private void OnChanged(object? s, EventArgs e) { }
+}
+
+public sealed class OrderPage : IDisposable
+{
+    private readonly OrderTracker _tracker;
+    private readonly byte[] _bigData = new byte[1_000_000];
+    public OrderPage(OrderTracker tracker) { _tracker = tracker; _tracker.StatusChanged += OnChanged; }
+    private void OnChanged(object? s, EventArgs e) { }
+    public void Dispose() => _tracker.StatusChanged -= OnChanged;
+}
+
+public static class Program
+{
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static WeakReference OpenAndCloseLeaky(OrderTracker t) => new(new LeakyOrderPage(t));
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static WeakReference OpenAndCloseFixed(OrderTracker t)
+    {
+        var page = new OrderPage(t);
+        page.Dispose();                                          // unsubscribes
+        return new WeakReference(page);
+    }
+
+    public static void Main()
+    {
+        var tracker = new OrderTracker();
+        var leaky = OpenAndCloseLeaky(tracker);
+        var fixedPage = OpenAndCloseFixed(tracker);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Console.WriteLine($"leaky page still in memory? {leaky.IsAlive} (the tracker's event still points to it)");
+        Console.WriteLine($"fixed page still in memory? {fixedPage.IsAlive}");
+        Console.WriteLine($"tracker subscribers: {tracker.Subscribers}");
+    }
+}
+```
+
+**Output**
+
+```text
+leaky page still in memory? True (the tracker's event still points to it)
+fixed page still in memory? False
+tracker subscribers: 1
+```
 
 > Remember: .NET leaks = unwanted references kept alive (events, statics, caches, singletons). Find them by comparing heap snapshots.
 
@@ -213,6 +446,64 @@ async Task SendChunkAsync(Stream s, Memory<byte> chunk) => await s.WriteAsync(ch
 
 > **Watch out:** spans are a **performance** tool. Normal business code with strings and lists is fine; reach for spans in hot paths (parsers, serializers, high-volume processing) after profiling.
 
+### Run it: the complete program
+
+`Main` parses a CSV line with spans (no `Split`, no substrings), measures how many bytes that allocated compared with the `Split` version, and fills a `stackalloc` buffer.
+
+```csharp
+using System;
+using System.Globalization;
+using System.Text;
+
+public static class Program
+{
+    static (DateOnly Day, int OrderNo, decimal Total) ParseLine(ReadOnlySpan<char> line)
+    {
+        int c1 = line.IndexOf(',');
+        var day = DateOnly.Parse(line[..c1], CultureInfo.InvariantCulture);
+        line = line[(c1 + 1)..];
+        int c2 = line.IndexOf(',');
+        int orderNo = int.Parse(line[4..c2]);                    // skip "ORD-"
+        decimal total = decimal.Parse(line[(c2 + 1)..], CultureInfo.InvariantCulture);
+        return (day, orderNo, total);
+    }
+
+    static (DateOnly, int, decimal) ParseWithSplit(string line)
+    {
+        var parts = line.Split(',');                             // new array + 3 new strings
+        return (DateOnly.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1].Substring(4)), decimal.Parse(parts[2], CultureInfo.InvariantCulture));
+    }
+
+    public static void Main()
+    {
+        const string line = "2026-12-11,ORD-42,1249.50";
+        var (day, orderNo, total) = ParseLine(line);
+        Console.WriteLine($"day {day:yyyy-MM-dd}, order {orderNo}, total {total}");
+
+        ParseLine(line); ParseWithSplit(line);                   // warm up
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) ParseLine(line);
+        long spanBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; i++) ParseWithSplit(line);
+        long splitBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"1000 parses: span version allocated {spanBytes} bytes; Split version allocated more than 100 KB? {splitBytes > 100_000}");
+
+        Span<byte> buffer = stackalloc byte[256];                // on the stack: no GC at all
+        int written = Encoding.UTF8.GetBytes("QuickBite", buffer);
+        Console.WriteLine($"stackalloc: wrote {written} bytes, first byte '{(char)buffer[0]}'");
+    }
+}
+```
+
+**Output**
+
+```text
+day 2026-12-11, order 42, total 1249.50
+1000 parses: span version allocated 0 bytes; Split version allocated more than 100 KB? True
+stackalloc: wrote 9 bytes, first byte 'Q'
+```
+
 > Remember: Span = zero-copy slice for synchronous hot paths; Memory = the same idea for async and storage.
 
 ## ArrayPool and object pooling
@@ -244,6 +535,63 @@ public async Task<int> CopyWithBufferAsync(Stream source, Stream destination, Ca
 **Rules:** always return in `finally`; never use the array after returning it; don't assume its length equals what you asked for; clear it on return (`Return(buffer, clearArray: true)`) if it held sensitive data.
 
 **`ObjectPool<T>`** (Microsoft.Extensions.ObjectPool) does the same for expensive objects such as `StringBuilder`s. ASP.NET Core pools many things internally; `DbContext` pooling is available via `AddDbContextPool`.
+
+### Run it: the complete program
+
+`Main` copies a 200,000-byte "upload" through a rented buffer, then rents again to show the pool handing back a buffer instead of allocating a new one.
+
+```csharp
+using System;
+using System.Buffers;
+using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    static async Task<int> CopyWithBufferAsync(Stream source, Stream destination, CancellationToken ct)
+    {
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(81_920);    // may be LARGER than requested
+        try
+        {
+            Console.WriteLine($"  rented {buffer.Length} bytes (asked for 81,920)");
+            int total = 0, read;
+            while ((read = await source.ReadAsync(buffer.AsMemory(0, 81_920), ct)) > 0)
+            {
+                await destination.WriteAsync(buffer.AsMemory(0, read), ct);
+                total += read;
+            }
+            return total;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);               // always return it
+        }
+    }
+
+    public static async Task Main()
+    {
+        var upload = new MemoryStream(new byte[200_000]);
+        var saved = new MemoryStream();
+        int copied = await CopyWithBufferAsync(upload, saved, CancellationToken.None);
+        Console.WriteLine($"copied {copied} bytes; destination has {saved.Length}");
+
+        byte[] a = ArrayPool<byte>.Shared.Rent(4096);
+        ArrayPool<byte>.Shared.Return(a);
+        byte[] b = ArrayPool<byte>.Shared.Rent(4096);
+        Console.WriteLine($"second Rent got the same array back? {ReferenceEquals(a, b)}");
+        ArrayPool<byte>.Shared.Return(b);
+    }
+}
+```
+
+**Output**
+
+```text
+  rented 131072 bytes (asked for 81,920)
+copied 200000 bytes; destination has 200000
+second Rent got the same array back? True
+```
 
 > Remember: pool large or frequently allocated buffers (`ArrayPool<T>.Shared`) to reduce GC pressure; return them in `finally`.
 

@@ -38,6 +38,51 @@ Console.WriteLine(Environment.ProcessorCount);    // CPU cores available
 - **Dedicated `Thread`**: very long-running loops that would otherwise hog a pool thread (or `Task.Factory.StartNew(..., TaskCreationOptions.LongRunning)`). In ASP.NET Core, use a `BackgroundService` instead.
 - **Thread pool starvation:** if pool threads are blocked (`.Result`, `Thread.Sleep`, sync I/O), new work queues up and the app becomes slow under load even with low CPU. The cure is async I/O.
 
+### Run it: the complete program
+
+`Main` runs work on a dedicated thread and on the thread pool with `Task.Run`. It prints checks rather than thread ids, because ids change from run to run.
+
+```csharp
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    static int CountPrimes(int limit) =>
+        Enumerable.Range(2, limit - 1).Count(n => Enumerable.Range(2, (int)Math.Sqrt(n) - 1).All(d => n % d != 0));
+
+    public static async Task Main()
+    {
+        int mainThread = Environment.CurrentManagedThreadId;
+
+        bool ranElsewhere = false;
+        var t = new Thread(() => ranElsewhere = Environment.CurrentManagedThreadId != mainThread) { IsBackground = true };
+        t.Start();
+        t.Join();                                                   // wait for it
+        Console.WriteLine($"dedicated thread ran on a different thread? {ranElsewhere}");
+
+        bool onPool = false;
+        int primes = await Task.Run(() =>
+        {
+            onPool = Thread.CurrentThread.IsThreadPoolThread;
+            return CountPrimes(100_000);                            // CPU work off the main thread
+        });
+        Console.WriteLine($"Task.Run used a pool thread? {onPool}; primes up to 100,000: {primes}");
+        Console.WriteLine($"cores available > 0? {Environment.ProcessorCount > 0}");
+    }
+}
+```
+
+**Output**
+
+```text
+dedicated thread ran on a different thread? True
+Task.Run used a pool thread? True; primes up to 100,000: 9592
+cores available > 0? True
+```
+
 > Remember: use the ThreadPool (via `Task`) rather than creating threads; never block pool threads.
 
 ## Race conditions
@@ -66,6 +111,36 @@ Console.WriteLine(ordersProcessed);       // ❌ something like 73,512 — NOT 1
 3. **Atomic operations:** `Interlocked`.
 4. **Thread-safe collections:** `ConcurrentDictionary`, `ConcurrentQueue`, `Channel<T>`.
 5. **Locks:** `lock`, `SemaphoreSlim`.
+
+### Run it: the complete program
+
+`Main` counts one million orders on many threads, five times, with a plain `++`. Because increments get lost, the total is (almost always) wrong. The next section fixes it.
+
+```csharp
+using System;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    public static void Main()
+    {
+        bool lostUpdates = false;
+        for (int run = 1; run <= 5; run++)
+        {
+            int ordersProcessed = 0;
+            Parallel.For(0, 1_000_000, _ => ordersProcessed++);     // read, add, write: NOT atomic
+            if (ordersProcessed != 1_000_000) lostUpdates = true;
+        }
+        Console.WriteLine($"expected 1,000,000 each run; were increments lost in 5 runs? {lostUpdates}");
+    }
+}
+```
+
+**Output**
+
+```text
+expected 1,000,000 each run; were increments lost in 5 runs? True
+```
 
 > Remember: shared mutable data + multiple threads = race condition. Avoid sharing, or protect every access.
 
@@ -112,6 +187,71 @@ Console.WriteLine(processed);                             // ✅ always 100,000
 Interlocked.Add(ref totalPaise, 24_900);
 long old = Interlocked.Exchange(ref lastOrderId, newId);  // set and return the previous value
 Interlocked.CompareExchange(ref state, newValue: 1, comparand: 0);   // set to 1 only if it's currently 0
+```
+
+### Run it: the complete program
+
+100 customers try to reserve 1 biryani each at the same moment, and there are only 30 in stock. With `lock`, exactly 30 succeed and stock never goes below zero. `Main` then shows `Interlocked` making the counter from the previous section correct.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class InventoryService
+{
+    private readonly Lock _gate = new();                        // .NET 9 Lock type (an object works too)
+    private readonly Dictionary<string, int> _stock = new() { ["Biryani"] = 30 };
+
+    public bool TryReserve(string dish, int qty)
+    {
+        lock (_gate)                                            // check + act as one step
+        {
+            if (_stock.GetValueOrDefault(dish) < qty) return false;
+            _stock[dish] -= qty;
+            return true;
+        }
+    }
+
+    public int StockOf(string dish) { lock (_gate) return _stock[dish]; }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var inventory = new InventoryService();
+        int succeeded = 0, failed = 0;
+        Parallel.For(0, 100, _ =>
+        {
+            if (inventory.TryReserve("Biryani", 1)) Interlocked.Increment(ref succeeded);
+            else Interlocked.Increment(ref failed);
+        });
+        Console.WriteLine($"reserved {succeeded}, refused {failed}, stock left {inventory.StockOf("Biryani")}");
+
+        int processed = 0;
+        Parallel.For(0, 1_000_000, _ => Interlocked.Increment(ref processed));
+        Console.WriteLine($"Interlocked counter: {processed}");
+
+        long totalPaise = 0;
+        Interlocked.Add(ref totalPaise, 24_900);
+        long lastOrderId = 41;
+        long old = Interlocked.Exchange(ref lastOrderId, 42);
+        int state = 0;
+        int before1 = Interlocked.CompareExchange(ref state, 1, 0);   // 0 -> 1 succeeds
+        int before2 = Interlocked.CompareExchange(ref state, 1, 0);   // already 1: no change
+        Console.WriteLine($"Add -> {totalPaise}, Exchange returned {old} (now {lastOrderId}), CompareExchange saw {before1} then {before2}, state {state}");
+    }
+}
+```
+
+**Output**
+
+```text
+reserved 30, refused 70, stock left 0
+Interlocked counter: 1000000
+Add -> 24900, Exchange returned 41 (now 42), CompareExchange saw 0 then 1, state 1
 ```
 
 > Remember: `lock` protects a block of code; `Interlocked` makes single-variable updates atomic.
@@ -166,6 +306,92 @@ public async Task RefreshTokenAsync()
 
 **Across servers**, in-process locks don't help (each server has its own memory). Use a **distributed lock** (Redis `SET key value NX EX`, Azure Blob leases) or database constraints.
 
+### Run it: the complete program
+
+20 quote requests arrive at once, but the partner API allows only 5 at a time. `Main` measures the most calls that were ever in flight together, then lets 10 callers race to refresh a token that should be fetched only once.
+
+```csharp
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+public class QuoteService
+{
+    private static readonly SemaphoreSlim _throttle = new(initialCount: 5, maxCount: 5);
+    private int _inFlight, _maxInFlight;
+    public int MaxInFlight => _maxInFlight;
+
+    public async Task<decimal> GetDeliveryQuoteAsync(int orderId)
+    {
+        await _throttle.WaitAsync();                             // wait for a free slot
+        try
+        {
+            int now = Interlocked.Increment(ref _inFlight);
+            InterlockedMax(ref _maxInFlight, now);
+            await Task.Delay(100);                               // "partner API call"
+            Interlocked.Decrement(ref _inFlight);
+            return 30m + orderId;
+        }
+        finally
+        {
+            _throttle.Release();                                 // always give the slot back
+        }
+    }
+
+    static void InterlockedMax(ref int target, int value)
+    {
+        int seen;
+        while ((seen = target) < value && Interlocked.CompareExchange(ref target, value, seen) != seen) { }
+    }
+}
+
+public class TokenCache
+{
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);     // an async-friendly lock
+    private string? _token;
+    public int Refreshes;
+
+    public async Task<string> GetTokenAsync()
+    {
+        if (_token is not null) return _token;
+        await _refreshLock.WaitAsync();
+        try
+        {
+            if (_token is null)                                  // check again inside the lock
+            {
+                await Task.Delay(50);                            // "call the auth server"
+                Refreshes++;
+                _token = "token-abc";
+            }
+            return _token;
+        }
+        finally { _refreshLock.Release(); }
+    }
+}
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var quotes = new QuoteService();
+        var results = await Task.WhenAll(Enumerable.Range(1, 20).Select(quotes.GetDeliveryQuoteAsync));
+        Console.WriteLine($"{results.Length} quotes, most in flight at once: {quotes.MaxInFlight}");
+
+        var cache = new TokenCache();
+        var tokens = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => cache.GetTokenAsync()));
+        Console.WriteLine($"10 callers got '{tokens.Distinct().Single()}', auth server called {cache.Refreshes} time");
+    }
+}
+```
+
+**Output**
+
+```text
+20 quotes, most in flight at once: 5
+10 callers got 'token-abc', auth server called 1 time
+```
+
 > Remember: `SemaphoreSlim` for async code and "max N at a time"; `Mutex` only across processes; distributed locks across servers.
 
 ## Deadlocks
@@ -188,6 +414,52 @@ void Transfer2() { lock (_walletB) { Thread.Sleep(10); lock (_walletA) { /* move
 5. **Prefer higher-level tools** (concurrent collections, channels, immutable data) that need no manual locking.
 
 (Databases deadlock too; SQL Server picks a victim and rolls it back. See *SQL → Transactions*.)
+
+### Run it: the complete program
+
+`Main` makes two transfers take the wallet locks in opposite order. A `Barrier` makes sure each has its first lock before reaching for the second, so they deadlock every time. `Monitor.TryEnter` with a timeout lets the program notice instead of hanging forever. Then both transfers take the locks in the same order and finish.
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    static readonly object WalletA = new(), WalletB = new();
+
+    static bool Transfer(object first, object second, Barrier barrier)
+    {
+        lock (first)
+        {
+            barrier.SignalAndWait();                             // both threads now hold their first lock
+            if (!Monitor.TryEnter(second, TimeSpan.FromMilliseconds(500))) return false;   // would wait forever with lock
+            try { return true; }                                 // move money
+            finally { Monitor.Exit(second); }
+        }
+    }
+
+    public static void Main()
+    {
+        var barrier = new Barrier(2);
+        var t1 = Task.Run(() => Transfer(WalletA, WalletB, barrier));   // A then B
+        var t2 = Task.Run(() => Transfer(WalletB, WalletA, barrier));   // B then A
+        Console.WriteLine($"opposite order: transfer 1 done? {t1.Result}, transfer 2 done? {t2.Result} -> deadlock");
+
+        barrier = new Barrier(2);
+        var t3 = Task.Run(() => Transfer(WalletA, WalletB, barrier));
+        var t4 = Task.Run(() => { barrier.SignalAndWait(); lock (WalletA) lock (WalletB) return true; });   // same order: A then B
+        Console.WriteLine($"same order:     transfer 1 done? {t3.Result}, transfer 2 done? {t4.Result}");
+    }
+}
+```
+
+**Output**
+
+```text
+opposite order: transfer 1 done? False, transfer 2 done? False -> deadlock
+same order:     transfer 1 done? True, transfer 2 done? True
+```
 
 > Remember: deadlock = circular waiting. Consistent lock ordering + short locks + timeouts prevent it.
 
@@ -216,6 +488,56 @@ if (pending.TryDequeue(out var next)) Process(next);
 | `BlockingCollection<T>` | Queue with blocking `Take` | Older producer/consumer code (prefer `Channel<T>`) |
 
 > **Watch out:** each **single** operation is thread-safe, but a **sequence** of them isn't atomic: `if (!dict.ContainsKey(k)) dict[k] = v;` is still a race. Use the combined methods (`GetOrAdd`, `AddOrUpdate`, `TryAdd`).
+### Run it: the complete program
+
+1,000 parallel "page views" update the viewer count with no lock and no lost updates. `Main` also shows that `GetOrAdd`'s factory may run more than once under contention, although every caller still gets the same stored value.
+
+```csharp
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    public static void Main()
+    {
+        var viewers = new ConcurrentDictionary<int, int>();
+        Parallel.For(0, 1000, i => viewers.AddOrUpdate(i % 2 == 0 ? 7 : 9, 1, (_, current) => current + 1));
+        Console.WriteLine($"restaurant 7: {viewers[7]} viewers, restaurant 9: {viewers[9]} viewers");
+        viewers.TryRemove(9, out var removed);
+        Console.WriteLine($"TryRemove(9) removed {removed}; keys left: {string.Join(", ", viewers.Keys)}");
+
+        var menuCache = new ConcurrentDictionary<int, string>();
+        int factoryRuns = 0;
+        var results = new string[50];
+        Parallel.For(0, 50, i => results[i] = menuCache.GetOrAdd(7, id =>
+        {
+            Interlocked.Increment(ref factoryRuns);
+            Thread.Sleep(20);                                    // slow load: other threads arrive meanwhile
+            return $"menu {id} (load #{factoryRuns})";
+        }));
+        Console.WriteLine($"all 50 callers got the same value? {results.Distinct().Count() == 1}; factory ran at least once? {factoryRuns >= 1}");
+
+        var pending = new ConcurrentQueue<int>();
+        Parallel.For(1, 101, pending.Enqueue);
+        int sum = 0;
+        while (pending.TryDequeue(out var orderId)) sum += orderId;
+        Console.WriteLine($"queued and drained 100 orders, id sum {sum}");
+    }
+}
+```
+
+**Output**
+
+```text
+restaurant 7: 500 viewers, restaurant 9: 500 viewers
+TryRemove(9) removed 500; keys left: 7
+all 50 callers got the same value? True; factory ran at least once? True
+queued and drained 100 orders, id sum 5050
+```
+
 
 ## Parallel.For, Parallel.ForEach and PLINQ
 **In plain words:** For **CPU-heavy** work on many items, `Parallel` and PLINQ split the work across all CPU cores automatically.
@@ -244,6 +566,54 @@ var heavyScores = restaurants
 ```
 
 **When parallelism helps:** many items × real CPU work per item, on a multi-core machine. **When it doesn't:** tiny work per item (the coordination overhead costs more), I/O-bound work (use async), or inside ASP.NET Core requests (all cores are already busy serving other requests).
+
+### Run it: the complete program
+
+`Main` totals orders with `Parallel.For`, checks that PLINQ gives the same answer as plain LINQ, and re-indexes 12 restaurants with `Parallel.ForEachAsync` limited to 3 at a time.
+
+```csharp
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+
+public static class Program
+{
+    static bool IsPrime(int n) => n >= 2 && Enumerable.Range(2, (int)Math.Sqrt(n) - 1).All(d => n % d != 0);
+
+    public static async Task Main()
+    {
+        long[] orderPaise = Enumerable.Range(1, 1000).Select(i => (long)i * 100).ToArray();
+        long totalPaise = 0;
+        Parallel.For(0, orderPaise.Length, i => Interlocked.Add(ref totalPaise, orderPaise[i]));
+        Console.WriteLine($"Parallel.For total: {totalPaise} paise (sequential: {orderPaise.Sum()})");
+
+        int sequential = Enumerable.Range(1, 200_000).Count(IsPrime);
+        int parallel = Enumerable.Range(1, 200_000).AsParallel().Count(IsPrime);
+        var top3 = Enumerable.Range(1, 200_000).AsParallel().Where(IsPrime).OrderByDescending(n => n).Take(3);
+        Console.WriteLine($"PLINQ primes: {parallel} (same as LINQ? {parallel == sequential}); largest three: {string.Join(", ", top3)}");
+
+        int inFlight = 0, maxInFlight = 0, done = 0;
+        await Parallel.ForEachAsync(Enumerable.Range(1, 12), new ParallelOptions { MaxDegreeOfParallelism = 3 }, async (id, ct) =>
+        {
+            int now = Interlocked.Increment(ref inFlight);
+            lock (typeof(Program)) maxInFlight = Math.Max(maxInFlight, now);
+            await Task.Delay(50, ct);                            // "reindex restaurant id"
+            Interlocked.Decrement(ref inFlight);
+            Interlocked.Increment(ref done);
+        });
+        Console.WriteLine($"ForEachAsync reindexed {done} restaurants, never more than {maxInFlight} at once");
+    }
+}
+```
+
+**Output**
+
+```text
+Parallel.For total: 50050000 paise (sequential: 50050000)
+PLINQ primes: 17984 (same as LINQ? True); largest three: 199999, 199967, 199961
+ForEachAsync reindexed 12 restaurants, never more than 3 at once
+```
 
 > Remember: `Parallel.ForEach` / PLINQ for CPU-bound batches; `Parallel.ForEachAsync` for I/O with a concurrency cap; measure before and after.
 
@@ -284,6 +654,62 @@ public class ReceiptWorker(Channel<ReceiptJob> channel, IServiceScopeFactory sco
 ```
 
 **Channel vs a message broker:** a channel lives **in memory, in one process**; items are lost if the app restarts. For work that must survive restarts or be shared between servers, use a broker (Service Bus, RabbitMQ).
+
+### Run it: the complete program
+
+`Main` plays both sides without ASP.NET: a producer task queues 6 receipt jobs into a bounded channel that holds only 2 (so it has to wait), while a consumer task sends them one by one, in order.
+
+```csharp
+using System;
+using System.Threading.Channels;
+using System.Threading.Tasks;
+
+public record ReceiptJob(int OrderId);
+
+public static class Program
+{
+    public static async Task Main()
+    {
+        var channel = Channel.CreateBounded<ReceiptJob>(new BoundedChannelOptions(2)
+        {
+            FullMode = BoundedChannelFullMode.Wait                // producer waits when 2 jobs are queued
+        });
+
+        var producer = Task.Run(async () =>
+        {
+            for (int id = 1; id <= 6; id++)
+                await channel.Writer.WriteAsync(new ReceiptJob(id));   // like the POST endpoint
+            channel.Writer.Complete();                                   // no more jobs
+        });
+
+        int sent = 0;
+        var consumer = Task.Run(async () =>
+        {
+            await foreach (var job in channel.Reader.ReadAllAsync())     // like the BackgroundService
+            {
+                await Task.Delay(30);                                    // "send the email"
+                Console.WriteLine($"receipt sent for order {job.OrderId}");
+                sent++;
+            }
+        });
+
+        await Task.WhenAll(producer, consumer);
+        Console.WriteLine($"all done: {sent} receipts");
+    }
+}
+```
+
+**Output**
+
+```text
+receipt sent for order 1
+receipt sent for order 2
+receipt sent for order 3
+receipt sent for order 4
+receipt sent for order 5
+receipt sent for order 6
+all done: 6 receipts
+```
 
 > Remember: `Channel<T>` = async in-memory queue with back-pressure, the modern producer/consumer tool inside one app.
 

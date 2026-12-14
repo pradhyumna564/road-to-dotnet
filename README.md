@@ -67,16 +67,16 @@ _Java is the language most colleges teach and most campus placement tests use; e
 - ⬜ [Java basics and the JVM](content/java/basics.md)
 - ⬜ [Data types, variables and operators](content/java/data-types.md)
 - ⬜ [Control flow, loops, arrays and methods](content/java/control-flow.md)
-- ⬜ Classes, objects and encapsulation
-- ⬜ Inheritance, polymorphism, abstraction and interfaces
-- ⬜ Strings, StringBuilder and the String pool
-- ⬜ Exception handling and file I/O
-- ⬜ Collections framework
-- ⬜ Generics
-- ⬜ Java 8: lambdas, streams and Optional
-- ⬜ Multithreading and concurrency
-- ⬜ JVM internals, memory and garbage collection
-- ⬜ Modern Java: 10 to 21
+- ⬜ [Classes, objects and encapsulation](content/java/oop.md)
+- ⬜ [Inheritance, polymorphism, abstraction and interfaces](content/java/inheritance.md)
+- ⬜ [Strings, StringBuilder and the String pool](content/java/strings.md)
+- ⬜ [Exception handling and file I/O](content/java/exceptions.md)
+- ⬜ [Collections framework](content/java/collections.md)
+- ⬜ [Generics](content/java/generics.md)
+- ⬜ [Java 8: lambdas, streams and Optional](content/java/java8.md)
+- ⬜ [Multithreading and concurrency](content/java/multithreading.md)
+- ⬜ [JVM internals, memory and garbage collection](content/java/jvm-memory.md)
+- ⬜ [Modern Java: 10 to 21](content/java/modern-java.md)
 
 ### Data structures and algorithms
 

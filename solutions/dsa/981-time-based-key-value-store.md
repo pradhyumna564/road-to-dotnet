@@ -85,6 +85,18 @@ class TimeMap:
         pass
 ```
 
+```cpp
+class TimeMap {
+public:
+    void set(string key, string value, int timestamp) {
+
+    }
+    string get(string key, int timestamp) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda m: [m.set("door", "open", 1), m.set("door", "closed", 5), m.get("door", 3), m.get("door", 5), m.get("door", 0), m.get("window", 9)])(TimeMap())` => `[None, None, "open", "closed", "", ""]`
 - `(lambda m: [m.set("a", "x", 10), m.get("a", 100)])(TimeMap())` => `[None, "x"]`
@@ -139,6 +151,22 @@ class TimeMap:
             if t <= timestamp:
                 return v
         return ""
+```
+
+```cpp
+class TimeMap {
+    unordered_map<string, vector<pair<int, string>>> data;   // key -> {time, value} in time order
+public:
+    void set(string key, string value, int timestamp) { data[key].push_back({timestamp, value}); }
+    string get(string key, int timestamp) {
+        auto it = data.find(key);
+        if (it == data.end()) return "";
+        auto& list = it->second;
+        for (int i = (int)list.size() - 1; i >= 0; i--)
+            if (list[i].first <= timestamp) return list[i].second;
+        return "";
+    }
+};
 ```
 
 ### Complexity
@@ -202,6 +230,22 @@ class TimeMap:
     def get(self, key: str, timestamp: int) -> str:
         i = bisect.bisect_right(self.times[key], timestamp)   # first time > timestamp
         return self.values[key][i - 1] if i else ""
+```
+
+```cpp
+class TimeMap {
+    unordered_map<string, map<int, string>> data;            // std::map keeps times sorted
+public:
+    void set(string key, string value, int timestamp) { data[key][timestamp] = value; }
+    string get(string key, int timestamp) {
+        auto it = data.find(key);
+        if (it == data.end()) return "";
+        auto& m = it->second;
+        auto up = m.upper_bound(timestamp);                   // first time > timestamp
+        if (up == m.begin()) return "";
+        return prev(up)->second;                              // largest time ≤ timestamp
+    }
+};
 ```
 
 ### Dry run — `door` history = [(1, open), (5, closed)], `get("door", 3)`

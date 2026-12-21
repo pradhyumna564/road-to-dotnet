@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> searchRange(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().searchRange([1, 3, 3, 3, 6, 8], 3)` => `[1, 3]`
 - `Solution().searchRange([1, 3, 3, 3, 6, 8], 4)` => `[-1, -1]`
@@ -109,6 +118,20 @@ class Solution:
         while r + 1 < len(nums) and nums[r + 1] == target:
             r += 1
         return [l, r]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> searchRange(vector<int>& nums, int target) {
+        auto it = lower_bound(nums.begin(), nums.end(), target);
+        if (it == nums.end() || *it != target) return {-1, -1};
+        int l = it - nums.begin(), r = l;
+        while (l > 0 && nums[l - 1] == target) l--;
+        while (r < (int)nums.size() - 1 && nums[r + 1] == target) r++;
+        return {l, r};
+    }
+};
 ```
 
 ### Complexity
@@ -178,6 +201,27 @@ class Solution:
         if first == len(nums) or nums[first] != target:
             return [-1, -1]
         return [first, lb(target + 1) - 1]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> searchRange(vector<int>& nums, int target) {
+        int first = lowerBound(nums, target);
+        if (first == (int)nums.size() || nums[first] != target) return {-1, -1};
+        return {first, lowerBound(nums, (long long)target + 1) - 1};
+    }
+private:
+    int lowerBound(const vector<int>& nums, long long x) {
+        int lo = 0, hi = nums.size();
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] >= x) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 3, 3, 3, 6, 8]`, `target = 3`

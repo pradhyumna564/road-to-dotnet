@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool searchMatrix(vector<vector<int>>& matrix, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().searchMatrix([[1, 4, 7, 10], [12, 15, 18, 21], [25, 28, 31, 34]], 18)` => `True`
 - `Solution().searchMatrix([[1, 4, 7, 10], [12, 15, 18, 21], [25, 28, 31, 34]], 11)` => `False`
@@ -116,6 +125,21 @@ class Solution:
             else:
                 r += 1
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool searchMatrix(vector<vector<int>>& matrix, int target) {
+        int r = 0, c = (int)matrix[0].size() - 1;  // start at the top-right corner
+        while (r < (int)matrix.size() && c >= 0) {
+            if (matrix[r][c] == target) return true;
+            if (matrix[r][c] > target) c--;
+            else r++;
+        }
+        return false;
+    }
+};
 ```
 
 ### Complexity
@@ -176,6 +200,24 @@ class Solution:
             else:
                 hi = mid - 1
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool searchMatrix(vector<vector<int>>& matrix, int target) {
+        int m = matrix.size(), n = matrix[0].size();
+        int lo = 0, hi = m * n - 1;                // treat the matrix as one sorted array
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            int v = matrix[mid / n][mid % n];
+            if (v == target) return true;
+            if (v < target) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        return false;
+    }
+};
 ```
 
 ### Dry run — target = 18 (n = 4)

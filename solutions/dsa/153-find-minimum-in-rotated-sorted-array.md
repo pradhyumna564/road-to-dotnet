@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findMin(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findMin([5, 6, 9, 1, 3])` => `1`
 - `Solution().findMin([2, 4, 8])` => `2`
@@ -101,6 +110,17 @@ class Solution:
             if nums[i] < nums[i - 1]:
                 return nums[i]
         return nums[0]
+```
+
+```cpp
+class Solution {
+public:
+    int findMin(vector<int>& nums) {
+        for (size_t i = 1; i < nums.size(); i++)
+            if (nums[i] < nums[i - 1]) return nums[i];
+        return nums[0];
+    }
+};
 ```
 
 ### Complexity
@@ -152,6 +172,21 @@ class Solution:
             else:
                 hi = mid
         return nums[lo]
+```
+
+```cpp
+class Solution {
+public:
+    int findMin(vector<int>& nums) {
+        int lo = 0, hi = (int)nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] > nums[hi]) lo = mid + 1;   // minimum is right of mid
+            else hi = mid;
+        }
+        return nums[lo];
+    }
+};
 ```
 
 ### Dry run — `nums = [5, 6, 9, 1, 3]`

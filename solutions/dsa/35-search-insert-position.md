@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int searchInsert(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().searchInsert([2, 4, 7, 9], 7)` => `2`
 - `Solution().searchInsert([2, 4, 7, 9], 5)` => `2`
@@ -101,6 +110,17 @@ class Solution:
         while i < len(nums) and nums[i] < target:
             i += 1
         return i
+```
+
+```cpp
+class Solution {
+public:
+    int searchInsert(vector<int>& nums, int target) {
+        int i = 0;
+        while (i < (int)nums.size() && nums[i] < target) i++;
+        return i;
+    }
+};
 ```
 
 ### Complexity
@@ -152,6 +172,21 @@ class Solution:
             else:
                 lo = mid + 1
         return lo
+```
+
+```cpp
+class Solution {
+public:
+    int searchInsert(vector<int>& nums, int target) {
+        int lo = 0, hi = nums.size();
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] >= target) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;                                 // = lower_bound(...) - nums.begin()
+    }
+};
 ```
 
 ### Dry run — `nums = [2, 4, 7, 9]`, `target = 5`

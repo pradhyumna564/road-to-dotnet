@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int mySqrt(int x) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().mySqrt(15)` => `3`
 - `Solution().mySqrt(16)` => `4`
@@ -99,6 +108,17 @@ class Solution:
         while (r + 1) * (r + 1) <= x:
             r += 1
         return r
+```
+
+```cpp
+class Solution {
+public:
+    int mySqrt(int x) {
+        long long r = 0;
+        while ((r + 1) * (r + 1) <= x) r++;
+        return r;
+    }
+};
 ```
 
 ### Complexity
@@ -150,6 +170,21 @@ class Solution:
             else:
                 lo = mid + 1
         return lo - 1
+```
+
+```cpp
+class Solution {
+public:
+    int mySqrt(int x) {
+        long long lo = 0, hi = (long long)x + 1;   // first r with r*r > x
+        while (lo < hi) {
+            long long mid = lo + (hi - lo) / 2;
+            if (mid * mid > x) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo - 1;
+    }
+};
 ```
 
 ### Dry run — `x = 15`

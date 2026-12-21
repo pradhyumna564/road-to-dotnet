@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().search([-4, 0, 3, 7, 11, 20], 7)` => `3`
 - `Solution().search([-4, 0, 3, 7, 11, 20], 5)` => `-1`
@@ -101,6 +110,17 @@ class Solution:
             if x == target:
                 return i
         return -1
+```
+
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        for (int i = 0; i < (int)nums.size(); i++)
+            if (nums[i] == target) return i;
+        return -1;
+    }
+};
 ```
 
 ### Complexity
@@ -156,6 +176,22 @@ class Solution:
             else:
                 hi = mid - 1
         return -1
+```
+
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int lo = 0, hi = (int)nums.size() - 1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] == target) return mid;
+            if (nums[mid] < target) lo = mid + 1;
+            else hi = mid - 1;
+        }
+        return -1;
+    }
+};
 ```
 
 ### Dry run — `nums = [-4, 0, 3, 7, 11, 20]`, `target = 5`

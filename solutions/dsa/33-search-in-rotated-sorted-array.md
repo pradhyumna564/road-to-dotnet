@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().search([5, 6, 9, 1, 3], 1)` => `3`
 - `Solution().search([5, 6, 9, 1, 3], 7)` => `-1`
@@ -142,6 +151,28 @@ class Solution:
         return -1
 ```
 
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int n = nums.size(), lo = 0, hi = n - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] > nums[hi]) lo = mid + 1; else hi = mid;
+        }
+        int p = lo;                                // index of the minimum
+        if (target >= nums[p] && target <= nums[n - 1]) { lo = p; hi = n - 1; }
+        else { lo = 0; hi = p - 1; }
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] == target) return mid;
+            if (nums[mid] < target) lo = mid + 1; else hi = mid - 1;
+        }
+        return -1;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(log n) — two binary searches.
 - **Space:** O(1)
@@ -212,6 +243,27 @@ class Solution:
                 else:
                     hi = mid - 1
         return -1
+```
+
+```cpp
+class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int lo = 0, hi = (int)nums.size() - 1;
+        while (lo <= hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] == target) return mid;
+            if (nums[lo] <= nums[mid]) {           // left half is sorted
+                if (nums[lo] <= target && target < nums[mid]) hi = mid - 1;
+                else lo = mid + 1;
+            } else {                               // right half is sorted
+                if (nums[mid] < target && target <= nums[hi]) lo = mid + 1;
+                else hi = mid - 1;
+            }
+        }
+        return -1;
+    }
+};
 ```
 
 ### Dry run — `nums = [5, 6, 9, 1, 3]`, `target = 1`

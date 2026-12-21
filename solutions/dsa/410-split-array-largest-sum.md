@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int splitArray(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().splitArray([3, 1, 4, 1, 5], 2)` => `8`
 - `Solution().splitArray([1, 4, 4], 3)` => `4`
@@ -131,6 +140,25 @@ class Solution:
                     if dp[j - 1][p] < INF:
                         dp[j][i] = min(dp[j][i], max(dp[j - 1][p], pre[i] - pre[p]))
         return dp[k][n]
+```
+
+```cpp
+class Solution {
+public:
+    int splitArray(vector<int>& nums, int k) {
+        int n = nums.size();
+        vector<long long> pre(n + 1, 0);
+        for (int i = 0; i < n; i++) pre[i + 1] = pre[i] + nums[i];
+        vector<vector<long long>> dp(k + 1, vector<long long>(n + 1, LLONG_MAX));
+        dp[0][0] = 0;
+        for (int j = 1; j <= k; j++)
+            for (int i = j; i <= n; i++)
+                for (int p = j - 1; p < i; p++)
+                    if (dp[j - 1][p] != LLONG_MAX)
+                        dp[j][i] = min(dp[j][i], max(dp[j - 1][p], pre[i] - pre[p]));
+        return dp[k][n];
+    }
+};
 ```
 
 ### Complexity
@@ -212,6 +240,32 @@ class Solution:
             else:
                 lo = mid + 1
         return lo
+```
+
+```cpp
+class Solution {
+public:
+    int splitArray(vector<int>& nums, int k) {
+        long long lo = 0, hi = 0;
+        for (int x : nums) { lo = max(lo, (long long)x); hi += x; }
+        while (lo < hi) {
+            long long mid = lo + (hi - lo) / 2;
+            if (parts(nums, mid) <= k) hi = mid;
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+private:
+    int parts(const vector<int>& nums, long long limit) {
+        int count = 1;
+        long long cur = 0;
+        for (int x : nums) {
+            if (cur + x > limit) { count++; cur = 0; }
+            cur += x;
+        }
+        return count;
+    }
+};
 ```
 
 ### Dry run — `nums = [3, 1, 4, 1, 5]`, `k = 2`

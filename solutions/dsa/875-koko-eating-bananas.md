@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int minEatingSpeed(vector<int>& piles, int h) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().minEatingSpeed([4, 9, 5], 6)` => `4`
 - `Solution().minEatingSpeed([10], 3)` => `4`
@@ -107,6 +116,19 @@ class Solution:
         while sum((p + k - 1) // k for p in piles) > h:
             k += 1
         return k
+```
+
+```cpp
+class Solution {
+public:
+    int minEatingSpeed(vector<int>& piles, int h) {
+        for (int k = 1; ; k++) {
+            long long hours = 0;
+            for (int p : piles) hours += (p + (long long)k - 1) / k;
+            if (hours <= h) return k;
+        }
+    }
+};
 ```
 
 ### Complexity
@@ -162,6 +184,23 @@ class Solution:
             else:
                 lo = k + 1
         return lo
+```
+
+```cpp
+class Solution {
+public:
+    int minEatingSpeed(vector<int>& piles, int h) {
+        int lo = 1, hi = *max_element(piles.begin(), piles.end());
+        while (lo < hi) {
+            int k = lo + (hi - lo) / 2;
+            long long hours = 0;
+            for (int p : piles) hours += ((long long)p + k - 1) / k;   // ceil(p / k)
+            if (hours <= h) hi = k;
+            else lo = k + 1;
+        }
+        return lo;
+    }
+};
 ```
 
 ### Dry run — `piles = [4, 9, 5]`, `h = 6`

@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findPeakElement(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda a: (lambda i: (i == 0 or a[i - 1] < a[i]) and (i == len(a) - 1 or a[i] > a[i + 1]))(Solution().findPeakElement(a)))([1, 4, 2, 6, 5])` => `True`
 - `Solution().findPeakElement([3, 2, 1])` => `0`
@@ -104,6 +113,17 @@ class Solution:
             if nums[i] > nums[i + 1]:
                 return i
         return len(nums) - 1
+```
+
+```cpp
+class Solution {
+public:
+    int findPeakElement(vector<int>& nums) {
+        for (size_t i = 0; i + 1 < nums.size(); i++)
+            if (nums[i] > nums[i + 1]) return i;
+        return nums.size() - 1;
+    }
+};
 ```
 
 ### Complexity
@@ -155,6 +175,21 @@ class Solution:
             else:
                 hi = mid                                   # downhill → peak at mid or left
         return lo
+```
+
+```cpp
+class Solution {
+public:
+    int findPeakElement(vector<int>& nums) {
+        int lo = 0, hi = (int)nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (nums[mid] < nums[mid + 1]) lo = mid + 1;   // uphill → peak on the right
+            else hi = mid;                                 // downhill → peak at mid or left
+        }
+        return lo;
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 4, 2, 6, 5]`

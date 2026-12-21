@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    double findMedianSortedArrays(vector<int>& nums1, vector<int>& nums2) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findMedianSortedArrays([1, 4], [2, 7, 9])` => `4.0`
 - `Solution().findMedianSortedArrays([1, 2], [3, 4])` => `2.5`
@@ -110,6 +119,18 @@ class Solution:
         all_ = list(heapq.merge(nums1, nums2))
         t = len(all_)
         return float(all_[t // 2]) if t % 2 else (all_[t // 2 - 1] + all_[t // 2]) / 2
+```
+
+```cpp
+class Solution {
+public:
+    double findMedianSortedArrays(vector<int>& nums1, vector<int>& nums2) {
+        vector<int> all(nums1.size() + nums2.size());
+        merge(nums1.begin(), nums1.end(), nums2.begin(), nums2.end(), all.begin());   // std::merge
+        int t = all.size();
+        return t % 2 == 1 ? all[t / 2] : (all[t / 2 - 1] + all[t / 2]) / 2.0;
+    }
+};
 ```
 
 ### Complexity
@@ -194,6 +215,31 @@ class Solution:
             else:
                 lo = i + 1
         raise ValueError("inputs are not sorted")
+```
+
+```cpp
+class Solution {
+public:
+    double findMedianSortedArrays(vector<int>& nums1, vector<int>& nums2) {
+        if (nums1.size() > nums2.size()) return findMedianSortedArrays(nums2, nums1);
+        vector<int>& a = nums1;
+        vector<int>& b = nums2;
+        int m = a.size(), n = b.size(), half = (m + n + 1) / 2;
+        int lo = 0, hi = m;
+        while (lo <= hi) {
+            int i = (lo + hi) / 2, j = half - i;  // i from a, j from b on the left side
+            int aL = i == 0 ? INT_MIN : a[i - 1], aR = i == m ? INT_MAX : a[i];
+            int bL = j == 0 ? INT_MIN : b[j - 1], bR = j == n ? INT_MAX : b[j];
+            if (aL <= bR && bL <= aR) {
+                if ((m + n) % 2 == 1) return max(aL, bL);
+                return ((double)max(aL, bL) + min(aR, bR)) / 2.0;
+            }
+            if (aL > bR) hi = i - 1;
+            else lo = i + 1;
+        }
+        throw invalid_argument("inputs are not sorted");
+    }
+};
 ```
 
 ### Dry run — `A = [1, 4]`, `B = [2, 7, 9]` (m = 2, n = 3, half = 3)

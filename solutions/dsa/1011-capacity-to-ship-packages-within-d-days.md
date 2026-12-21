@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int shipWithinDays(vector<int>& weights, int days) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().shipWithinDays([4, 2, 3, 5, 1], 3)` => `6`
 - `Solution().shipWithinDays([1, 2, 3], 1)` => `6`
@@ -125,6 +134,25 @@ class Solution:
         while days_needed(cap) > days:
             cap += 1
         return cap
+```
+
+```cpp
+class Solution {
+public:
+    int shipWithinDays(vector<int>& weights, int days) {
+        for (int cap = *max_element(weights.begin(), weights.end()); ; cap++)
+            if (daysNeeded(weights, cap) <= days) return cap;
+    }
+private:
+    int daysNeeded(const vector<int>& w, int cap) {
+        int d = 1, load = 0;
+        for (int x : w) {
+            if (load + x > cap) { d++; load = 0; }
+            load += x;
+        }
+        return d;
+    }
+};
 ```
 
 ### Complexity
@@ -203,6 +231,31 @@ class Solution:
             else:
                 lo = cap + 1
         return lo
+```
+
+```cpp
+class Solution {
+public:
+    int shipWithinDays(vector<int>& weights, int days) {
+        int lo = 0, hi = 0;
+        for (int w : weights) { lo = max(lo, w); hi += w; }
+        while (lo < hi) {
+            int cap = lo + (hi - lo) / 2;
+            if (daysNeeded(weights, cap) <= days) hi = cap;
+            else lo = cap + 1;
+        }
+        return lo;
+    }
+private:
+    int daysNeeded(const vector<int>& w, int cap) {
+        int d = 1, load = 0;
+        for (int x : w) {
+            if (load + x > cap) { d++; load = 0; }
+            load += x;
+        }
+        return d;
+    }
+};
 ```
 
 ### Dry run — `weights = [4, 2, 3, 5, 1]`, `days = 3`

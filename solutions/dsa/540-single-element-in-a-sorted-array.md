@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int singleNonDuplicate(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().singleNonDuplicate([1, 1, 2, 3, 3, 4, 4])` => `2`
 - `Solution().singleNonDuplicate([5, 5, 6, 6, 8])` => `8`
@@ -98,6 +107,17 @@ class Solution {
 class Solution:
     def singleNonDuplicate(self, nums: List[int]) -> int:
         return functools.reduce(lambda a, b: a ^ b, nums)
+```
+
+```cpp
+class Solution {
+public:
+    int singleNonDuplicate(vector<int>& nums) {
+        int x = 0;
+        for (int v : nums) x ^= v;                 // pairs cancel out
+        return x;
+    }
+};
 ```
 
 ### Complexity
@@ -154,6 +174,22 @@ class Solution:
             else:
                 hi = mid                                   # pair broken → single at mid or left
         return nums[lo]
+```
+
+```cpp
+class Solution {
+public:
+    int singleNonDuplicate(vector<int>& nums) {
+        int lo = 0, hi = (int)nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2;
+            if (mid % 2 == 1) mid--;                       // look at the start of a pair
+            if (nums[mid] == nums[mid + 1]) lo = mid + 2;  // pair intact → single is right
+            else hi = mid;                                 // pair broken → single at mid or left
+        }
+        return nums[lo];
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 1, 2, 3, 3, 4, 4]`

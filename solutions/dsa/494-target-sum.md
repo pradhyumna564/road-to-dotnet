@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findTargetSumWays(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -83,6 +92,25 @@ class Solution:
                 nxt[s - x] += cnt
             ways = nxt
         return ways[target]
+```
+
+```cpp
+class Solution {
+public:
+    int findTargetSumWays(vector<int>& nums, int target) {
+        unordered_map<int, int> ways{{0, 1}};      // running sum -> number of ways
+        for (int x : nums) {
+            unordered_map<int, int> next;
+            for (auto [sum, cnt] : ways) {
+                next[sum + x] += cnt;
+                next[sum - x] += cnt;
+            }
+            ways = next;
+        }
+        auto it = ways.find(target);
+        return it == ways.end() ? 0 : it->second;
+    }
+};
 ```
 
 ## Explain

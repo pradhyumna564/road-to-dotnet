@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxCoins(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -86,6 +95,25 @@ class Solution:
                 j = i + length
                 dp[i][j] = max(dp[i][k] + dp[k][j] + v[i] * v[k] * v[j] for k in range(i + 1, j))
         return dp[0][n - 1]
+```
+
+```cpp
+class Solution {
+public:
+    int maxCoins(vector<int>& nums) {
+        int n = nums.size() + 2;
+        vector<int> v(n, 1);                       // pad with 1 on both ends
+        for (size_t i = 0; i < nums.size(); i++) v[i + 1] = nums[i];
+        vector<vector<int>> dp(n, vector<int>(n, 0));   // dp[i][j]: best for balloons strictly between i and j
+        for (int len = 2; len < n; len++)
+            for (int i = 0; i + len < n; i++) {
+                int j = i + len;
+                for (int k = i + 1; k < j; k++)    // k = the last balloon to burst in (i, j)
+                    dp[i][j] = max(dp[i][j], dp[i][k] + dp[k][j] + v[i] * v[k] * v[j]);
+            }
+        return dp[0][n - 1];
+    }
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int numDistinct(string s, string t) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -72,6 +81,20 @@ class Solution:
                 if t[j - 1] == ch:
                     dp[j] += dp[j - 1]
         return dp[len(t)]
+```
+
+```cpp
+class Solution {
+public:
+    int numDistinct(string s, string t) {
+        vector<unsigned long long> dp(t.size() + 1, 0);   // dp[j]: ways to form t[0..j)
+        dp[0] = 1;
+        for (char ch : s)
+            for (int j = t.size(); j >= 1; j--)    // backwards so ch is used once per step
+                if (t[j - 1] == ch) dp[j] += dp[j - 1];
+        return (int)dp[t.size()];
+    }
+};
 ```
 
 ## Explain

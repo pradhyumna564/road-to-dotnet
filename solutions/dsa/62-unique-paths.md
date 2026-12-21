@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int uniquePaths(int m, int n) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -69,6 +78,18 @@ class Solution:
             for c in range(1, n):
                 row[c] += row[c - 1]  # above + left
         return row[-1]
+```
+
+```cpp
+class Solution {
+public:
+    int uniquePaths(int m, int n) {
+        vector<int> row(n, 1);                     // the top row: one way to each cell
+        for (int r = 1; r < m; r++)
+            for (int c = 1; c < n; c++) row[c] += row[c - 1];   // from above + from the left
+        return row[n - 1];
+    }
+};
 ```
 
 ## Explain

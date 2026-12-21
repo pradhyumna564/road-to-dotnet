@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -68,6 +77,20 @@ class Solution:
         for p in prices:
             hold, sold, rest = max(hold, rest - p), hold + p, max(rest, sold)
         return max(sold, rest)
+```
+
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int hold = INT_MIN / 2, sold = 0, rest = 0;   // best profit in each state
+        for (int p : prices) {
+            int newHold = max(hold, rest - p), newSold = hold + p, newRest = max(rest, sold);
+            hold = newHold; sold = newSold; rest = newRest;
+        }
+        return max(sold, rest);
+    }
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int minDistance(string a, string b) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -87,6 +96,24 @@ class Solution:
                 else:
                     dp[i][j] = 1 + min(dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1])
         return dp[m][n]
+```
+
+```cpp
+class Solution {
+public:
+    int minDistance(string a, string b) {
+        int m = a.size(), n = b.size();
+        vector<vector<int>> dp(m + 1, vector<int>(n + 1));
+        for (int i = 0; i <= m; i++) dp[i][0] = i;  // delete everything
+        for (int j = 0; j <= n; j++) dp[0][j] = j;  // insert everything
+        for (int i = 1; i <= m; i++)
+            for (int j = 1; j <= n; j++)
+                dp[i][j] = a[i - 1] == b[j - 1]
+                    ? dp[i - 1][j - 1]
+                    : 1 + min({dp[i - 1][j - 1], dp[i - 1][j], dp[i][j - 1]});   // replace, delete, insert
+        return dp[m][n];
+    }
+};
 ```
 
 ## Explain

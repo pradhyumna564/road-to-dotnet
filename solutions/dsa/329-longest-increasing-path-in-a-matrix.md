@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int longestIncreasingPath(vector<vector<int>>& matrix) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -98,6 +107,32 @@ class Solution:
                     best = max(best, 1 + dfs(nr, nc))
             return best
         return max(dfs(r, c) for r in range(rows) for c in range(cols))
+```
+
+```cpp
+class Solution {
+public:
+    int longestIncreasingPath(vector<vector<int>>& matrix) {
+        memo.assign(matrix.size(), vector<int>(matrix[0].size(), 0));
+        int best = 0;
+        for (int r = 0; r < (int)matrix.size(); r++)
+            for (int c = 0; c < (int)matrix[0].size(); c++) best = max(best, dfs(matrix, r, c));
+        return best;
+    }
+private:
+    vector<vector<int>> memo;                      // 0 = not computed yet
+    int dfs(const vector<vector<int>>& m, int r, int c) {
+        if (memo[r][c] != 0) return memo[r][c];
+        static const int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        int len = 1;
+        for (auto& d : dirs) {
+            int nr = r + d[0], nc = c + d[1];
+            if (nr >= 0 && nc >= 0 && nr < (int)m.size() && nc < (int)m[0].size() && m[nr][nc] > m[r][c])
+                len = max(len, 1 + dfs(m, nr, nc));
+        }
+        return memo[r][c] = len;
+    }
+};
 ```
 
 ## Explain

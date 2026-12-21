@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int change(int amount, vector<int>& coins) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -69,6 +78,20 @@ class Solution:
             for a in range(c, amount + 1):
                 dp[a] += dp[a - c]
         return dp[amount]
+```
+
+```cpp
+class Solution {
+public:
+    int change(int amount, vector<int>& coins) {
+        // unsigned: counts for amounts we never need can overflow; unsigned wraps safely
+        vector<unsigned long long> dp(amount + 1, 0);
+        dp[0] = 1;
+        for (int c : coins)                        // coins outside: each combination counted once
+            for (int a = c; a <= amount; a++) dp[a] += dp[a - c];
+        return (int)dp[amount];
+    }
+};
 ```
 
 ## Explain

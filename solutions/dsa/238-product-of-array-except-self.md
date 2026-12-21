@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().productExceptSelf([2, 3, 4, 5])` => `[60, 40, 30, 24]`
 - `Solution().productExceptSelf([-1, 2, 0, 3])` => `[0, 0, -6, 0]`
@@ -113,6 +122,22 @@ class Solution:
         return res
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> res(n);
+        for (int i = 0; i < n; i++) {
+            int p = 1;
+            for (int j = 0; j < n; j++) if (j != i) p *= nums[j];
+            res[i] = p;
+        }
+        return res;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²)
 - **Space:** O(1) besides the output.
@@ -159,6 +184,20 @@ class Solution:
         for i in range(n - 2, -1, -1):
             right[i] = right[i + 1] * nums[i + 1]
         return [l * r for l, r in zip(left, right)]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> left(n, 1), right(n, 1), res(n);
+        for (int i = 1; i < n; i++) left[i] = left[i - 1] * nums[i - 1];
+        for (int i = n - 2; i >= 0; i--) right[i] = right[i + 1] * nums[i + 1];
+        for (int i = 0; i < n; i++) res[i] = left[i] * right[i];
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -213,6 +252,21 @@ class Solution:
             res[i] *= right
             right *= nums[i]
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> productExceptSelf(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> res(n);
+        res[0] = 1;
+        for (int i = 1; i < n; i++) res[i] = res[i - 1] * nums[i - 1];   // left products
+        int right = 1;
+        for (int i = n - 1; i >= 0; i--) { res[i] *= right; right *= nums[i]; }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `nums = [2, 3, 4, 5]`

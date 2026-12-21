@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(sorted(g) for g in Solution().groupAnagrams(["stop", "pots", "tops", "cat", "act", "dog"]))` => `[["act", "cat"], ["dog"], ["pots", "stop", "tops"]]`
 - `Solution().groupAnagrams([""])` => `[[""]]`
@@ -128,6 +137,30 @@ class Solution:
         return groups
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        vector<vector<string>> groups;
+        for (const string& w : strs) {
+            bool placed = false;
+            for (auto& g : groups)
+                if (same(g[0], w)) { g.push_back(w); placed = true; break; }
+            if (!placed) groups.push_back({w});
+        }
+        return groups;
+    }
+private:
+    bool same(const string& a, const string& b) {
+        if (a.size() != b.size()) return false;
+        int c[26] = {};
+        for (size_t i = 0; i < a.size(); i++) { c[a[i] - 'a']++; c[b[i] - 'a']--; }
+        for (int x : c) if (x != 0) return false;
+        return true;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n · g · k), where g is the number of groups and k the word length. That's O(n² · k) when most words are unique.
 - **Space:** O(n · k)
@@ -171,6 +204,23 @@ class Solution:
         for w in strs:
             groups["".join(sorted(w))].append(w)
         return list(groups.values())
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        unordered_map<string, vector<string>> groups;
+        for (const string& w : strs) {
+            string key = w;
+            sort(key.begin(), key.end());
+            groups[key].push_back(w);
+        }
+        vector<vector<string>> res;
+        for (auto& [key, g] : groups) res.push_back(g);
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -226,6 +276,23 @@ class Solution:
                 count[ord(c) - 97] += 1
             groups[tuple(count)].append(w)
         return list(groups.values())
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> groupAnagrams(vector<string>& strs) {
+        unordered_map<string, vector<string>> groups;
+        for (const string& w : strs) {
+            string key(26, 0);                         // 26 counts packed into a string
+            for (char c : w) key[c - 'a']++;
+            groups[key].push_back(w);
+        }
+        vector<vector<string>> res;
+        for (auto& [key, g] : groups) res.push_back(g);
+        return res;
+    }
+};
 ```
 
 ### Dry run — `["ab", "ba", "abb"]`

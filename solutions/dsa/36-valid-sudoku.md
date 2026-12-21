@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isValidSudoku(vector<vector<char>>& board) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isValidSudoku([list("53..7...."), list("6..195..."), list(".98....6."), list("8...6...3"), list("4..8.3..1"), list("7...2...6"), list(".6....28."), list("...419..5"), list("....8..79")])` => `True`
 - `Solution().isValidSudoku([list("83..7...."), list("6..195..."), list(".98....6."), list("8...6...3"), list("4..8.3..1"), list("7...2...6"), list(".6....28."), list("...419..5"), list("....8..79")])` => `False`
@@ -123,6 +132,25 @@ class Solution:
             if not (ok(row) and ok(col) and ok(box)):
                 return False
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool isValidSudoku(vector<vector<char>>& board) {
+        for (int i = 0; i < 9; i++) {
+            unordered_set<char> row, col, box;
+            for (int j = 0; j < 9; j++) {
+                char a = board[i][j], b = board[j][i];
+                char c = board[(i / 3) * 3 + j / 3][(i % 3) * 3 + j % 3];
+                if (a != '.' && !row.insert(a).second) return false;
+                if (b != '.' && !col.insert(b).second) return false;
+                if (c != '.' && !box.insert(c).second) return false;
+            }
+        }
+        return true;
+    }
+};
 ```
 
 Here unit `i` reads row `i`, column `i` and box `i` all at once. Box `i` starts at row `(i / 3) * 3` and column `(i % 3) * 3`, and `j` walks its 9 cells.
@@ -189,6 +217,23 @@ class Solution:
                     return False
                 rows[r].add(d); cols[c].add(d); boxes[b].add(d)
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool isValidSudoku(vector<vector<char>>& board) {
+        bool rows[9][9] = {}, cols[9][9] = {}, boxes[9][9] = {};
+        for (int r = 0; r < 9; r++)
+            for (int c = 0; c < 9; c++) {
+                if (board[r][c] == '.') continue;
+                int d = board[r][c] - '1', b = (r / 3) * 3 + c / 3;
+                if (rows[r][d] || cols[c][d] || boxes[b][d]) return false;
+                rows[r][d] = cols[c][d] = boxes[b][d] = true;
+            }
+        return true;
+    }
+};
 ```
 
 The Java version uses `boolean[9][9]` grids instead of sets. Digits map to indexes 0–8, which is the "array as a hash table" trick.

@@ -66,6 +66,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().topKFrequent([4, 4, 4, 6, 6, 9], 2))` => `[4, 6]`
 - `Solution().topKFrequent([8], 1)` => `[8]`
@@ -103,6 +112,21 @@ class Solution:
     def topKFrequent(self, nums: List[int], k: int) -> List[int]:
         count = Counter(nums)
         return sorted(count, key=count.get, reverse=True)[:k]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> count;
+        for (int x : nums) count[x]++;
+        vector<pair<int, int>> items(count.begin(), count.end());   // {value, count}
+        sort(items.begin(), items.end(), [](auto& a, auto& b) { return a.second > b.second; });
+        vector<int> res;
+        for (int i = 0; i < k; i++) res.push_back(items[i].first);
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -152,6 +176,25 @@ class Solution:
     def topKFrequent(self, nums: List[int], k: int) -> List[int]:
         count = Counter(nums)
         return heapq.nlargest(k, count, key=count.get)
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> count;
+        for (int x : nums) count[x]++;
+        // min-heap of {count, value}: the least frequent sits on top and gets dropped
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;
+        for (auto& [value, c] : count) {
+            heap.push({c, value});
+            if ((int)heap.size() > k) heap.pop();
+        }
+        vector<int> res;
+        while (!heap.empty()) { res.push_back(heap.top().second); heap.pop(); }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -213,6 +256,22 @@ class Solution:
             if len(res) >= k:
                 return res[:k]
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> topKFrequent(vector<int>& nums, int k) {
+        unordered_map<int, int> count;
+        for (int x : nums) count[x]++;
+        vector<vector<int>> buckets(nums.size() + 1);           // buckets[c] = values seen c times
+        for (auto& [value, c] : count) buckets[c].push_back(value);
+        vector<int> res;
+        for (int c = nums.size(); c > 0 && (int)res.size() < k; c--)
+            for (int v : buckets[c]) if ((int)res.size() < k) res.push_back(v);
+        return res;
+    }
+};
 ```
 
 ### Dry run — `nums = [4, 4, 4, 6, 6, 9]`, `k = 2`

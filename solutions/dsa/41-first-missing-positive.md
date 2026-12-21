@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int firstMissingPositive(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().firstMissingPositive([2, 1, 0])` => `3`
 - `Solution().firstMissingPositive([5, 3, -2, 1])` => `2`
@@ -106,6 +115,18 @@ class Solution:
         while k in values:
             k += 1
         return k
+```
+
+```cpp
+class Solution {
+public:
+    int firstMissingPositive(vector<int>& nums) {
+        unordered_set<int> set(nums.begin(), nums.end());
+        int k = 1;
+        while (set.count(k)) k++;
+        return k;
+    }
+};
 ```
 
 ### Complexity
@@ -167,6 +188,21 @@ class Solution:
             if nums[i] != i + 1:
                 return i + 1
         return n + 1
+```
+
+```cpp
+class Solution {
+public:
+    int firstMissingPositive(vector<int>& nums) {
+        int n = nums.size();
+        for (int i = 0; i < n; i++)
+            while (nums[i] >= 1 && nums[i] <= n && nums[nums[i] - 1] != nums[i])
+                swap(nums[i], nums[nums[i] - 1]);      // put value v at index v - 1
+        for (int i = 0; i < n; i++)
+            if (nums[i] != i + 1) return i + 1;
+        return n + 1;
+    }
+};
 ```
 
 The C# tuple swap is safe here because `j` is computed **before** the swap. Writing `(nums[i], nums[nums[i] - 1]) = …` directly would re-read `nums[i]` midway and corrupt the swap.

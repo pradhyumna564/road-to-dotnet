@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool containsDuplicate(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().containsDuplicate([7, 2, 9, 2])` => `True`
 - `Solution().containsDuplicate([5, 1, 8])` => `False`
@@ -104,6 +113,18 @@ class Solution:
         return any(nums[i] == nums[j] for i in range(n) for j in range(i + 1, n))
 ```
 
+```cpp
+class Solution {
+public:
+    bool containsDuplicate(vector<int>& nums) {
+        for (size_t i = 0; i < nums.size(); i++)
+            for (size_t j = i + 1; j < nums.size(); j++)
+                if (nums[i] == nums[j]) return true;
+        return false;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²) — about 5 × 10^9 comparisons for n = 10^5, which times out.
 - **Space:** O(1)
@@ -139,6 +160,18 @@ class Solution:
     def containsDuplicate(self, nums: List[int]) -> bool:
         nums.sort()
         return any(nums[i] == nums[i - 1] for i in range(1, len(nums)))
+```
+
+```cpp
+class Solution {
+public:
+    bool containsDuplicate(vector<int>& nums) {
+        sort(nums.begin(), nums.end());
+        for (size_t i = 1; i < nums.size(); i++)
+            if (nums[i] == nums[i - 1]) return true;
+        return false;
+    }
+};
 ```
 
 ### Complexity
@@ -185,6 +218,18 @@ class Solution:
                 return True
             seen.add(x)
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool containsDuplicate(vector<int>& nums) {
+        unordered_set<int> seen;
+        for (int x : nums)
+            if (!seen.insert(x).second) return true;   // .second is false when x was already there
+        return false;
+    }
+};
 ```
 
 ### Dry run — `nums = [7, 2, 9, 2]`

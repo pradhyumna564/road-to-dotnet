@@ -59,6 +59,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int majorityElement(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().majorityElement([3, 1, 3])` => `3`
 - `Solution().majorityElement([5, 5, 2, 2, 5, 2, 5])` => `5`
@@ -101,6 +110,18 @@ class Solution:
         return max(count, key=count.get)
 ```
 
+```cpp
+class Solution {
+public:
+    int majorityElement(vector<int>& nums) {
+        unordered_map<int, int> count;
+        for (int x : nums)
+            if (++count[x] > (int)nums.size() / 2) return x;
+        return -1;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n)
@@ -132,6 +153,16 @@ class Solution:
     def majorityElement(self, nums: List[int]) -> int:
         nums.sort()
         return nums[len(nums) // 2]
+```
+
+```cpp
+class Solution {
+public:
+    int majorityElement(vector<int>& nums) {
+        sort(nums.begin(), nums.end());
+        return nums[nums.size() / 2];
+    }
+};
 ```
 
 ### Complexity
@@ -182,6 +213,20 @@ class Solution:
                 candidate = x
             count += 1 if x == candidate else -1
         return candidate
+```
+
+```cpp
+class Solution {
+public:
+    int majorityElement(vector<int>& nums) {
+        int candidate = 0, count = 0;
+        for (int x : nums) {
+            if (count == 0) candidate = x;
+            count += x == candidate ? 1 : -1;
+        }
+        return candidate;
+    }
+};
 ```
 
 ### Dry run — `nums = [5, 5, 2, 2, 5, 2, 5]`

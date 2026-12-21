@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isAnagram(string s, string t) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isAnagram("listen", "silent")` => `True`
 - `Solution().isAnagram("apple", "paper")` => `False`
@@ -105,6 +114,18 @@ class Solution {
 class Solution:
     def isAnagram(self, s: str, t: str) -> bool:
         return sorted(s) == sorted(t)
+```
+
+```cpp
+class Solution {
+public:
+    bool isAnagram(string s, string t) {
+        if (s.size() != t.size()) return false;
+        sort(s.begin(), s.end());
+        sort(t.begin(), t.end());
+        return s == t;
+    }
+};
 ```
 
 ### Complexity
@@ -154,6 +175,19 @@ class Solution:
             count[ord(a) - 97] += 1
             count[ord(b) - 97] -= 1
         return all(c == 0 for c in count)
+```
+
+```cpp
+class Solution {
+public:
+    bool isAnagram(string s, string t) {
+        if (s.size() != t.size()) return false;
+        int count[26] = {};
+        for (size_t i = 0; i < s.size(); i++) { count[s[i] - 'a']++; count[t[i] - 'a']--; }
+        for (int c : count) if (c != 0) return false;
+        return true;
+    }
+};
 ```
 
 ### Dry run — `s = "aacc"`, `t = "ccac"`

@@ -68,6 +68,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().twoSum([5, 9, 1, 4], 6))` => `[0, 2]`
 - `sorted(Solution().twoSum([4, 6, 3], 9))` => `[1, 2]`
@@ -109,6 +118,18 @@ class Solution:
                 if nums[i] + nums[j] == target:
                     return [i, j]
         return []
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        for (int i = 0; i < (int)nums.size(); i++)
+            for (int j = i + 1; j < (int)nums.size(); j++)
+                if (nums[i] + nums[j] == target) return {i, j};
+        return {};
+    }
+};
 ```
 
 ### Complexity
@@ -167,6 +188,24 @@ class Solution:
         return []
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        vector<int> idx(nums.size());
+        iota(idx.begin(), idx.end(), 0);                       // 0, 1, 2, ...
+        sort(idx.begin(), idx.end(), [&](int a, int b) { return nums[a] < nums[b]; });
+        int l = 0, r = (int)idx.size() - 1;
+        while (l < r) {
+            long long sum = (long long)nums[idx[l]] + nums[idx[r]];
+            if (sum == target) return {idx[l], idx[r]};
+            if (sum < target) l++; else r--;
+        }
+        return {};
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log n)
 - **Space:** O(n) for the index array.
@@ -215,6 +254,21 @@ class Solution:
                 return [seen[target - x], i]
             seen[x] = i
         return []
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        unordered_map<int, int> seen;                          // value -> index
+        for (int i = 0; i < (int)nums.size(); i++) {
+            auto it = seen.find(target - nums[i]);
+            if (it != seen.end()) return {it->second, i};
+            seen[nums[i]] = i;
+        }
+        return {};
+    }
+};
 ```
 
 ### Dry run — `nums = [5, 9, 1, 4]`, `target = 6`

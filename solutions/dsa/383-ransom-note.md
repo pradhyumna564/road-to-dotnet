@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool canConstruct(string ransomNote, string magazine) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().canConstruct("cab", "abcd")` => `True`
 - `Solution().canConstruct("noon", "onion")` => `True`
@@ -108,6 +117,21 @@ class Solution:
                 return False
             pool.remove(c)
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool canConstruct(string ransomNote, string magazine) {
+        string pool = magazine;
+        for (char c : ransomNote) {
+            size_t pos = pool.find(c);
+            if (pos == string::npos) return false;
+            pool.erase(pos, 1);                       // use this letter up
+        }
+        return true;
+    }
+};
 ```
 
 ### Complexity
@@ -163,6 +187,20 @@ class Solution:
             if count[ord(c) - 97] < 0:
                 return False
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool canConstruct(string ransomNote, string magazine) {
+        if (ransomNote.size() > magazine.size()) return false;
+        int count[26] = {};
+        for (char c : magazine) count[c - 'a']++;
+        for (char c : ransomNote)
+            if (--count[c - 'a'] < 0) return false;
+        return true;
+    }
+};
 ```
 
 ### Dry run — `ransomNote = "aab"`, `magazine = "abb"`

@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int longestConsecutive(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().longestConsecutive([10, 4, 20, 1, 3, 2])` => `4`
 - `Solution().longestConsecutive([0, -1, 5, 1, 1, 6])` => `3`
@@ -125,6 +134,23 @@ class Solution:
         return best
 ```
 
+```cpp
+class Solution {
+public:
+    int longestConsecutive(vector<int>& nums) {
+        if (nums.empty()) return 0;
+        sort(nums.begin(), nums.end());
+        int best = 1, cur = 1;
+        for (size_t i = 1; i < nums.size(); i++) {
+            if (nums[i] == nums[i - 1]) continue;
+            cur = nums[i] == nums[i - 1] + 1 ? cur + 1 : 1;
+            best = max(best, cur);
+        }
+        return best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log n)
 - **Space:** O(1) extra (in-place sort).
@@ -184,6 +210,23 @@ class Solution:
                 length += 1
             best = max(best, length)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int longestConsecutive(vector<int>& nums) {
+        unordered_set<int> set(nums.begin(), nums.end());
+        int best = 0;
+        for (int x : set) {
+            if (set.count(x - 1)) continue;            // not the start of a run
+            int len = 1;
+            while (set.count(x + len)) len++;
+            best = max(best, len);
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `nums = [10, 4, 20, 1, 3, 2]`

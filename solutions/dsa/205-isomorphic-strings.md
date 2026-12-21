@@ -69,6 +69,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isIsomorphic(string s, string t) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isIsomorphic("add", "egg")` => `True`
 - `Solution().isIsomorphic("abc", "xyx")` => `False`
@@ -108,6 +117,17 @@ class Solution {
 class Solution:
     def isIsomorphic(self, s: str, t: str) -> bool:
         return [s.index(c) for c in s] == [t.index(c) for c in t]
+```
+
+```cpp
+class Solution {
+public:
+    bool isIsomorphic(string s, string t) {
+        for (size_t i = 0; i < s.size(); i++)
+            if (s.find(s[i]) != t.find(t[i])) return false;   // first places must line up
+        return true;
+    }
+};
 ```
 
 ### Complexity
@@ -165,6 +185,22 @@ class Solution:
                 return False
             st[a], ts[b] = b, a
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool isIsomorphic(string s, string t) {
+        unordered_map<char, char> st, ts;
+        for (size_t i = 0; i < s.size(); i++) {
+            char a = s[i], b = t[i];
+            if (st.count(a) && st[a] != b) return false;
+            if (ts.count(b) && ts[b] != a) return false;
+            st[a] = b; ts[b] = a;
+        }
+        return true;
+    }
+};
 ```
 
 ### Dry run — `s = "abc"`, `t = "xyx"`

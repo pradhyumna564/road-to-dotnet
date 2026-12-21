@@ -55,6 +55,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    double findMaxAverage(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findMaxAverage([3, -1, 4, 6, -2, 5], 3)` => `3.0`
 - `Solution().findMaxAverage([7], 1)` => `7.0`
@@ -97,6 +106,21 @@ class Solution {
 class Solution:
     def findMaxAverage(self, nums: List[int], k: int) -> float:
         return max(sum(nums[i:i + k]) for i in range(len(nums) - k + 1)) / k
+```
+
+```cpp
+class Solution {
+public:
+    double findMaxAverage(vector<int>& nums, int k) {
+        long long best = LLONG_MIN;
+        for (int i = 0; i + k <= (int)nums.size(); i++) {
+            long long s = 0;
+            for (int j = i; j < i + k; j++) s += nums[j];
+            best = max(best, s);
+        }
+        return (double)best / k;
+    }
+};
 ```
 
 ### Complexity
@@ -151,6 +175,22 @@ class Solution:
             s += nums[r] - nums[r - k]
             best = max(best, s)
         return best / k
+```
+
+```cpp
+class Solution {
+public:
+    double findMaxAverage(vector<int>& nums, int k) {
+        int sum = 0;
+        for (int i = 0; i < k; i++) sum += nums[i];
+        int best = sum;
+        for (int r = k; r < (int)nums.size(); r++) {
+            sum += nums[r] - nums[r - k];          // one enters, one leaves
+            best = max(best, sum);
+        }
+        return (double)best / k;
+    }
+};
 ```
 
 ### Dry run — `nums = [3, -1, 4, 6, -2, 5]`, `k = 3`

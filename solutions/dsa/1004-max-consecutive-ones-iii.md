@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int longestOnes(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().longestOnes([1, 0, 1, 1, 0, 0, 1], 1)` => `4`
 - `Solution().longestOnes([0, 0, 1, 1, 0, 1, 1, 0], 2)` => `6`
@@ -115,6 +124,21 @@ class Solution:
         return best
 ```
 
+```cpp
+class Solution {
+public:
+    int longestOnes(vector<int>& nums, int k) {
+        int best = 0, n = nums.size();
+        for (int i = 0; i < n; i++) {
+            int zeros = 0, j = i;
+            while (j < n && zeros + (nums[j] == 0 ? 1 : 0) <= k) { zeros += nums[j] == 0 ? 1 : 0; j++; }
+            best = max(best, j - i);
+        }
+        return best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²)
 - **Space:** O(1)
@@ -165,6 +189,21 @@ class Solution:
                 l += 1
             best = max(best, r - l + 1)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int longestOnes(vector<int>& nums, int k) {
+        int l = 0, zeros = 0, best = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (nums[r] == 0) zeros++;
+            while (zeros > k) { if (nums[l] == 0) zeros--; l++; }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 0, 1, 1, 0, 0, 1]`, `k = 1`

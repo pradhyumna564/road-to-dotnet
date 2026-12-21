@@ -67,6 +67,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().minSubArrayLen(8, [3, 1, 4, 2, 5])` => `3`
 - `Solution().minSubArrayLen(7, [2, 3, 1, 2, 4, 3])` => `2`
@@ -124,6 +133,23 @@ class Solution:
         return 0 if best == float("inf") else best
 ```
 
+```cpp
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int best = INT_MAX, n = nums.size();
+        for (int i = 0; i < n; i++) {
+            long long sum = 0;
+            for (int j = i; j < n; j++) {
+                sum += nums[j];
+                if (sum >= target) { best = min(best, j - i + 1); break; }
+            }
+        }
+        return best == INT_MAX ? 0 : best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²)
 - **Space:** O(1)
@@ -174,6 +200,23 @@ class Solution:
             if j <= len(nums):
                 best = min(best, j - i)
         return 0 if best == float("inf") else best
+```
+
+```cpp
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int n = nums.size(), best = INT_MAX;
+        vector<long long> prefix(n + 1, 0);
+        for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + nums[i];
+        for (int i = 0; i < n; i++) {
+            // first index j with prefix[j] >= prefix[i] + target
+            int j = lower_bound(prefix.begin(), prefix.end(), prefix[i] + target) - prefix.begin();
+            if (j <= n) best = min(best, j - i);
+        }
+        return best == INT_MAX ? 0 : best;
+    }
+};
 ```
 
 ### Complexity
@@ -230,6 +273,23 @@ class Solution:
                 s -= nums[l]
                 l += 1
         return 0 if best == float("inf") else best
+```
+
+```cpp
+class Solution {
+public:
+    int minSubArrayLen(int target, vector<int>& nums) {
+        int l = 0, sum = 0, best = INT_MAX;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            sum += nums[r];
+            while (sum >= target) {                // valid: try to shrink
+                best = min(best, r - l + 1);
+                sum -= nums[l++];
+            }
+        }
+        return best == INT_MAX ? 0 : best;
+    }
+};
 ```
 
 ### Dry run — `target = 7`, `nums = [2, 3, 1, 2, 4, 3]`

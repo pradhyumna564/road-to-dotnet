@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int characterReplacement(string s, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().characterReplacement("ABBAB", 1)` => `4`
 - `Solution().characterReplacement("AAAB", 0)` => `3`
@@ -128,6 +137,24 @@ class Solution:
         return best
 ```
 
+```cpp
+class Solution {
+public:
+    int characterReplacement(string s, int k) {
+        int best = 0;
+        for (char t = 'A'; t <= 'Z'; t++) {        // try making every letter the winner
+            int l = 0, others = 0;
+            for (int r = 0; r < (int)s.size(); r++) {
+                if (s[r] != t) others++;
+                while (others > k) { if (s[l] != t) others--; l++; }
+                best = max(best, r - l + 1);
+            }
+        }
+        return best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(26 · n)
 - **Space:** O(1)
@@ -178,6 +205,22 @@ class Solution:
                 l += 1
             best = max(best, r - l + 1)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int characterReplacement(string s, int k) {
+        int count[26] = {};
+        int l = 0, best = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            count[s[r] - 'A']++;
+            while (r - l + 1 - *max_element(count, count + 26) > k) { count[s[l] - 'A']--; l++; }
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -234,6 +277,21 @@ class Solution:
                 count[ord(s[l]) - 65] -= 1
                 l += 1
         return len(s) - l
+```
+
+```cpp
+class Solution {
+public:
+    int characterReplacement(string s, int k) {
+        int count[26] = {};
+        int l = 0, maxCount = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            maxCount = max(maxCount, ++count[s[r] - 'A']);
+            if (r - l + 1 - maxCount > k) { count[s[l] - 'A']--; l++; }   // slide, never shrink
+        }
+        return s.size() - l;
+    }
+};
 ```
 
 ### Dry run — `s = "ABBAB"`, `k = 1`

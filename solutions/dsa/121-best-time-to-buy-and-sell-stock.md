@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().maxProfit([8, 3, 6, 2, 7, 4])` => `5`
 - `Solution().maxProfit([9, 7, 4, 1])` => `0`
@@ -106,6 +115,19 @@ class Solution:
             for s in range(b + 1, len(prices)):
                 best = max(best, prices[s] - prices[b])
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int best = 0, n = prices.size();
+        for (int b = 0; b < n; b++)
+            for (int s = b + 1; s < n; s++)
+                best = max(best, prices[s] - prices[b]);
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -154,6 +176,20 @@ class Solution:
             best = max(best, p - min_so_far)
             min_so_far = min(min_so_far, p)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        int minSoFar = INT_MAX, best = 0;
+        for (int p : prices) {
+            if (minSoFar != INT_MAX) best = max(best, p - minSoFar);   // avoid INT_MAX overflow
+            minSoFar = min(minSoFar, p);
+        }
+        return best;
+    }
+};
 ```
 
 `p − int.MaxValue` on the first day is a large negative number, never above `best = 0`, and it can't overflow because `p ≥ 0`.

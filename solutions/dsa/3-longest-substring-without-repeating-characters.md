@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().lengthOfLongestSubstring("abcabcbb")` => `3`
 - `Solution().lengthOfLongestSubstring("bbbb")` => `1`
@@ -121,6 +130,22 @@ class Solution:
         return best
 ```
 
+```cpp
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        int best = 0, n = s.size();
+        for (int i = 0; i < n; i++) {
+            unordered_set<char> seen;
+            int j = i;
+            while (j < n && seen.insert(s[j]).second) j++;
+            best = max(best, j - i);
+        }
+        return best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n · m), where m is the size of the alphabet (each extension stops within m + 1 steps). That's fine for ASCII, but it repeats work.
 - **Space:** O(m)
@@ -171,6 +196,22 @@ class Solution:
             window.add(c)
             best = max(best, r - l + 1)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        unordered_set<char> window;
+        int l = 0, best = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            while (window.count(s[r])) window.erase(s[l++]);
+            window.insert(s[r]);
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -228,6 +269,23 @@ class Solution:
             last[c] = r
             best = max(best, r - l + 1)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int lengthOfLongestSubstring(string s) {
+        vector<int> last(128, -1);                 // last index of each ASCII char
+        int l = 0, best = 0;
+        for (int r = 0; r < (int)s.size(); r++) {
+            unsigned char c = s[r];
+            l = max(l, last[c] + 1);
+            last[c] = r;
+            best = max(best, r - l + 1);
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `s = "abba"`

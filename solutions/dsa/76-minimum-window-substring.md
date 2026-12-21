@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string minWindow(string s, string t) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().minWindow("XAYBZCAB", "ABC")` => `"CAB"`
 - `Solution().minWindow("a", "aa")` => `""`
@@ -142,6 +151,29 @@ class Solution:
         return best
 ```
 
+```cpp
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        vector<int> baseNeed(128, 0);
+        for (char c : t) baseNeed[c]++;
+        int bestStart = 0, bestLen = INT_MAX, n = s.size();
+        for (int i = 0; i < n; i++) {
+            vector<int> need = baseNeed;           // fresh copy for each start
+            int missing = t.size();
+            for (int j = i; j < n; j++) {
+                if (need[s[j]]-- > 0) missing--;
+                if (missing == 0) {
+                    if (j - i + 1 < bestLen) { bestLen = j - i + 1; bestStart = i; }
+                    break;
+                }
+            }
+        }
+        return bestLen == INT_MAX ? "" : s.substr(bestStart, bestLen);
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(|s|² + |s| · alphabet) — too slow for 10^5.
 - **Space:** O(alphabet)
@@ -207,6 +239,25 @@ class Solution:
                     missing += 1
                 l += 1
         return "" if best_len == float("inf") else s[best_start:best_start + best_len]
+```
+
+```cpp
+class Solution {
+public:
+    string minWindow(string s, string t) {
+        vector<int> need(128, 0);
+        for (char c : t) need[c]++;
+        int missing = t.size(), l = 0, bestStart = 0, bestLen = INT_MAX;
+        for (int r = 0; r < (int)s.size(); r++) {
+            if (need[s[r]]-- > 0) missing--;
+            while (missing == 0) {                 // valid: record, then shrink
+                if (r - l + 1 < bestLen) { bestLen = r - l + 1; bestStart = l; }
+                if (++need[s[l++]] > 0) missing++;
+            }
+        }
+        return bestLen == INT_MAX ? "" : s.substr(bestStart, bestLen);
+    }
+};
 ```
 
 ### Dry run — `s = "XAYBZCAB"`, `t = "ABC"`

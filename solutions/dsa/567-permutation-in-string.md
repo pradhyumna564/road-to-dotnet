@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool checkInclusion(string s1, string s2) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().checkInclusion("abc", "xxcabyy")` => `True`
 - `Solution().checkInclusion("ab", "axxb")` => `False`
@@ -103,6 +112,22 @@ class Solution:
     def checkInclusion(self, s1: str, s2: str) -> bool:
         key, m = sorted(s1), len(s1)
         return any(sorted(s2[i:i + m]) == key for i in range(len(s2) - m + 1))
+```
+
+```cpp
+class Solution {
+public:
+    bool checkInclusion(string s1, string s2) {
+        string key = s1;
+        sort(key.begin(), key.end());
+        for (size_t i = 0; i + s1.size() <= s2.size(); i++) {
+            string w = s2.substr(i, s1.size());
+            sort(w.begin(), w.end());
+            if (w == key) return true;
+        }
+        return false;
+    }
+};
 ```
 
 ### Complexity
@@ -165,6 +190,24 @@ class Solution:
             if r >= m - 1 and win == need:
                 return True
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool checkInclusion(string s1, string s2) {
+        int m = s1.size();
+        if (m > (int)s2.size()) return false;
+        array<int, 26> need{}, win{};
+        for (char c : s1) need[c - 'a']++;
+        for (int r = 0; r < (int)s2.size(); r++) {
+            win[s2[r] - 'a']++;
+            if (r >= m) win[s2[r - m] - 'a']--;
+            if (r >= m - 1 && need == win) return true;   // std::array compares element by element
+        }
+        return false;
+    }
+};
 ```
 
 ### Dry run — `s1 = "abc"`, `s2 = "xxcabyy"` (m = 3)

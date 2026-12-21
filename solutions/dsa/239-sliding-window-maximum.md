@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> maxSlidingWindow(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().maxSlidingWindow([4, 2, 12, 3, 8, 1, 7], 3)` => `[12, 12, 12, 8, 8]`
 - `Solution().maxSlidingWindow([5], 1)` => `[5]`
@@ -106,6 +115,18 @@ class Solution {
 class Solution:
     def maxSlidingWindow(self, nums: List[int], k: int) -> List[int]:
         return [max(nums[i:i + k]) for i in range(len(nums) - k + 1)]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> maxSlidingWindow(vector<int>& nums, int k) {
+        vector<int> res;
+        for (int i = 0; i + k <= (int)nums.size(); i++)
+            res.push_back(*max_element(nums.begin() + i, nums.begin() + i + k));
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -161,6 +182,24 @@ class Solution:
                     heapq.heappop(heap)
                 res.append(-heap[0][0])
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> maxSlidingWindow(vector<int>& nums, int k) {
+        priority_queue<pair<int, int>> pq;         // {value, index}: max-heap by value
+        vector<int> res;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            pq.push({nums[i], i});
+            if (i >= k - 1) {
+                while (pq.top().second <= i - k) pq.pop();   // drop maxes that left the window
+                res.push_back(pq.top().first);
+            }
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -219,6 +258,23 @@ class Solution:
             if i >= k - 1:
                 res.append(nums[dq[0]])
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> maxSlidingWindow(vector<int>& nums, int k) {
+        deque<int> dq;                             // indexes, values decreasing
+        vector<int> res;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            while (!dq.empty() && nums[dq.back()] <= nums[i]) dq.pop_back();
+            dq.push_back(i);
+            if (dq.front() <= i - k) dq.pop_front();
+            if (i >= k - 1) res.push_back(nums[dq.front()]);
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `nums = [4, 2, 12, 3, 8, 1, 7]`, `k = 3`

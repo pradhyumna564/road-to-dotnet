@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int subarraysWithKDistinct(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().subarraysWithKDistinct([1, 2, 1, 3], 2)` => `4`
 - `Solution().subarraysWithKDistinct([3, 3, 3], 1)` => `6`
@@ -125,6 +134,24 @@ class Solution:
                 if len(seen) == k:
                     total += 1
         return total
+```
+
+```cpp
+class Solution {
+public:
+    int subarraysWithKDistinct(vector<int>& nums, int k) {
+        int total = 0, n = nums.size();
+        for (int i = 0; i < n; i++) {
+            unordered_set<int> seen;
+            for (int j = i; j < n; j++) {
+                seen.insert(nums[j]);
+                if ((int)seen.size() > k) break;
+                if ((int)seen.size() == k) total++;
+            }
+        }
+        return total;
+    }
+};
 ```
 
 ### Complexity
@@ -197,6 +224,29 @@ class Solution:
             return total
 
         return at_most(k) - at_most(k - 1)
+```
+
+```cpp
+class Solution {
+public:
+    int subarraysWithKDistinct(vector<int>& nums, int k) {
+        return atMost(nums, k) - atMost(nums, k - 1);
+    }
+private:
+    int atMost(const vector<int>& nums, int k) {
+        vector<int> count(nums.size() + 1, 0);     // values are 1..n
+        int l = 0, distinct = 0, total = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (count[nums[r]]++ == 0) distinct++;
+            while (distinct > k) {
+                if (--count[nums[l]] == 0) distinct--;
+                l++;
+            }
+            total += r - l + 1;
+        }
+        return total;
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 2, 1, 3]`, `k = 2`

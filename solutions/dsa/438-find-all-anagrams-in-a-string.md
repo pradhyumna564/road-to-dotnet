@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().findAnagrams("cbaebabacd", "abc"))` => `[0, 6]`
 - `sorted(Solution().findAnagrams("abab", "ab"))` => `[0, 1, 2]`
@@ -106,6 +115,23 @@ class Solution:
     def findAnagrams(self, s: str, p: str) -> List[int]:
         key, m = sorted(p), len(p)
         return [i for i in range(len(s) - m + 1) if sorted(s[i:i + m]) == key]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        vector<int> res;
+        string key = p;
+        sort(key.begin(), key.end());
+        for (size_t i = 0; i + p.size() <= s.size(); i++) {
+            string w = s.substr(i, p.size());
+            sort(w.begin(), w.end());
+            if (w == key) res.push_back(i);
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -170,6 +196,25 @@ class Solution:
             if r >= m - 1 and win == need:
                 res.append(r - m + 1)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> findAnagrams(string s, string p) {
+        vector<int> res;
+        int m = p.size();
+        if (m > (int)s.size()) return res;
+        array<int, 26> need{}, win{};
+        for (char c : p) need[c - 'a']++;
+        for (int r = 0; r < (int)s.size(); r++) {
+            win[s[r] - 'a']++;
+            if (r >= m) win[s[r - m] - 'a']--;
+            if (r >= m - 1 && need == win) res.push_back(r - m + 1);
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `s = "abab"`, `p = "ab"` (m = 2)

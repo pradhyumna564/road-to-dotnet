@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool containsNearbyDuplicate(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().containsNearbyDuplicate([4, 7, 2, 4], 3)` => `True`
 - `Solution().containsNearbyDuplicate([4, 7, 2, 4], 2)` => `False`
@@ -116,6 +125,21 @@ class Solution:
         return False
 ```
 
+```cpp
+class Solution {
+public:
+    bool containsNearbyDuplicate(vector<int>& nums, int k) {
+        unordered_map<int, int> last;              // value -> last index seen
+        for (int i = 0; i < (int)nums.size(); i++) {
+            auto it = last.find(nums[i]);
+            if (it != last.end() && i - it->second <= k) return true;
+            last[nums[i]] = i;
+        }
+        return false;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n) — one entry per distinct value.
@@ -164,6 +188,20 @@ class Solution:
             if len(window) > k:
                 window.remove(nums[i - k])
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool containsNearbyDuplicate(vector<int>& nums, int k) {
+        unordered_set<int> window;                 // the last k values
+        for (int i = 0; i < (int)nums.size(); i++) {
+            if (!window.insert(nums[i]).second) return true;
+            if ((int)window.size() > k) window.erase(nums[i - k]);
+        }
+        return false;
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 2, 3, 1, 2, 3]`, `k = 2`

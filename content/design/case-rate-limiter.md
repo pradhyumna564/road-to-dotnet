@@ -83,82 +83,231 @@ redis.call('PEXPIRE', KEYS[1], math.ceil(cap / rate * 1000) * 2)   -- idle bucke
 return { allowed, math.floor(tokens) }
 ```
 
-```csharp
-// ASP.NET Core middleware calling the script through StackExchange.Redis
-public class RedisRateLimiter(IConnectionMultiplexer redis)
-{
-    private static readonly string Script = File.ReadAllText("token_bucket.lua");
+### The code: classes + a `Main` that calls them
 
-    public async Task<(bool Allowed, int Remaining)> TryTakeAsync(string key, int capacity, double perSecond)
+`Main` runs two API instances behind a load balancer that share one `FakeRedis`. `EvalTokenBucket` does what the Lua script above does, as one atomic step, so the limit holds across both instances. At the end Redis goes down, and the general API limit fails open while the OTP limit fails closed.
+
+```csharp
+using System;
+using System.Collections.Generic;
+
+// Stands in for Redis: shared by every API instance; a script runs atomically (one at a time)
+public class FakeRedis
+{
+    private readonly object _gate = new();
+    private readonly Dictionary<string, (double Tokens, long LastMs)> _buckets = new();
+    public bool Down { get; set; }
+
+    // Same steps as token_bucket.lua: refill, try to take one token, save, all as one atomic step
+    public (bool Allowed, int Remaining) EvalTokenBucket(string key, int capacity, double perSecond, long nowMs)
+    {
+        if (Down) throw new InvalidOperationException("Redis unreachable");
+        lock (_gate)
+        {
+            double tokens = capacity; long last = nowMs;
+            if (_buckets.TryGetValue(key, out var b)) (tokens, last) = b;
+            tokens = Math.Min(capacity, tokens + (nowMs - last) / 1000.0 * perSecond);
+            bool allowed = tokens >= 1;
+            if (allowed) tokens -= 1;
+            _buckets[key] = (tokens, nowMs);
+            return (allowed, (int)Math.Floor(tokens));
+        }
+    }
+}
+
+// One per API instance; every instance talks to the same FakeRedis
+public class RateLimiter(string instance, FakeRedis redis)
+{
+    public string Instance { get; } = instance;
+
+    public (bool Allowed, string Note) TryTake(string key, int capacity, double perSecond, long nowMs, bool failOpen)
     {
         try
         {
-            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            var r = (RedisResult[])(await redis.GetDatabase().ScriptEvaluateAsync(Script,
-                        new RedisKey[] { $"rl:{key}" }, new RedisValue[] { capacity, perSecond, now, 1 }))!;
-            return ((int)r[0] == 1, (int)r[1]);
+            var (allowed, remaining) = redis.EvalTokenBucket(key, capacity, perSecond, nowMs);
+            return (allowed, $"remaining {remaining}");
         }
-        catch (RedisException)
+        catch (InvalidOperationException)
         {
-            return (true, -1);          // FAIL OPEN: if Redis is down, let traffic through (log + alert)
+            return (failOpen, failOpen ? "Redis down, fail open" : "Redis down, fail closed");
         }
     }
 }
 
-app.Use(async (ctx, next) =>
+public static class Program
 {
-    var limiter = ctx.RequestServices.GetRequiredService<RedisRateLimiter>();
-    var user = ctx.User.FindFirst("sub")?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon";
-    var (ok, remaining) = await limiter.TryTakeAsync($"api:{user}", capacity: 60, perSecond: 1);
-    ctx.Response.Headers["RateLimit-Remaining"] = remaining.ToString();
-    if (!ok)
+    static void Request(RateLimiter limiter, string key, long nowMs, bool failOpen)
     {
-        ctx.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        ctx.Response.Headers.RetryAfter = "1";
-        return;
+        var (allowed, note) = limiter.TryTake(key, capacity: 5, perSecond: 1, nowMs, failOpen);
+        Console.WriteLine($"  t={nowMs,4} ms {limiter.Instance} {key}: {(allowed ? "200 OK" : "429 rejected")} ({note})");
     }
-    await next();
-});
+
+    public static void Main()
+    {
+        var redis = new FakeRedis();
+        RateLimiter[] api = [new("api-1", redis), new("api-2", redis)];   // two instances behind a load balancer
+
+        Console.WriteLine("User u42: bucket of 5 tokens, refilled at 1 token per second");
+        for (int i = 0; i < 7; i++) Request(api[i % 2], "api:u42", 0, failOpen: true);       // alternate instances
+        for (int i = 0; i < 3; i++) Request(api[i % 2], "api:u42", 2000, failOpen: true);    // 2 s later: 2 new tokens
+
+        redis.Down = true;
+        Console.WriteLine("Redis goes down:");
+        Request(api[0], "api:u42", 3000, failOpen: true);            // general API limit: keep serving
+        Request(api[1], "otp:9876543210", 3000, failOpen: false);    // sending OTPs: safer to refuse
+    }
+}
 ```
 
 ```java
-// Spring + Jedis: same Lua script, loaded once
-public boolean tryTake(String key, int capacity, double perSecond) {
-    try (Jedis jedis = pool.getResource()) {
-        List<Long> r = (List<Long>) jedis.evalsha(scriptSha, List.of("rl:" + key),
-            List.of(String.valueOf(capacity), String.valueOf(perSecond),
-                    String.valueOf(System.currentTimeMillis()), "1"));
-        return r.get(0) == 1L;
-    } catch (JedisException e) {
-        return true;                                  // fail open
+import java.util.HashMap;
+import java.util.Map;
+
+// Stands in for Redis: shared by every API instance; a script runs atomically (one at a time)
+class FakeRedis {
+    private final Map<String, double[]> buckets = new HashMap<>();   // key -> {tokens, lastMs}
+    boolean down = false;
+
+    // Same steps as token_bucket.lua: refill, try to take one token, save, all as one atomic step
+    synchronized int[] evalTokenBucket(String key, int capacity, double perSecond, long nowMs) {
+        if (down) throw new IllegalStateException("Redis unreachable");
+        double[] b = buckets.getOrDefault(key, new double[] { capacity, nowMs });
+        double tokens = Math.min(capacity, b[0] + (nowMs - b[1]) / 1000.0 * perSecond);
+        boolean allowed = tokens >= 1;
+        if (allowed) tokens -= 1;
+        buckets.put(key, new double[] { tokens, nowMs });
+        return new int[] { allowed ? 1 : 0, (int) Math.floor(tokens) };
+    }
+}
+
+// One per API instance; every instance talks to the same FakeRedis
+class RateLimiter {
+    final String instance;
+    private final FakeRedis redis;
+    RateLimiter(String instance, FakeRedis redis) { this.instance = instance; this.redis = redis; }
+
+    record Decision(boolean allowed, String note) {}
+
+    Decision tryTake(String key, int capacity, double perSecond, long nowMs, boolean failOpen) {
+        try {
+            int[] r = redis.evalTokenBucket(key, capacity, perSecond, nowMs);
+            return new Decision(r[0] == 1, "remaining " + r[1]);
+        } catch (IllegalStateException e) {
+            return new Decision(failOpen, failOpen ? "Redis down, fail open" : "Redis down, fail closed");
+        }
+    }
+}
+
+public class Main {
+    static void request(RateLimiter limiter, String key, long nowMs, boolean failOpen) {
+        RateLimiter.Decision d = limiter.tryTake(key, 5, 1, nowMs, failOpen);
+        System.out.println(String.format("  t=%4d ms %s %s: %s (%s)", nowMs, limiter.instance, key,
+            d.allowed() ? "200 OK" : "429 rejected", d.note()));
+    }
+
+    public static void main(String[] args) {
+        FakeRedis redis = new FakeRedis();
+        RateLimiter[] api = { new RateLimiter("api-1", redis), new RateLimiter("api-2", redis) };   // two instances
+
+        System.out.println("User u42: bucket of 5 tokens, refilled at 1 token per second");
+        for (int i = 0; i < 7; i++) request(api[i % 2], "api:u42", 0, true);        // alternate instances
+        for (int i = 0; i < 3; i++) request(api[i % 2], "api:u42", 2000, true);     // 2 s later: 2 new tokens
+
+        redis.down = true;
+        System.out.println("Redis goes down:");
+        request(api[0], "api:u42", 3000, true);             // general API limit: keep serving
+        request(api[1], "otp:9876543210", 3000, false);     // sending OTPs: safer to refuse
     }
 }
 ```
 
-```python
-import time, redis
+```cpp
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <map>
+#include <mutex>
+#include <stdexcept>
+#include <string>
+using namespace std;
 
-r = redis.Redis()
-token_bucket = r.register_script(open("token_bucket.lua").read())
+// Stands in for Redis: shared by every API instance; a script runs atomically (one at a time)
+class FakeRedis {
+    mutex gate;
+    map<string, pair<double, long long>> buckets;              // key -> {tokens, lastMs}
+public:
+    bool down = false;
 
-def try_take(key: str, capacity: int, per_second: float) -> bool:
-    try:
-        allowed, _remaining = token_bucket(keys=[f"rl:{key}"],
-                                           args=[capacity, per_second, int(time.time() * 1000), 1])
-        return allowed == 1
-    except redis.RedisError:
-        return True                                   # fail open
+    struct Result { bool allowed; int remaining; };
 
-# Sliding window LOG variant with a sorted set (exact, more memory):
-def sliding_log_allow(key: str, limit: int, window_ms: int) -> bool:
-    now = int(time.time() * 1000)
-    pipe = r.pipeline()                               # MULTI/EXEC: runs as one transaction
-    pipe.zremrangebyscore(key, 0, now - window_ms)    # drop entries older than the window
-    pipe.zadd(key, {f"{now}-{time.perf_counter_ns()}": now})
-    pipe.zcard(key)
-    pipe.pexpire(key, window_ms)
-    _, _, count, _ = pipe.execute()
-    return count <= limit
+    // Same steps as token_bucket.lua: refill, try to take one token, save, all as one atomic step
+    Result evalTokenBucket(const string& key, int capacity, double perSecond, long long nowMs) {
+        if (down) throw runtime_error("Redis unreachable");
+        lock_guard lock(gate);
+        auto [tokens, last] = buckets.count(key) ? buckets[key] : pair<double, long long>{capacity, nowMs};
+        tokens = min((double)capacity, tokens + (nowMs - last) / 1000.0 * perSecond);
+        bool allowed = tokens >= 1;
+        if (allowed) tokens -= 1;
+        buckets[key] = {tokens, nowMs};
+        return {allowed, (int)floor(tokens)};
+    }
+};
+
+// One per API instance; every instance talks to the same FakeRedis
+class RateLimiter {
+    FakeRedis& redis;
+public:
+    string instance;
+    RateLimiter(string name, FakeRedis& r) : redis(r), instance(move(name)) {}
+
+    pair<bool, string> tryTake(const string& key, int capacity, double perSecond, long long nowMs, bool failOpen) {
+        try {
+            auto r = redis.evalTokenBucket(key, capacity, perSecond, nowMs);
+            return {r.allowed, "remaining " + to_string(r.remaining)};
+        } catch (const runtime_error&) {
+            return {failOpen, failOpen ? "Redis down, fail open" : "Redis down, fail closed"};
+        }
+    }
+};
+
+void request(RateLimiter& limiter, const string& key, long long nowMs, bool failOpen) {
+    auto [allowed, note] = limiter.tryTake(key, 5, 1, nowMs, failOpen);
+    printf("  t=%4lld ms %s %s: %s (%s)\n", nowMs, limiter.instance.c_str(), key.c_str(),
+           allowed ? "200 OK" : "429 rejected", note.c_str());
+}
+
+int main() {
+    FakeRedis redis;
+    RateLimiter api[] = {RateLimiter("api-1", redis), RateLimiter("api-2", redis)};   // two instances
+
+    printf("User u42: bucket of 5 tokens, refilled at 1 token per second\n");
+    for (int i = 0; i < 7; i++) request(api[i % 2], "api:u42", 0, true);           // alternate instances
+    for (int i = 0; i < 3; i++) request(api[i % 2], "api:u42", 2000, true);        // 2 s later: 2 new tokens
+
+    redis.down = true;
+    printf("Redis goes down:\n");
+    request(api[0], "api:u42", 3000, true);              // general API limit: keep serving
+    request(api[1], "otp:9876543210", 3000, false);      // sending OTPs: safer to refuse
+}
+```
+
+**Output**
+
+```text
+User u42: bucket of 5 tokens, refilled at 1 token per second
+  t=   0 ms api-1 api:u42: 200 OK (remaining 4)
+  t=   0 ms api-2 api:u42: 200 OK (remaining 3)
+  t=   0 ms api-1 api:u42: 200 OK (remaining 2)
+  t=   0 ms api-2 api:u42: 200 OK (remaining 1)
+  t=   0 ms api-1 api:u42: 200 OK (remaining 0)
+  t=   0 ms api-2 api:u42: 429 rejected (remaining 0)
+  t=   0 ms api-1 api:u42: 429 rejected (remaining 0)
+  t=2000 ms api-1 api:u42: 200 OK (remaining 1)
+  t=2000 ms api-2 api:u42: 200 OK (remaining 0)
+  t=2000 ms api-1 api:u42: 429 rejected (remaining 0)
+Redis goes down:
+  t=3000 ms api-1 api:u42: 200 OK (Redis down, fail open)
+  t=3000 ms api-2 otp:9876543210: 429 rejected (Redis down, fail closed)
 ```
 
 **Fail open or fail closed?** If Redis is unreachable:

@@ -45,51 +45,9 @@ You don't want `Coordinate`, `RouteResult` and meters spread through your codeba
 
 **The fix:** an adapter that implements **your** interface and calls **their** SDK inside.
 
-```csharp
-public class GeoMapsAdapter : IDistanceService
-{
-    private readonly GeoMapsClient _client;
-    public GeoMapsAdapter(GeoMapsClient client) => _client = client;
-
-    public double GetDistanceKm(double fromLat, double fromLng, double toLat, double toLng)
-    {
-        var route = _client.CalculateRoute(new Coordinate(fromLat, fromLng), new Coordinate(toLat, toLng));
-        return route.DistanceMeters / 1000.0;          // translate their meters into our km
-    }
-}
-
-// registration — the rest of the app never knows GeoMaps exists:
-builder.Services.AddSingleton<GeoMapsClient>();
-builder.Services.AddScoped<IDistanceService, GeoMapsAdapter>();
-```
-
-```java
-public class GeoMapsAdapter implements DistanceService {
-    private final GeoMapsClient client;
-    public GeoMapsAdapter(GeoMapsClient client) { this.client = client; }
-
-    @Override
-    public double getDistanceKm(double fromLat, double fromLng, double toLat, double toLng) {
-        RouteResult r = client.calculateRoute(new Coordinate(fromLat, fromLng), new Coordinate(toLat, toLng));
-        return r.getDistanceMeters() / 1000.0;
-    }
-}
-```
-
-```python
-class GeoMapsAdapter:
-    """Gives GeoMapsClient the get_distance_km() method our code expects."""
-    def __init__(self, client):
-        self.client = client
-
-    def get_distance_km(self, from_lat, from_lng, to_lat, to_lng):
-        route = self.client.calculate_route(Coordinate(from_lat, from_lng), Coordinate(to_lat, to_lng))
-        return route.distance_meters / 1000
-```
-
 If the company switches vendors again next year, you write one new adapter. Nothing else changes.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -210,41 +168,6 @@ public class Main {
 }
 ```
 
-```python
-# THEIR code (a third-party maps library you can't change)
-class GeoMapsClient:
-    def calculate_route(self, origin, destination):
-        print(f"GeoMaps called with ({origin[0]:.4f}, {origin[1]:.4f}) -> ({destination[0]:.4f}, {destination[1]:.4f})")
-        return {"distance_meters": 5240}          # pretend this came from their servers
-
-
-# The adapter: looks like what OUR code expects, talks to THEIR client
-class GeoMapsAdapter:
-    def __init__(self, client):
-        self._client = client
-
-    def get_distance_km(self, from_lat, from_lng, to_lat, to_lng):
-        route = self._client.calculate_route((from_lat, from_lng), (to_lat, to_lng))
-        return route["distance_meters"] / 1000    # their meters -> our km
-
-
-# Our own code: only calls get_distance_km
-class DeliveryFeeCalculator:
-    def __init__(self, distance_service):
-        self._distance = distance_service
-
-    def fee_for(self, r_lat, r_lng, c_lat, c_lng):
-        km = self._distance.get_distance_km(r_lat, r_lng, c_lat, c_lng)
-        print(f"Delivery distance: {km:.2f} km")
-        return km * 10                            # 10 per km
-
-
-if __name__ == "__main__":
-    calculator = DeliveryFeeCalculator(GeoMapsAdapter(GeoMapsClient()))
-    fee = calculator.fee_for(12.9716, 77.5946, 12.9352, 77.6245)
-    print(f"Delivery fee: {fee:.2f}")
-```
-
 ```cpp
 #include <cstdio>
 
@@ -326,89 +249,6 @@ Delivery fee: 52.40
 
 **The fix:** keep `MenuService` focused, and add each extra job as a wrapper with the same interface.
 
-```csharp
-public interface IMenuService { Task<List<string>> GetMenuAsync(string restaurantId); }
-
-// 1. the real work, nothing else
-public class MenuService : IMenuService
-{
-    public async Task<List<string>> GetMenuAsync(string restaurantId)
-    {
-        await Task.Delay(500);                                   // pretend this is the database
-        return new() { "Paneer Tikka", "Dal Makhani", "Butter Naan" };
-    }
-}
-
-// 2. adds caching, same interface
-public class CachedMenuService : IMenuService
-{
-    private readonly IMenuService _inner;
-    private readonly Dictionary<string, List<string>> _cache = new();
-    public CachedMenuService(IMenuService inner) => _inner = inner;
-
-    public async Task<List<string>> GetMenuAsync(string restaurantId)
-    {
-        if (_cache.TryGetValue(restaurantId, out var menu)) return menu;   // served from cache
-        menu = await _inner.GetMenuAsync(restaurantId);                    // pass on to the wrapped object
-        _cache[restaurantId] = menu;
-        return menu;
-    }
-}
-
-// 3. adds timing logs, same interface
-public class LoggedMenuService : IMenuService
-{
-    private readonly IMenuService _inner;
-    public LoggedMenuService(IMenuService inner) => _inner = inner;
-
-    public async Task<List<string>> GetMenuAsync(string restaurantId)
-    {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var result = await _inner.GetMenuAsync(restaurantId);
-        Console.WriteLine($"Menu for {restaurantId} loaded in {sw.ElapsedMilliseconds} ms");
-        return result;
-    }
-}
-
-// stack them like layers:  Logged → Cached → real
-IMenuService menus = new LoggedMenuService(new CachedMenuService(new MenuService()));
-```
-
-```java
-public interface MenuService { List<String> getMenu(String restaurantId); }
-
-public class CachedMenuService implements MenuService {
-    private final MenuService inner;
-    private final Map<String, List<String>> cache = new HashMap<>();
-    public CachedMenuService(MenuService inner) { this.inner = inner; }
-
-    @Override
-    public List<String> getMenu(String restaurantId) {
-        return cache.computeIfAbsent(restaurantId, inner::getMenu);   // call inner only on a cache miss
-    }
-}
-
-// MenuService menus = new LoggedMenuService(new CachedMenuService(new DbMenuService()));
-```
-
-```python
-class CachedMenuService:
-    def __init__(self, inner):
-        self.inner, self.cache = inner, {}
-
-    def get_menu(self, restaurant_id):
-        if restaurant_id not in self.cache:
-            self.cache[restaurant_id] = self.inner.get_menu(restaurant_id)
-        return self.cache[restaurant_id]
-
-menus = LoggedMenuService(CachedMenuService(DbMenuService()))
-
-# Python also has "decorators" with @ syntax — the same idea applied to functions:
-import functools
-@functools.lru_cache(maxsize=100)       # wraps the function and adds caching
-def get_menu(restaurant_id): ...
-```
-
 The calling code only sees `IMenuService`. It doesn't know (or care) how many layers are inside.
 
 **Decorator vs inheritance:**
@@ -419,7 +259,7 @@ The calling code only sees `IMenuService`. It doesn't know (or care) how many la
 | Combining 3 features | Up to 7 subclasses | 3 small classes, stacked as needed |
 | Changes original class | Subclass depends on its internals | No, only uses its public interface |
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -543,45 +383,6 @@ public class Main {
 }
 ```
 
-```python
-# 1. the real work, nothing else
-class MenuService:
-    database_queries = 0
-    def get_menu(self, restaurant_id):
-        MenuService.database_queries += 1
-        print(f"  (database query for {restaurant_id})")
-        return ["Paneer Tikka", "Dal Makhani", "Butter Naan"]
-
-# 2. adds caching, same method
-class CachedMenuService:
-    def __init__(self, inner):
-        self._inner, self._cache = inner, {}
-    def get_menu(self, restaurant_id):
-        if restaurant_id not in self._cache:
-            self._cache[restaurant_id] = self._inner.get_menu(restaurant_id)
-        return self._cache[restaurant_id]
-
-# 3. adds logging, same method
-class LoggedMenuService:
-    def __init__(self, inner):
-        self._inner = inner
-    def get_menu(self, restaurant_id):
-        result = self._inner.get_menu(restaurant_id)
-        print(f"Menu for {restaurant_id} loaded ({len(result)} items)")
-        return result
-
-
-if __name__ == "__main__":
-    # stack the layers:  Logged -> Cached -> real
-    menus = LoggedMenuService(CachedMenuService(MenuService()))
-
-    # three customers open menus; the caller doesn't know about caching or logging
-    menus.get_menu("R12")
-    menus.get_menu("R12")                        # served from the cache
-    menus.get_menu("R7")
-    print(f"Database queries: {MenuService.database_queries}")
-```
-
 ```cpp
 #include <iostream>
 #include <map>
@@ -676,69 +477,9 @@ Database queries: 2
 
 **The fix:** one `OrderFacade` with a single `PlaceOrder` method.
 
-```csharp
-public class OrderFacade
-{
-    private readonly IRestaurantService _restaurants;
-    private readonly IInventoryService _inventory;
-    private readonly IPaymentService _payments;
-    private readonly IOrderRepository _orders;
-    private readonly IDeliveryService _delivery;
-    private readonly INotifier _notifier;
-
-    public OrderFacade(IRestaurantService r, IInventoryService i, IPaymentService p,
-                       IOrderRepository o, IDeliveryService d, INotifier n)
-        => (_restaurants, _inventory, _payments, _orders, _delivery, _notifier) = (r, i, p, o, d, n);
-
-    public async Task<string> PlaceOrderAsync(OrderRequest req)
-    {
-        if (!await _restaurants.IsOpenAsync(req.RestaurantId)) throw new InvalidOperationException("Restaurant is closed.");
-        await _inventory.ReserveAsync(req.RestaurantId, req.Items);
-        var paymentId = await _payments.ChargeAsync(req.CustomerId, req.Total);
-        var orderId = await _orders.CreateAsync(req, paymentId);
-        await _delivery.RequestPartnerAsync(orderId, req.Address);
-        _notifier.Send(req.CustomerContact, $"Order {orderId} confirmed!");
-        return orderId;
-    }
-}
-
-// a controller stays tiny:
-// [HttpPost] public Task<string> Post(OrderRequest req) => _orderFacade.PlaceOrderAsync(req);
-```
-
-```java
-public class OrderFacade {
-    private final RestaurantService restaurants; private final PaymentService payments;
-    private final OrderRepository orders; private final DeliveryService delivery;
-    // constructor omitted
-
-    public String placeOrder(OrderRequest req) {
-        if (!restaurants.isOpen(req.restaurantId())) throw new IllegalStateException("Restaurant is closed.");
-        String paymentId = payments.charge(req.customerId(), req.total());
-        String orderId = orders.create(req, paymentId);
-        delivery.requestPartner(orderId, req.address());
-        return orderId;
-    }
-}
-```
-
-```python
-class OrderFacade:
-    def __init__(self, restaurants, payments, orders, delivery):
-        self.restaurants, self.payments, self.orders, self.delivery = restaurants, payments, orders, delivery
-
-    def place_order(self, req):
-        if not self.restaurants.is_open(req.restaurant_id):
-            raise RuntimeError("Restaurant is closed.")
-        payment_id = self.payments.charge(req.customer_id, req.total)
-        order_id = self.orders.create(req, payment_id)
-        self.delivery.request_partner(order_id, req.address)
-        return order_id
-```
-
 The subsystems still exist and can still be used directly when needed. The facade is just the convenient front door for the common case.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -859,65 +600,6 @@ public class Main {
 }
 ```
 
-```python
-# The subsystems (in a real app each is its own service with a database or an API behind it)
-class RestaurantService:
-    def is_open(self, rid):
-        is_open = rid != "R99"
-        if is_open:
-            print(f"1. Restaurant {rid} is open")
-        return is_open
-
-class InventoryService:
-    def reserve(self, rid, items): print(f"2. Reserved {len(items)} items at {rid}")
-
-class PaymentService:
-    def charge(self, customer, amount):
-        print(f"3. Charged customer {customer}: {amount:.2f}")
-        return "PAY-77"
-
-class OrderRepository:
-    def create(self, req, payment_id):
-        print("4. Created order ORD-1001")
-        return "ORD-1001"
-
-class DeliveryService:
-    def request_partner(self, order_id, address): print(f"5. Delivery partner requested for {order_id} to {address}")
-
-class SmsNotifier:
-    def send(self, to, msg): print(f"6. SMS to {to}: {msg}")
-
-
-# The facade: ONE simple method that runs the whole flow in the right order
-class OrderFacade:
-    def __init__(self):
-        self.restaurants, self.inventory, self.payments = RestaurantService(), InventoryService(), PaymentService()
-        self.orders, self.delivery, self.notifier = OrderRepository(), DeliveryService(), SmsNotifier()
-
-    def place_order(self, req):
-        if not self.restaurants.is_open(req["restaurant_id"]):
-            raise RuntimeError(f"Restaurant {req['restaurant_id']} is closed.")
-        self.inventory.reserve(req["restaurant_id"], req["items"])
-        payment_id = self.payments.charge(req["customer_id"], req["total"])
-        order_id = self.orders.create(req, payment_id)
-        self.delivery.request_partner(order_id, req["address"])
-        self.notifier.send(req["customer_contact"], f"Order {order_id} confirmed!")
-        return order_id
-
-
-if __name__ == "__main__":
-    # this block plays the controller: one call, no knowledge of the six steps
-    facade = OrderFacade()
-    ok = {"customer_id": "C42", "customer_contact": "+91-98450", "restaurant_id": "R12",
-          "items": ["Paneer Tikka", "Butter Naan"], "total": 450, "address": "MG Road 5"}
-    print(f"Controller got: {facade.place_order(ok)}")
-
-    try:
-        facade.place_order({**ok, "restaurant_id": "R99"})
-    except RuntimeError as ex:
-        print(f"Error: {ex}")
-```
-
 ```cpp
 #include <cstdio>
 #include <iostream>
@@ -1012,56 +694,6 @@ Error: Restaurant R99 is closed.
 
 **The problem in QuickBite (protection proxy).** `RestaurantAdminService.SetCommission()` changes how much QuickBite earns. Only admins may call it, but the service itself shouldn't be cluttered with permission checks everywhere.
 
-```csharp
-public interface IRestaurantAdmin { void SetCommission(string restaurantId, decimal percent); }
-
-public class RestaurantAdmin : IRestaurantAdmin               // the real object: just business logic
-{
-    public void SetCommission(string restaurantId, decimal percent)
-        => Console.WriteLine($"Commission for {restaurantId} set to {percent}%");
-}
-
-public class RestaurantAdminProxy : IRestaurantAdmin          // the proxy: same interface + access control
-{
-    private readonly IRestaurantAdmin _real;
-    private readonly ICurrentUser _user;
-    public RestaurantAdminProxy(IRestaurantAdmin real, ICurrentUser user) => (_real, _user) = (real, user);
-
-    public void SetCommission(string restaurantId, decimal percent)
-    {
-        if (!_user.IsInRole("Admin"))
-            throw new UnauthorizedAccessException("Only admins can change commission.");
-        _real.SetCommission(restaurantId, percent);           // allowed → forward to the real object
-    }
-}
-```
-
-```java
-public class RestaurantAdminProxy implements RestaurantAdmin {
-    private final RestaurantAdmin real;
-    private final CurrentUser user;
-    public RestaurantAdminProxy(RestaurantAdmin real, CurrentUser user) { this.real = real; this.user = user; }
-
-    @Override
-    public void setCommission(String restaurantId, double percent) {
-        if (!user.hasRole("ADMIN")) throw new SecurityException("Only admins can change commission.");
-        real.setCommission(restaurantId, percent);
-    }
-}
-```
-
-```python
-class LazyReviews:
-    """Virtual proxy: the expensive load happens on first access, not at creation."""
-    def __init__(self, restaurant_id, repo):
-        self.restaurant_id, self.repo, self._reviews = restaurant_id, repo, None
-
-    def all(self):
-        if self._reviews is None:                       # load only when someone actually asks
-            self._reviews = self.repo.load_reviews(self.restaurant_id)
-        return self._reviews
-```
-
 **Proxy vs Decorator — they look identical in code. The difference is intent:**
 
 | | Decorator | Proxy |
@@ -1070,7 +702,7 @@ class LazyReviews:
 | Who creates the inner object | Usually the caller, stacking layers | Often the proxy itself (lazy/remote) |
 | Stacking | Designed for many layers | Usually one |
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -1172,39 +804,6 @@ public class Main {
 }
 ```
 
-```python
-class FakeUser:
-    def __init__(self, name, role):
-        self.name, self.role = name, role
-    def is_in_role(self, role):
-        return role == self.role
-
-
-class RestaurantAdmin:                         # the real object: just business logic
-    def set_commission(self, restaurant_id, percent):
-        print(f"Commission for {restaurant_id} set to {percent}%")
-
-
-class RestaurantAdminProxy:                    # the proxy: same method + access control
-    def __init__(self, real, user):
-        self._real, self._user = real, user
-    def set_commission(self, restaurant_id, percent):
-        if not self._user.is_in_role("Admin"):
-            raise PermissionError("Only admins can change commission.")
-        self._real.set_commission(restaurant_id, percent)
-
-
-if __name__ == "__main__":
-    for user in [FakeUser("Priya", "Admin"), FakeUser("Kiran", "Support")]:
-        # the caller can't tell it's talking to a proxy
-        admin = RestaurantAdminProxy(RestaurantAdmin(), user)
-        try:
-            print(f"{user.name}: ", end="")
-            admin.set_commission("R12", 18)
-        except PermissionError as ex:
-            print(f"Error: {ex}")
-```
-
 ```cpp
 #include <iostream>
 #include <stdexcept>
@@ -1279,80 +878,9 @@ Kiran: Error: Only admins can change commission.
 
 **The fix:** one interface, `IMenuItem`, implemented by both a single dish and a combo; the combo's price is the sum of its children's prices.
 
-```csharp
-public interface IMenuItem
-{
-    string Name { get; }
-    decimal Price { get; }
-}
-
-public class Dish : IMenuItem                                // a leaf: no children
-{
-    public string Name { get; }
-    public decimal Price { get; }
-    public Dish(string name, decimal price) => (Name, Price) = (name, price);
-}
-
-public class Combo : IMenuItem                               // a composite: holds other items
-{
-    private readonly List<IMenuItem> _items = new();
-    public string Name { get; }
-    public decimal Discount { get; }
-    public Combo(string name, decimal discount = 0) => (Name, Discount) = (name, discount);
-
-    public Combo Add(IMenuItem item) { _items.Add(item); return this; }
-
-    public decimal Price => _items.Sum(i => i.Price) - Discount;   // works for dishes AND nested combos
-}
-
-var naan = new Dish("Butter Naan", 40);
-var thali = new Combo("Thali", discount: 20)
-    .Add(new Dish("Dal Makhani", 180)).Add(new Dish("Jeera Rice", 120)).Add(naan).Add(naan);
-var familyPack = new Combo("Family Pack", discount: 50)
-    .Add(thali).Add(thali).Add(new Dish("Gulab Jamun", 90));
-
-Console.WriteLine(thali.Price);        // 180 + 120 + 40 + 40 - 20 = 360
-Console.WriteLine(familyPack.Price);   // 360 + 360 + 90 - 50 = 760
-```
-
-```java
-interface MenuItem { String name(); double price(); }
-
-record Dish(String name, double price) implements MenuItem { }
-
-class Combo implements MenuItem {
-    private final String name; private final double discount;
-    private final List<MenuItem> items = new ArrayList<>();
-    Combo(String name, double discount) { this.name = name; this.discount = discount; }
-    Combo add(MenuItem item) { items.add(item); return this; }
-    public String name() { return name; }
-    public double price() { return items.stream().mapToDouble(MenuItem::price).sum() - discount; }
-}
-```
-
-```python
-class Dish:
-    def __init__(self, name, price):
-        self.name, self._price = name, price
-    def price(self):
-        return self._price
-
-class Combo:
-    def __init__(self, name, discount=0):
-        self.name, self.discount, self.items = name, discount, []
-    def add(self, item):
-        self.items.append(item); return self
-    def price(self):
-        return sum(i.price() for i in self.items) - self.discount   # recursion happens naturally
-
-naan = Dish("Butter Naan", 40)
-thali = Combo("Thali", 20).add(Dish("Dal Makhani", 180)).add(Dish("Jeera Rice", 120)).add(naan).add(naan)
-print(thali.price())   # 360
-```
-
 The cart just calls `item.Price` on everything. It never checks whether an item is a dish or a combo.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -1451,40 +979,6 @@ public class Main {
         System.out.println("Cart total: " + cartTotal(cart));
     }
 }
-```
-
-```python
-class Dish:                                    # a leaf: no children
-    def __init__(self, name, price):
-        self.name, self._price = name, price
-    @property
-    def price(self):
-        return self._price
-
-
-class Combo:                                   # a composite: holds other items
-    def __init__(self, name, discount=0):
-        self.name, self.discount, self._items = name, discount, []
-    def add(self, item):
-        self._items.append(item)
-        return self
-    @property
-    def price(self):
-        return sum(i.price for i in self._items) - self.discount
-
-
-def cart_total(cart):                          # doesn't care whether an item is a dish or a combo
-    return sum(i.price for i in cart)
-
-
-if __name__ == "__main__":
-    naan = Dish("Butter Naan", 40)
-    thali = Combo("Thali", discount=20).add(Dish("Dal Makhani", 180)).add(Dish("Jeera Rice", 120)).add(naan).add(naan)
-    family_pack = Combo("Family Pack", discount=50).add(thali).add(thali).add(Dish("Gulab Jamun", 90))
-
-    print(f"{thali.name}: {thali.price}")
-    print(f"{family_pack.name}: {family_pack.price}")
-    print(f"Cart total: {cart_total([family_pack, Dish('Masala Chai', 30)])}")
 ```
 
 ```cpp

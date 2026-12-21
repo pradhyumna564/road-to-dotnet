@@ -49,71 +49,12 @@ Read:   App ──► Cache ── hit ──► return
 Write:  App ──► DB (update)  ──► App DELETES the cache key (next read reloads it)
 ```
 
-```csharp
-public class MenuService
-{
-    private readonly IDistributedCache _cache;       // Redis behind the interface
-    private readonly IMenuRepository _db;
-    public MenuService(IDistributedCache cache, IMenuRepository db) => (_cache, _db) = (cache, db);
-
-    public async Task<Menu> GetMenuAsync(string restaurantId)
-    {
-        string key = $"menu:{restaurantId}";
-        string? cached = await _cache.GetStringAsync(key);
-        if (cached != null) return JsonSerializer.Deserialize<Menu>(cached)!;          // HIT
-
-        Menu menu = await _db.LoadMenuAsync(restaurantId);                              // MISS → database
-        await _cache.SetStringAsync(key, JsonSerializer.Serialize(menu),
-            new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10) });
-        return menu;
-    }
-
-    public async Task UpdateMenuAsync(string restaurantId, Menu menu)
-    {
-        await _db.SaveMenuAsync(restaurantId, menu);       // 1. update the source of truth
-        await _cache.RemoveAsync($"menu:{restaurantId}");  // 2. invalidate; the next read reloads it
-    }
-}
-```
-
-```java
-public Menu getMenu(String restaurantId) {
-    String key = "menu:" + restaurantId;
-    String cached = redis.get(key);
-    if (cached != null) return json.fromJson(cached, Menu.class);        // hit
-
-    Menu menu = repository.loadMenu(restaurantId);                       // miss
-    redis.setex(key, 600, json.toJson(menu));                            // cache for 10 minutes
-    return menu;
-}
-
-public void updateMenu(String restaurantId, Menu menu) {
-    repository.saveMenu(restaurantId, menu);
-    redis.del("menu:" + restaurantId);
-}
-```
-
-```python
-def get_menu(restaurant_id):
-    key = f"menu:{restaurant_id}"
-    cached = redis.get(key)
-    if cached:
-        return json.loads(cached)                      # hit
-    menu = db.load_menu(restaurant_id)                 # miss
-    redis.setex(key, 600, json.dumps(menu))            # cache for 10 minutes
-    return menu
-
-def update_menu(restaurant_id, menu):
-    db.save_menu(restaurant_id, menu)
-    redis.delete(f"menu:{restaurant_id}")
-```
-
 **Why delete the key on update instead of writing the new value?** If two updates happen at nearly the same time, "write to cache" can leave the *older* value in the cache. Deleting is simpler and safer: the next read always loads the latest data.
 
 **Pros:** simple; only data that's actually requested gets cached; if Redis goes down, the app still works (just slower).
 **Cons:** the first request after a miss is slow; data can be stale until the TTL expires or the key is deleted.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays customers opening a menu and the restaurant editing it. Time is a number of minutes so you can see the 10-minute expiry; the "cache" is a dictionary standing in for Redis.
 
@@ -232,62 +173,6 @@ public class Main {
         System.out.println("Database reads: " + db.reads + " for 5 requests");
     }
 }
-```
-
-```python
-class FakeDatabase:
-    def __init__(self):
-        self.reads = 0
-        self._menus = {"R12": "Paneer Tikka, Dal Makhani"}
-    def load_menu(self, rid):
-        self.reads += 1
-        return self._menus[rid]
-    def save_menu(self, rid, menu):
-        self._menus[rid] = menu
-
-class FakeCache:                                   # stands in for Redis: value + expiry time
-    def __init__(self):
-        self._items = {}
-    def get(self, key, now):
-        item = self._items.get(key)
-        return item[0] if item and item[1] > now else None
-    def set(self, key, value, now, ttl):
-        self._items[key] = (value, now + ttl)
-    def remove(self, key):
-        self._items.pop(key, None)
-
-class MenuService:
-    def __init__(self, cache, db):
-        self.cache, self.db = cache, db
-
-    def get_menu(self, restaurant_id, now):
-        key = f"menu:{restaurant_id}"
-        cached = self.cache.get(key, now)
-        if cached is not None:
-            print(f"t={now}: HIT  -> {cached}")
-            return cached
-        menu = self.db.load_menu(restaurant_id)     # MISS -> database
-        self.cache.set(key, menu, now, ttl=10)      # keep it for 10 minutes
-        print(f"t={now}: MISS -> {menu} (loaded from DB)")
-        return menu
-
-    def update_menu(self, restaurant_id, menu, now):
-        self.db.save_menu(restaurant_id, menu)      # 1. update the source of truth
-        self.cache.remove(f"menu:{restaurant_id}")  # 2. delete the cached copy
-        print(f"t={now}: menu updated, cache key deleted")
-
-
-if __name__ == "__main__":
-    db = FakeDatabase()
-    menus = MenuService(FakeCache(), db)
-
-    menus.get_menu("R12", now=0)
-    menus.get_menu("R12", now=1)
-    menus.update_menu("R12", "Paneer Tikka, Dal Makhani, Gulab Jamun", now=2)
-    menus.get_menu("R12", now=3)
-    menus.get_menu("R12", now=8)
-    menus.get_menu("R12", now=14)                   # 11 minutes after it was cached: expired
-    print(f"Database reads: {db.reads} for 5 requests")
 ```
 
 ```cpp
@@ -435,46 +320,351 @@ These are the three classic ways a cache can **fail you** under load.
 - **Early refresh:** refresh a hot key in the background *before* it expires.
 - **Stale-while-revalidate:** keep serving the old value while one request fetches the new one.
 
-```csharp
-// .NET 9+: HybridCache does local + Redis caching AND stampede protection
-// (concurrent misses for the same key run the factory only once)
-builder.Services.AddHybridCache();
+### The code: classes + a `Main` that calls them
 
-public class MenuService(HybridCache cache, IMenuRepository db)
+`Main` makes 5 requests arrive at the same instant (a barrier holds them until all are ready), first with plain cache-aside and then with **single flight**, and counts database reads. It then sends requests for a restaurant that doesn't exist, with and without caching "not found". (In .NET 9+, `HybridCache` gives you single flight for free; this shows the idea underneath. TTLs are left out to keep it short.)
+
+```csharp
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+public class FakeDatabase
 {
-    public ValueTask<Menu> GetMenuAsync(string restaurantId, CancellationToken ct = default) =>
-        cache.GetOrCreateAsync($"menu:{restaurantId}",
-            async token => await db.LoadMenuAsync(restaurantId),        // runs once per key, even with 2,000 callers
-            new HybridCacheEntryOptions { Expiration = TimeSpan.FromMinutes(10) },
-            cancellationToken: ct);
+    private int _reads;
+    public int Reads => _reads;
+    private readonly Dictionary<string, string> _menus = new() { ["R12"] = "Paneer Tikka, Dal Makhani" };
+
+    public string? LoadMenu(string id)
+    {
+        Interlocked.Increment(ref _reads);
+        Thread.Sleep(50);                                       // a slow query
+        return _menus.GetValueOrDefault(id);
+    }
+}
+
+// ❌ Plain cache-aside: every request that misses goes to the database
+public class PlainMenuService(FakeDatabase db)
+{
+    private readonly ConcurrentDictionary<string, string> _cache = new();
+
+    public string? GetMenu(string id, Barrier? arriveTogether = null)
+    {
+        _cache.TryGetValue(id, out var cached);
+        arriveTogether?.SignalAndWait();                        // demo only: every request has missed before anyone loads
+        if (cached != null) return cached;
+        var menu = db.LoadMenu(id);
+        if (menu != null) _cache[id] = menu;
+        return menu;
+    }
+}
+
+// ✅ Single flight: the first miss loads; everyone else waits for that same load
+public class SingleFlightMenuService(FakeDatabase db)
+{
+    private readonly ConcurrentDictionary<string, Lazy<string?>> _cache = new();
+
+    public string? GetMenu(string id, Barrier? arriveTogether = null)
+    {
+        arriveTogether?.SignalAndWait();
+        return _cache.GetOrAdd(id, key => new Lazy<string?>(() => db.LoadMenu(key))).Value;   // Lazy runs the load once
+    }
+}
+
+// Penetration guard: remember "not found" too, so made-up ids stop reaching the database
+public class NotFoundAwareMenuService(FakeDatabase db, bool cacheNotFound)
+{
+    private const string NotFound = "<not found>";
+    private readonly Dictionary<string, string> _cache = new();
+
+    public string? GetMenu(string id)
+    {
+        if (_cache.TryGetValue(id, out var cached)) return cached == NotFound ? null : cached;
+        var menu = db.LoadMenu(id);
+        if (menu != null) _cache[id] = menu;
+        else if (cacheNotFound) _cache[id] = NotFound;          // real systems give this a short TTL, e.g. 60 s
+        return menu;
+    }
+}
+
+public static class Program
+{
+    static void RunTogether(int requests, Action<Barrier> request)
+    {
+        using var together = new Barrier(requests);
+        var threads = Enumerable.Range(0, requests).Select(_ => new Thread(() => request(together))).ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+    }
+
+    public static void Main()
+    {
+        Console.WriteLine("1) Stampede: the hot menu just expired and 5 requests arrive at the same moment");
+        var db1 = new FakeDatabase();
+        var plain = new PlainMenuService(db1);
+        RunTogether(5, b => plain.GetMenu("R12", b));
+        Console.WriteLine($"   Plain cache-aside: {db1.Reads} database reads");
+
+        var db2 = new FakeDatabase();
+        var single = new SingleFlightMenuService(db2);
+        RunTogether(5, b => single.GetMenu("R12", b));
+        Console.WriteLine($"   Single flight:     {db2.Reads} database read");
+        Console.WriteLine($"   Next request:      {single.GetMenu("R12")} (from cache, reads still {db2.Reads})");
+
+        Console.WriteLine("2) Penetration: 3 requests for restaurant R999, which doesn't exist");
+        var db3 = new FakeDatabase();
+        var unguarded = new NotFoundAwareMenuService(db3, cacheNotFound: false);
+        for (int i = 0; i < 3; i++) unguarded.GetMenu("R999");
+        Console.WriteLine($"   Without caching \"not found\": {db3.Reads} database reads");
+
+        var db4 = new FakeDatabase();
+        var guarded = new NotFoundAwareMenuService(db4, cacheNotFound: true);
+        for (int i = 0; i < 3; i++) guarded.GetMenu("R999");
+        Console.WriteLine($"   With caching \"not found\":    {db4.Reads} database read");
+    }
 }
 ```
 
 ```java
-// Caffeine (Java): a loading cache also loads each key only once at a time
-LoadingCache<String, Menu> menus = Caffeine.newBuilder()
-    .maximumSize(10_000)
-    .expireAfterWrite(Duration.ofMinutes(10))
-    .refreshAfterWrite(Duration.ofMinutes(8))        // refresh in the background before expiry
-    .build(repository::loadMenu);
+import java.util.*;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+
+class FakeDatabase {
+    final AtomicInteger reads = new AtomicInteger();
+    private final Map<String, String> menus = Map.of("R12", "Paneer Tikka, Dal Makhani");
+
+    String loadMenu(String id) {
+        reads.incrementAndGet();
+        try { Thread.sleep(50); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }   // a slow query
+        return menus.get(id);
+    }
+}
+
+class Barriers {
+    static void await(CyclicBarrier b) {
+        if (b == null) return;
+        try { b.await(); } catch (InterruptedException | BrokenBarrierException e) { throw new RuntimeException(e); }
+    }
+}
+
+// ❌ Plain cache-aside: every request that misses goes to the database
+class PlainMenuService {
+    private final Map<String, String> cache = new ConcurrentHashMap<>();
+    private final FakeDatabase db;
+    PlainMenuService(FakeDatabase db) { this.db = db; }
+
+    String getMenu(String id, CyclicBarrier arriveTogether) {
+        String cached = cache.get(id);
+        Barriers.await(arriveTogether);                        // demo only: every request has missed before anyone loads
+        if (cached != null) return cached;
+        String menu = db.loadMenu(id);
+        if (menu != null) cache.put(id, menu);
+        return menu;
+    }
+}
+
+// ✅ Single flight: the first miss loads; everyone else waits for that same load
+class SingleFlightMenuService {
+    private final Map<String, CompletableFuture<String>> cache = new ConcurrentHashMap<>();
+    private final FakeDatabase db;
+    SingleFlightMenuService(FakeDatabase db) { this.db = db; }
+
+    String getMenu(String id, CyclicBarrier arriveTogether) {
+        Barriers.await(arriveTogether);
+        CompletableFuture<String> mine = new CompletableFuture<>();
+        CompletableFuture<String> existing = cache.putIfAbsent(id, mine);
+        if (existing != null) return existing.join();          // someone is already loading it: wait for that result
+        mine.complete(db.loadMenu(id));                        // we are first: load once
+        return mine.join();
+    }
+}
+
+// Penetration guard: remember "not found" too, so made-up ids stop reaching the database
+class NotFoundAwareMenuService {
+    private static final String NOT_FOUND = "<not found>";
+    private final Map<String, String> cache = new HashMap<>();
+    private final FakeDatabase db;
+    private final boolean cacheNotFound;
+    NotFoundAwareMenuService(FakeDatabase db, boolean cacheNotFound) { this.db = db; this.cacheNotFound = cacheNotFound; }
+
+    String getMenu(String id) {
+        String cached = cache.get(id);
+        if (cached != null) return cached.equals(NOT_FOUND) ? null : cached;
+        String menu = db.loadMenu(id);
+        if (menu != null) cache.put(id, menu);
+        else if (cacheNotFound) cache.put(id, NOT_FOUND);      // real systems give this a short TTL, e.g. 60 s
+        return menu;
+    }
+}
+
+public class Main {
+    static void runTogether(int requests, Consumer<CyclicBarrier> request) throws InterruptedException {
+        CyclicBarrier together = new CyclicBarrier(requests);
+        List<Thread> threads = new ArrayList<>();
+        for (int i = 0; i < requests; i++) threads.add(new Thread(() -> request.accept(together)));
+        for (Thread t : threads) t.start();
+        for (Thread t : threads) t.join();
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        System.out.println("1) Stampede: the hot menu just expired and 5 requests arrive at the same moment");
+        FakeDatabase db1 = new FakeDatabase();
+        PlainMenuService plain = new PlainMenuService(db1);
+        runTogether(5, b -> plain.getMenu("R12", b));
+        System.out.println("   Plain cache-aside: " + db1.reads.get() + " database reads");
+
+        FakeDatabase db2 = new FakeDatabase();
+        SingleFlightMenuService single = new SingleFlightMenuService(db2);
+        runTogether(5, b -> single.getMenu("R12", b));
+        System.out.println("   Single flight:     " + db2.reads.get() + " database read");
+        System.out.println("   Next request:      " + single.getMenu("R12", null) + " (from cache, reads still " + db2.reads.get() + ")");
+
+        System.out.println("2) Penetration: 3 requests for restaurant R999, which doesn't exist");
+        FakeDatabase db3 = new FakeDatabase();
+        NotFoundAwareMenuService unguarded = new NotFoundAwareMenuService(db3, false);
+        for (int i = 0; i < 3; i++) unguarded.getMenu("R999");
+        System.out.println("   Without caching \"not found\": " + db3.reads.get() + " database reads");
+
+        FakeDatabase db4 = new FakeDatabase();
+        NotFoundAwareMenuService guarded = new NotFoundAwareMenuService(db4, true);
+        for (int i = 0; i < 3; i++) guarded.getMenu("R999");
+        System.out.println("   With caching \"not found\":    " + db4.reads.get() + " database read");
+    }
+}
 ```
 
-```python
-import asyncio
+```cpp
+#include <atomic>
+#include <barrier>
+#include <chrono>
+#include <future>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace std;
 
-_locks: dict[str, asyncio.Lock] = {}
+class FakeDatabase {
+    map<string, string> menus{{"R12", "Paneer Tikka, Dal Makhani"}};
+public:
+    atomic<int> reads{0};
+    optional<string> loadMenu(const string& id) {
+        reads++;
+        this_thread::sleep_for(chrono::milliseconds(50));      // a slow query
+        auto it = menus.find(id);
+        if (it == menus.end()) return nullopt;
+        return it->second;
+    }
+};
 
-async def get_menu(restaurant_id):
-    key = f"menu:{restaurant_id}"
-    if (cached := await redis.get(key)) is not None:
-        return json.loads(cached)
-    lock = _locks.setdefault(key, asyncio.Lock())
-    async with lock:                                   # only one coroutine rebuilds this key
-        if (cached := await redis.get(key)) is not None:
-            return json.loads(cached)                  # someone else already rebuilt it
-        menu = await db.load_menu(restaurant_id)
-        await redis.setex(key, 600, json.dumps(menu))
-        return menu
+// ❌ Plain cache-aside: every request that misses goes to the database
+class PlainMenuService {
+    FakeDatabase& db;
+    mutex m;
+    map<string, string> cache;
+public:
+    explicit PlainMenuService(FakeDatabase& d) : db(d) {}
+    optional<string> getMenu(const string& id, barrier<>* arriveTogether = nullptr) {
+        optional<string> cached;
+        { lock_guard lock(m); if (auto it = cache.find(id); it != cache.end()) cached = it->second; }
+        if (arriveTogether) arriveTogether->arrive_and_wait();  // demo only: every request has missed before anyone loads
+        if (cached) return cached;
+        auto menu = db.loadMenu(id);
+        if (menu) { lock_guard lock(m); cache[id] = *menu; }
+        return menu;
+    }
+};
+
+// ✅ Single flight: the first miss loads; everyone else waits for that same load
+class SingleFlightMenuService {
+    FakeDatabase& db;
+    mutex m;
+    map<string, shared_future<optional<string>>> cache;
+public:
+    explicit SingleFlightMenuService(FakeDatabase& d) : db(d) {}
+    optional<string> getMenu(const string& id, barrier<>* arriveTogether = nullptr) {
+        if (arriveTogether) arriveTogether->arrive_and_wait();
+        promise<optional<string>> mine;
+        shared_future<optional<string>> result;
+        bool first = false;
+        {
+            lock_guard lock(m);
+            auto it = cache.find(id);
+            if (it == cache.end()) { result = mine.get_future().share(); cache[id] = result; first = true; }
+            else result = it->second;                          // someone is already loading it: wait for that result
+        }
+        if (first) mine.set_value(db.loadMenu(id));            // we are first: load once
+        return result.get();
+    }
+};
+
+// Penetration guard: remember "not found" too, so made-up ids stop reaching the database
+class NotFoundAwareMenuService {
+    FakeDatabase& db;
+    bool cacheNotFound;
+    map<string, optional<string>> cache;                      // nullopt stored = "not found"
+public:
+    NotFoundAwareMenuService(FakeDatabase& d, bool cacheNotFound) : db(d), cacheNotFound(cacheNotFound) {}
+    optional<string> getMenu(const string& id) {
+        if (auto it = cache.find(id); it != cache.end()) return it->second;
+        auto menu = db.loadMenu(id);
+        if (menu || cacheNotFound) cache[id] = menu;          // real systems give "not found" a short TTL, e.g. 60 s
+        return menu;
+    }
+};
+
+template <typename F>
+void runTogether(int requests, F request) {
+    barrier<> together(requests);
+    vector<thread> threads;
+    for (int i = 0; i < requests; i++) threads.emplace_back([&] { request(&together); });
+    for (auto& t : threads) t.join();
+}
+
+int main() {
+    cout << "1) Stampede: the hot menu just expired and 5 requests arrive at the same moment\n";
+    FakeDatabase db1;
+    PlainMenuService plain(db1);
+    runTogether(5, [&](barrier<>* b) { plain.getMenu("R12", b); });
+    cout << "   Plain cache-aside: " << db1.reads << " database reads\n";
+
+    FakeDatabase db2;
+    SingleFlightMenuService single(db2);
+    runTogether(5, [&](barrier<>* b) { single.getMenu("R12", b); });
+    cout << "   Single flight:     " << db2.reads << " database read\n";
+    string menu = *single.getMenu("R12");
+    cout << "   Next request:      " << menu << " (from cache, reads still " << db2.reads << ")\n";
+
+    cout << "2) Penetration: 3 requests for restaurant R999, which doesn't exist\n";
+    FakeDatabase db3;
+    NotFoundAwareMenuService unguarded(db3, false);
+    for (int i = 0; i < 3; i++) unguarded.getMenu("R999");
+    cout << "   Without caching \"not found\": " << db3.reads << " database reads\n";
+
+    FakeDatabase db4;
+    NotFoundAwareMenuService guarded(db4, true);
+    for (int i = 0; i < 3; i++) guarded.getMenu("R999");
+    cout << "   With caching \"not found\":    " << db4.reads << " database read\n";
+}
+```
+
+**Output**
+
+```text
+1) Stampede: the hot menu just expired and 5 requests arrive at the same moment
+   Plain cache-aside: 5 database reads
+   Single flight:     1 database read
+   Next request:      Paneer Tikka, Dal Makhani (from cache, reads still 1)
+2) Penetration: 3 requests for restaurant R999, which doesn't exist
+   Without caching "not found": 3 database reads
+   With caching "not found":    1 database read
 ```
 
 **2. Cache penetration.** Requests for data that **doesn't exist** (e.g. `restaurantId=999999`, or an attacker sending random ids) always miss the cache and always hit the database.

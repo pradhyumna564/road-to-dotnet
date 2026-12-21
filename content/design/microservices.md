@@ -133,59 +133,11 @@ builder.Services.AddHttpClient<OrderClient>(c => c.BaseAddress = new Uri("https+
                                          (test calls fail) ──► back to OPEN
 ```
 
-```csharp
-// .NET 8+: Microsoft.Extensions.Http.Resilience (built on Polly)
-builder.Services.AddHttpClient<PaymentClient>(c => c.BaseAddress = new Uri("http://payment-service"))
-    .AddStandardResilienceHandler(o =>
-    {
-        o.AttemptTimeout.Timeout = TimeSpan.FromSeconds(2);            // per try
-        o.Retry.MaxRetryAttempts = 3;                                  // exponential backoff + jitter by default
-        o.CircuitBreaker.FailureRatio = 0.5;                           // open if 50% of calls fail…
-        o.CircuitBreaker.MinimumThroughput = 20;                       // …out of at least 20 calls
-        o.CircuitBreaker.BreakDuration = TimeSpan.FromSeconds(30);     // stay open for 30 s
-        o.TotalRequestTimeout.Timeout = TimeSpan.FromSeconds(10);      // overall cap including retries
-    });
-```
-
-```java
-// Resilience4j (Spring Boot)
-@CircuitBreaker(name = "payment", fallbackMethod = "paymentUnavailable")
-@Retry(name = "payment")
-@TimeLimiter(name = "payment")
-public CompletableFuture<PaymentResult> charge(PaymentRequest req) { return client.charge(req); }
-
-public CompletableFuture<PaymentResult> paymentUnavailable(PaymentRequest req, Throwable t) {
-    return CompletableFuture.completedFuture(PaymentResult.pending());   // fallback
-}
-```
-
-```python
-import time
-
-class CircuitBreaker:
-    def __init__(self, max_failures=5, reset_after=30):
-        self.max_failures, self.reset_after = max_failures, reset_after
-        self.failures, self.opened_at = 0, None
-
-    def call(self, fn, *args):
-        if self.opened_at and time.time() - self.opened_at < self.reset_after:
-            raise RuntimeError("circuit open: failing fast")          # OPEN
-        try:
-            result = fn(*args)                                         # CLOSED or HALF-OPEN trial
-        except Exception:
-            self.failures += 1
-            if self.failures >= self.max_failures:
-                self.opened_at = time.time()                           # trip
-            raise
-        self.failures, self.opened_at = 0, None                        # success closes it
-        return result
-```
-
 **Fallbacks:** when the breaker is open, return something useful: cached data, a default ("recommendations unavailable"), or accept the order as "payment pending" and finish later.
 
 **Bulkheads:** limit how many resources (threads, connections) each dependency can use, so one slow dependency can't use up everything. (Named after a ship's sealed compartments: one flooded section doesn't sink the ship.)
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 A hand-written circuit breaker, so you can see what Polly does for you. `Main` calls a payment service that is down until second 40; time is passed in as seconds. After 3 failures in a row the breaker opens and rejects calls instantly for 30 seconds, then lets one trial call through.
 
@@ -304,54 +256,6 @@ public class Main {
 }
 ```
 
-```python
-class ServiceDown(Exception):
-    pass
-
-class PaymentService:
-    def charge(self, now):
-        if now < 40:                                   # pretend it's down until t=40
-            raise ServiceDown("payment service down")
-
-class CircuitBreaker:
-    def __init__(self, failure_threshold, break_seconds):
-        self.failure_threshold, self.break_seconds = failure_threshold, break_seconds
-        self.state, self.failures, self.open_until = "Closed", 0, 0
-
-    def call(self, action, now):
-        if self.state == "Open":
-            if now < self.open_until:
-                return "rejected instantly"            # don't even try: fail fast
-            self.state = "HalfOpen"                    # time's up: allow ONE trial call
-        try:
-            action(now)
-            msg = "trial call succeeded" if self.state == "HalfOpen" else "ok"
-            self.state, self.failures = "Closed", 0
-            return msg
-        except ServiceDown as ex:
-            if self.state == "HalfOpen":
-                self._open(now)
-                return "trial call failed"
-            self.failures += 1
-            if self.failures >= self.failure_threshold:
-                self._open(now)
-            return f"failed ({ex})"
-
-    def _open(self, now):
-        self.state, self.open_until = "Open", now + self.break_seconds
-
-    def describe(self):
-        return f"Closed, failures={self.failures}" if self.state == "Closed" and self.failures else self.state
-
-
-if __name__ == "__main__":
-    payments = PaymentService()
-    breaker = CircuitBreaker(failure_threshold=3, break_seconds=30)
-    for t in [0, 1, 2, 3, 4, 35, 50, 70, 71]:
-        result = breaker.call(payments.charge, t)
-        print(f"t={t}: {result} [{breaker.describe()}]")
-```
-
 ```cpp
 #include <functional>
 #include <iostream>
@@ -450,38 +354,11 @@ Rider fails:    Reserve items ──► Charge payment ──► Assign rider �
 | Cons | Hard to see the overall flow; risk of event spaghetti | The orchestrator is extra code; risk of it becoming too smart |
 | Good for | Short, simple flows (2–3 steps) | Longer flows with many failure cases |
 
-```csharp
-// A tiny orchestrator: each step has a compensating action
-public class PlaceOrderSaga(IRestaurantApi restaurant, IPaymentApi payment, IDeliveryApi delivery)
-{
-    public async Task<bool> RunAsync(Order order)
-    {
-        var undo = new Stack<Func<Task>>();
-        try
-        {
-            await restaurant.ReserveAsync(order);
-            undo.Push(() => restaurant.ReleaseAsync(order));
-
-            var paymentId = await payment.ChargeAsync(order.CustomerId, order.Total);
-            undo.Push(() => payment.RefundAsync(paymentId));
-
-            await delivery.AssignRiderAsync(order);           // may throw "no rider available"
-            return true;                                      // all steps done
-        }
-        catch
-        {
-            while (undo.Count > 0) await undo.Pop()();        // compensate in reverse order
-            return false;
-        }
-    }
-}
-```
-
 In production, the saga's progress is **saved** (so it can continue after a crash), steps communicate via messages, and every step and compensation is **idempotent**. MassTransit state machines, NServiceBus sagas, Azure Durable Functions and Temporal provide this.
 
 > **Watch out:** sagas give **eventual** consistency. For a short time, the customer may be charged before the order is confirmed or cancelled. Design the UI for it ("Confirming your order…") and make compensations reliable.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` runs two orders through the saga. The first goes through; for the second no rider is free, so the saga undoes the earlier steps in reverse order (refund, then release the food).
 
@@ -622,64 +499,6 @@ public class Main {
         System.out.println("  result: " + (saga.run(new Order("A-2", "C42", "R12", 450)) ? "confirmed" : "cancelled"));
     }
 }
-```
-
-```python
-class RestaurantApi:
-    def reserve(self, o): print(f"  reserved food at {o['restaurant']}")
-    def release(self, o): print(f"  released food at {o['restaurant']}")
-
-class PaymentApi:
-    def __init__(self):
-        self._next = 1
-    def charge(self, customer, amount):
-        pid = f"PAY-{self._next}"
-        self._next += 1
-        print(f"  charged {customer} {amount:.2f} ({pid})")
-        return pid
-    def refund(self, payment_id): print(f"  refunded {payment_id}")
-
-class DeliveryApi:
-    def __init__(self):
-        self.riders_available = True
-    def assign_rider(self, o):
-        if not self.riders_available:
-            raise RuntimeError("no rider available")
-        print("  rider assigned")
-
-
-class PlaceOrderSaga:                              # each step that succeeds pushes its "undo"
-    def __init__(self, restaurant, payment, delivery):
-        self.restaurant, self.payment, self.delivery = restaurant, payment, delivery
-
-    def run(self, order):
-        undo = []
-        try:
-            self.restaurant.reserve(order)
-            undo.append(lambda: self.restaurant.release(order))
-            payment_id = self.payment.charge(order["customer"], order["total"])
-            undo.append(lambda: self.payment.refund(payment_id))
-            self.delivery.assign_rider(order)      # may raise
-            return True
-        except RuntimeError as ex:
-            print(f"  {ex}!")
-            while undo:
-                undo.pop()()                       # compensate in reverse order
-            return False
-
-
-if __name__ == "__main__":
-    delivery = DeliveryApi()
-    saga = PlaceOrderSaga(RestaurantApi(), PaymentApi(), delivery)
-
-    print("Order A-1:")
-    ok = saga.run({"id": "A-1", "customer": "C42", "restaurant": "R12", "total": 450})
-    print(f"  result: {'confirmed' if ok else 'cancelled'}")
-
-    delivery.riders_available = False              # rush hour
-    print("Order A-2:")
-    ok = saga.run({"id": "A-2", "customer": "C42", "restaurant": "R12", "total": 450})
-    print(f"  result: {'confirmed' if ok else 'cancelled'}")
 ```
 
 ```cpp

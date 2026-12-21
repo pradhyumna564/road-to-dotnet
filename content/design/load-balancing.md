@@ -56,53 +56,7 @@
 | **IP hash** | `hash(client IP) % servers` | Same client → same server | Uneven if many users share an IP; reshuffles when servers change |
 | **Consistent hashing** | Hash on a ring (see below) | Caches and shards: same key → same node | More complex |
 
-```csharp
-// Round robin and least connections, in a few lines each (thread-safe enough for a demo)
-public class RoundRobin
-{
-    private readonly string[] _servers; private int _next = -1;
-    public RoundRobin(params string[] servers) => _servers = servers;
-    public string Pick() => _servers[(int)((uint)Interlocked.Increment(ref _next) % _servers.Length)];
-}
-
-public class LeastConnections
-{
-    private readonly Dictionary<string, int> _active;
-    public LeastConnections(params string[] servers) => _active = servers.ToDictionary(s => s, _ => 0);
-    public string Pick()     { lock (_active) { var s = _active.MinBy(kv => kv.Value).Key; _active[s]++; return s; } }
-    public void Done(string s) { lock (_active) _active[s]--; }      // call when the request finishes
-}
-```
-
-```java
-public class RoundRobin {
-    private final List<String> servers; private final AtomicInteger next = new AtomicInteger();
-    public RoundRobin(List<String> servers) { this.servers = servers; }
-    public String pick() { return servers.get(Math.floorMod(next.getAndIncrement(), servers.size())); }
-}
-```
-
-```python
-import itertools
-
-class RoundRobin:
-    def __init__(self, servers):
-        self._cycle = itertools.cycle(servers)
-    def pick(self):
-        return next(self._cycle)
-
-class LeastConnections:
-    def __init__(self, servers):
-        self.active = {s: 0 for s in servers}
-    def pick(self):
-        s = min(self.active, key=self.active.get)
-        self.active[s] += 1
-        return s
-    def done(self, s):
-        self.active[s] -= 1
-```
-
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays the load balancer receiving requests. Round robin ignores how busy a server is; least connections sends each new request to the server with the fewest requests still running.
 
@@ -189,47 +143,6 @@ public class Main {
         System.out.println("Next request -> " + next + "  [" + lc.state() + "]");
     }
 }
-```
-
-```python
-import itertools
-import threading
-
-class RoundRobin:
-    def __init__(self, *servers):
-        self._cycle = itertools.cycle(servers)
-        self._lock = threading.Lock()
-    def pick(self):
-        with self._lock:
-            return next(self._cycle)
-
-class LeastConnections:
-    def __init__(self, *servers):
-        self.active = {s: 0 for s in servers}
-        self._lock = threading.Lock()
-    def pick(self):
-        with self._lock:
-            s = min(self.active, key=self.active.get)   # fewest running requests (first one wins a tie)
-            self.active[s] += 1
-            return s
-    def done(self, s):                                  # call when the request finishes
-        with self._lock:
-            self.active[s] -= 1
-    def state(self):
-        return ", ".join(f"{k}={v}" for k, v in self.active.items())
-
-
-if __name__ == "__main__":
-    rr = RoundRobin("S1", "S2", "S3")
-    print("Round robin: " + " ".join(rr.pick() for _ in range(6)))
-
-    lc = LeastConnections("S1", "S2", "S3")
-    a, b, c = lc.pick(), lc.pick(), lc.pick()          # three slow requests start
-    print(f"Least connections: {a} {b} {c}  [{lc.state()}]")
-    lc.done(b)                                          # the request on S2 finishes
-    print(f"S2 finished          [{lc.state()}]")
-    nxt = lc.pick()
-    print(f"Next request -> {nxt}  [{lc.state()}]")
 ```
 
 ```cpp
@@ -319,80 +232,7 @@ Next request -> S2  [S1=1, S2=1, S3=1]
 
 **Virtual nodes.** With few servers, the slices can be very uneven. So each server is placed on the ring many times (e.g. 100 "virtual nodes"), which spreads load evenly and spreads a dead server's keys across all the others.
 
-```csharp
-public class ConsistentHashRing
-{
-    private readonly SortedDictionary<uint, string> _ring = new();
-    private readonly int _virtualNodes;
-    public ConsistentHashRing(int virtualNodes = 100) => _virtualNodes = virtualNodes;
-
-    private static uint Hash(string key)                                    // FNV-1a: simple and stable
-    {
-        uint h = 2166136261;
-        foreach (char c in key) { h ^= c; h *= 16777619; }
-        return h;
-    }
-
-    public void AddServer(string server)
-    {
-        for (int i = 0; i < _virtualNodes; i++) _ring[Hash($"{server}#{i}")] = server;
-    }
-
-    public void RemoveServer(string server)
-    {
-        for (int i = 0; i < _virtualNodes; i++) _ring.Remove(Hash($"{server}#{i}"));
-    }
-
-    public string GetServer(string key)
-    {
-        uint h = Hash(key);
-        foreach (var point in _ring) if (point.Key >= h) return point.Value;   // first point clockwise
-        return _ring.First().Value;                                             // wrapped around the circle
-    }
-}
-```
-
-```java
-public class ConsistentHashRing {
-    private final TreeMap<Integer, String> ring = new TreeMap<>();
-    private final int virtualNodes;
-    public ConsistentHashRing(int virtualNodes) { this.virtualNodes = virtualNodes; }
-
-    private int hash(String key) { return key.hashCode() & 0x7fffffff; }   // use a better hash (e.g. Murmur) in production
-
-    public void addServer(String server) {
-        for (int i = 0; i < virtualNodes; i++) ring.put(hash(server + "#" + i), server);
-    }
-    public String getServer(String key) {
-        Map.Entry<Integer, String> e = ring.ceilingEntry(hash(key));      // first point clockwise
-        return (e != null ? e : ring.firstEntry()).getValue();             // wrap around
-    }
-}
-```
-
-```python
-import bisect, hashlib
-
-class ConsistentHashRing:
-    def __init__(self, virtual_nodes=100):
-        self.vn, self.keys, self.ring = virtual_nodes, [], {}
-
-    @staticmethod
-    def _hash(key):
-        return int(hashlib.md5(key.encode()).hexdigest(), 16)
-
-    def add_server(self, server):
-        for i in range(self.vn):
-            h = self._hash(f"{server}#{i}")
-            self.ring[h] = server
-            bisect.insort(self.keys, h)
-
-    def get_server(self, key):
-        i = bisect.bisect(self.keys, self._hash(key)) % len(self.keys)   # first point clockwise, wrapping
-        return self.ring[self.keys[i]]
-```
-
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` places 10,000 user keys on a ring of 3 cache servers, then adds a 4th server and counts how many keys had to move. With plain `hash % N`, about 75% of keys would move; here the only keys that move are the ones the new server takes over.
 
@@ -495,49 +335,6 @@ public class Main {
         System.out.println("user:42 lives on " + ring.getServer("user:42"));
     }
 }
-```
-
-```python
-import bisect
-from collections import Counter
-
-def fnv1a(key):                                     # FNV-1a, 32-bit: simple and stable
-    h = 2166136261
-    for ch in key:
-        h = ((h ^ ord(ch)) * 16777619) & 0xFFFFFFFF
-    return h
-
-class ConsistentHashRing:
-    def __init__(self, virtual_nodes=100):
-        self.virtual_nodes = virtual_nodes
-        self.ring = {}                              # hash point -> server
-        self.points = []                            # sorted hash points
-
-    def add_server(self, server):
-        for i in range(self.virtual_nodes):
-            self.ring[fnv1a(f"{server}#{i}")] = server
-        self.points = sorted(self.ring)
-
-    def get_server(self, key):
-        i = bisect.bisect_left(self.points, fnv1a(key))         # first point clockwise
-        return self.ring[self.points[i % len(self.points)]]     # % wraps around the circle
-
-
-if __name__ == "__main__":
-    ring = ConsistentHashRing()
-    for s in ["cache-A", "cache-B", "cache-C"]:
-        ring.add_server(s)
-
-    keys = [f"user:{i}" for i in range(10000)]
-    before = {k: ring.get_server(k) for k in keys}
-    for server, n in sorted(Counter(before.values()).items()):
-        print(f"{server}: {n} keys")
-
-    ring.add_server("cache-D")                      # scale out
-    moved = sum(1 for k in keys if ring.get_server(k) != before[k])
-    to_d = sum(1 for k in keys if ring.get_server(k) == "cache-D")
-    print(f"After adding cache-D: {moved} of {len(keys)} keys moved, {to_d} now on cache-D")
-    print(f"user:42 lives on {ring.get_server('user:42')}")
 ```
 
 ```cpp

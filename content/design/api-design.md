@@ -127,47 +127,7 @@ query {
 - **Stable** while data changes.
 - Can't jump to an arbitrary page number.
 
-```csharp
-// Cursor pagination with EF Core: newest orders first
-public async Task<PagedResult<OrderDto>> GetOrdersAsync(int customerId, long? afterId, int limit = 20)
-{
-    var query = _db.Orders.Where(o => o.CustomerId == customerId);
-    if (afterId is not null) query = query.Where(o => o.Id < afterId);        // continue after the last seen item
-
-    var items = await query.OrderByDescending(o => o.Id)
-                           .Take(limit + 1)                                  // fetch one extra to know if there's more
-                           .Select(o => new OrderDto(o.Id, o.Total, o.Status))
-                           .ToListAsync();
-
-    bool hasMore = items.Count > limit;
-    if (hasMore) items.RemoveAt(items.Count - 1);
-    return new PagedResult<OrderDto>(items, NextCursor: hasMore ? items[^1].Id : null);
-}
-```
-
-```java
-// Spring Data: keyset query
-@Query("SELECT o FROM Order o WHERE o.customerId = :cid AND (:after IS NULL OR o.id < :after) ORDER BY o.id DESC")
-List<Order> page(@Param("cid") long customerId, @Param("after") Long afterId, Pageable limit);
-// call with PageRequest.of(0, limit + 1); if you got limit + 1 rows, there's a next page
-```
-
-```python
-def get_orders(conn, customer_id, after_id=None, limit=20):
-    sql = "SELECT id, total, status FROM orders WHERE customer_id = %s"
-    args = [customer_id]
-    if after_id is not None:
-        sql += " AND id < %s"
-        args.append(after_id)
-    sql += " ORDER BY id DESC LIMIT %s"
-    args.append(limit + 1)
-    rows = conn.execute(sql, args).fetchall()
-    has_more = len(rows) > limit
-    rows = rows[:limit]
-    return {"items": rows, "next_cursor": rows[-1][0] if has_more else None}
-```
-
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays a phone app scrolling a customer's order history, 3 at a time, newest first. Between page 1 and page 2 a new order arrives: offset paging then shows order 5 twice, cursor paging doesn't.
 
@@ -271,42 +231,6 @@ public class Main {
 }
 ```
 
-```python
-class OrderStore:
-    def __init__(self):
-        self.order_ids = list(range(1, 8))          # order ids; higher = newer
-
-    def get_page(self, after_id, limit):
-        """Cursor: 'give me orders older than the last one I saw'."""
-        items = sorted((i for i in self.order_ids if after_id is None or i < after_id), reverse=True)[:limit + 1]
-        has_more = len(items) > limit               # fetched one extra to know if there's more
-        items = items[:limit]
-        return items, (items[-1] if has_more else None)
-
-    def get_page_by_offset(self, page, size):
-        """Offset: 'skip N rows' (shown for comparison)."""
-        return sorted(self.order_ids, reverse=True)[(page - 1) * size:(page - 1) * size + size]
-
-
-def show(page):
-    items, cursor = page
-    return f"{', '.join(map(str, items))} (next cursor: {cursor if cursor is not None else 'none'})"
-
-
-if __name__ == "__main__":
-    store = OrderStore()
-    page1 = store.get_page(None, 3)
-    print(f"Page 1: {show(page1)}")
-
-    store.order_ids.append(8)
-    print("-- new order 8 arrives --")
-
-    page2 = store.get_page(page1[1], 3)
-    print(f"Cursor page 2: {show(page2)}")
-    print(f"Offset page 2: {', '.join(map(str, store.get_page_by_offset(2, 3)))}   <- 5 shown twice")
-    print(f"Cursor page 3: {show(store.get_page(page2[1], 3))}")
-```
-
 ```cpp
 #include <algorithm>
 #include <functional>
@@ -383,55 +307,13 @@ POST /payments            Idempotency-Key: 6f1c-…-9a2e     → charge card, sa
 POST /payments (retry)    Idempotency-Key: 6f1c-…-9a2e     → key seen: return the saved 201, no new charge
 ```
 
-```csharp
-app.MapPost("/payments", async (PaymentRequest req, [FromHeader(Name = "Idempotency-Key")] string? key,
-                                AppDbContext db, IPaymentGateway gateway) =>
-{
-    if (string.IsNullOrWhiteSpace(key)) return Results.BadRequest("Idempotency-Key header is required.");
-
-    var existing = await db.IdempotencyRecords.FindAsync(key);
-    if (existing is not null)
-        return Results.Content(existing.ResponseJson, "application/json", statusCode: existing.StatusCode);   // replay
-
-    var result = await gateway.ChargeAsync(req);                 // the real work (pass the key to the gateway too)
-    var json = JsonSerializer.Serialize(result);
-    db.IdempotencyRecords.Add(new IdempotencyRecord { Key = key, StatusCode = 201, ResponseJson = json,
-                                                      ExpiresAt = DateTime.UtcNow.AddHours(24) });
-    await db.SaveChangesAsync();                                 // Key is the primary key → a concurrent duplicate fails here
-    return Results.Content(json, "application/json", statusCode: 201);
-});
-```
-
-```java
-@PostMapping("/payments")
-public ResponseEntity<String> pay(@RequestHeader("Idempotency-Key") String key, @RequestBody PaymentRequest req) {
-    return records.findById(key)
-        .map(r -> ResponseEntity.status(r.status()).body(r.body()))          // replay saved response
-        .orElseGet(() -> {
-            String body = toJson(gateway.charge(req));
-            records.save(new IdempotencyRecord(key, 201, body));              // primary key = idempotency key
-            return ResponseEntity.status(201).body(body);
-        });
-}
-```
-
-```python
-@app.post("/payments")
-def pay(req: PaymentRequest, idempotency_key: str = Header(...)):
-    if saved := store.get(idempotency_key):
-        return JSONResponse(saved["body"], status_code=saved["status"])      # replay
-    result = gateway.charge(req)
-    store.set(idempotency_key, {"status": 201, "body": result}, ttl=86400)
-    return JSONResponse(result, status_code=201)
-```
-
 **Details that matter:**
 - Save the key **atomically** (a primary key/unique constraint) so two simultaneous retries can't both pass.
 - Expire keys after a while (24 hours is common).
 - If the same key arrives with a **different** request body, reject it (`422`): it's a client bug.
 - Pass the key on to downstream providers too; Stripe and Razorpay accept idempotency keys.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays a phone on a bad network: it sends the same payment twice with the same `Idempotency-Key` (the first response was lost). The server charges once and replays the saved response for the retry.
 
@@ -524,39 +406,6 @@ public class Main {
 }
 ```
 
-```python
-class PaymentGateway:
-    def __init__(self):
-        self.charges = 0
-    def charge(self, amount):
-        self.charges += 1
-        return f"PAY-{self.charges}"
-
-class PaymentsEndpoint:
-    def __init__(self, gateway):
-        self.gateway = gateway
-        self._saved = {}                           # in production: a DB table, key = primary key
-
-    def post(self, amount, idempotency_key):
-        if not idempotency_key:
-            return 400, "Idempotency-Key header is required."
-        if idempotency_key in self._saved:
-            status, body = self._saved[idempotency_key]
-            return status, body + " (replayed, not charged again)"
-        payment_id = self.gateway.charge(amount)   # the real work
-        self._saved[idempotency_key] = (201, payment_id)   # save BEFORE answering
-        return 201, payment_id + " (charged)"
-
-
-if __name__ == "__main__":
-    gateway = PaymentGateway()
-    api = PaymentsEndpoint(gateway)
-    for key in ["k1", "k1", "k2", None]:
-        status, body = api.post(450, key)
-        print(f"POST /payments key={key or '(none)'} -> {status} {body}")
-    print(f"Gateway charges: {gateway.charges}")
-```
-
 ```cpp
 #include <iostream>
 #include <map>
@@ -631,29 +480,11 @@ Gateway charges: 2
 
 > **Real life (token bucket):** an arcade gives you a token every 6 seconds, and your pocket holds at most 10. You can play 10 games quickly if you saved up tokens (a burst), but over time you can't average more than 10 per minute.
 
-```csharp
-// ASP.NET Core built-in rate limiting (.NET 7+)
-builder.Services.AddRateLimiter(o =>
-{
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddTokenBucketLimiter("per-user", opt =>
-    {
-        opt.TokenLimit = 20;                                   // bucket size (max burst)
-        opt.TokensPerPeriod = 10;                              // refill 10 tokens…
-        opt.ReplenishmentPeriod = TimeSpan.FromSeconds(1);     // …every second
-        opt.QueueLimit = 0;                                    // reject instead of waiting
-    });
-});
-app.UseRateLimiter();
-app.MapPost("/otp", SendOtp).RequireRateLimiting("per-user");
-// (Partition per user/IP with RateLimitPartition.GetTokenBucketLimiter in a global limiter.)
-```
-
 The *Case study: rate limiter* lesson builds a **distributed** rate limiter with Redis, needed when you have many API servers.
 
 **Tell clients what's going on:** return `429` with a `Retry-After` header, and optionally `RateLimit-Limit` / `RateLimit-Remaining` headers so well-behaved clients can slow down.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 A token bucket written by hand: the bucket holds up to 5 tokens and refills 1 token per second. `Main` sends bursts of requests at different times (in seconds); a request that finds no token gets HTTP 429.
 
@@ -718,30 +549,6 @@ public class Main {
         }
     }
 }
-```
-
-```python
-class TokenBucket:
-    def __init__(self, capacity, refill_per_second):
-        self.capacity, self.refill_per_second = capacity, refill_per_second
-        self.tokens, self.last_refill = capacity, 0
-
-    def try_take(self, now):
-        # add what dripped in since last time, but never more than the bucket holds
-        self.tokens = min(self.capacity, self.tokens + (now - self.last_refill) * self.refill_per_second)
-        self.last_refill = now
-        if self.tokens < 1:
-            return False                           # empty -> 429
-        self.tokens -= 1
-        return True
-
-
-if __name__ == "__main__":
-    bucket = TokenBucket(capacity=5, refill_per_second=1)
-    for time, count in [(0, 7), (2, 3), (10, 6)]:
-        results = [bucket.try_take(time) for _ in range(count)]
-        allowed = sum(results)
-        print(f"t={time}: {count} requests -> {allowed} allowed, {count - allowed} rejected (429)")
 ```
 
 ```cpp

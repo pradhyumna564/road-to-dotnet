@@ -88,89 +88,9 @@ A good interview answer: **counter ranges + base62 (scrambled)**, or **random + 
 
 > **Real life:** counter ranges are like a ticket roll at a deli: each counter gets its own roll of numbers (1–1000, 1001–2000…), so no two staff members ever hand out the same number, and nobody has to ask a central person for each ticket.
 
-```csharp
-public static class Base62
-{
-    private const string Alphabet = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-    public static string Encode(long n)
-    {
-        if (n == 0) return "0";
-        var chars = new Stack<char>();
-        while (n > 0) { chars.Push(Alphabet[(int)(n % 62)]); n /= 62; }
-        return new string(chars.ToArray());
-    }
-
-    public static long Decode(string s) => s.Aggregate(0L, (acc, c) => acc * 62 + Alphabet.IndexOf(c));
-}
-
-// Each server takes a block of ids, so codes are generated without a network call per URL
-public class IdRangeAllocator(IIdStore store)          // store.ReserveBlockAsync(size) → first id of a new block (atomic INCRBY)
-{
-    private const long BlockSize = 1_000_000;
-    private long _next, _end;
-    private readonly SemaphoreSlim _gate = new(1, 1);
-
-    public async Task<long> NextIdAsync()
-    {
-        await _gate.WaitAsync();
-        try
-        {
-            if (_next >= _end) { _next = await store.ReserveBlockAsync(BlockSize); _end = _next + BlockSize; }
-            return _next++;
-        }
-        finally { _gate.Release(); }
-    }
-}
-// code = Base62.Encode(Scramble(id)).PadLeft(7, '0')   — Scramble: a reversible mix so codes aren't sequential
-```
-
-```java
-public final class Base62 {
-    private static final String ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-
-    public static String encode(long n) {
-        if (n == 0) return "0";
-        StringBuilder sb = new StringBuilder();
-        while (n > 0) { sb.append(ALPHABET.charAt((int) (n % 62))); n /= 62; }
-        return sb.reverse().toString();
-    }
-
-    public static long decode(String s) {
-        long n = 0;
-        for (char c : s.toCharArray()) n = n * 62 + ALPHABET.indexOf(c);
-        return n;
-    }
-}
-```
-
-```python
-import secrets, string
-
-ALPHABET = string.digits + string.ascii_lowercase + string.ascii_uppercase   # 62 characters
-
-def encode(n: int) -> str:
-    if n == 0:
-        return "0"
-    out = []
-    while n:
-        n, r = divmod(n, 62)
-        out.append(ALPHABET[r])
-    return "".join(reversed(out))
-
-def decode(s: str) -> int:
-    n = 0
-    for c in s:
-        n = n * 62 + ALPHABET.index(c)
-    return n
-
-def random_code(length=7) -> str:                      # Option C: insert with a UNIQUE constraint, retry on clash
-    return "".join(secrets.choice(ALPHABET) for _ in range(length))
-```
-
 **Custom aliases** go through the same table: insert the alias as the code; the unique constraint rejects one that's taken (`409 Conflict`). Reserve words like `api`, `admin`, `login`.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays two app servers. Each reserves a block of ids from a shared counter (Redis `INCRBY` in real life), then turns ids into Base62 codes with no further network calls.
 
@@ -288,62 +208,6 @@ public class Main {
         }
     }
 }
-```
-
-```python
-import threading
-
-ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
-
-def encode(n):
-    if n == 0:
-        return "0"
-    chars = []
-    while n > 0:
-        n, r = divmod(n, 62)
-        chars.append(ALPHABET[r])
-    return "".join(reversed(chars))
-
-def decode(s):
-    acc = 0
-    for c in s:
-        acc = acc * 62 + ALPHABET.index(c)
-    return acc
-
-
-class SharedCounter:                               # stands in for Redis: INCRBY is atomic
-    def __init__(self):
-        self._value, self._lock = 100_000, threading.Lock()
-    def reserve_block(self, size):
-        with self._lock:
-            first = self._value
-            self._value += size
-            return first
-
-class IdRangeAllocator:
-    def __init__(self, server, store, block_size):
-        self.server, self.store, self.block_size = server, store, block_size
-        self._next = self._end = 0
-    def next_id(self):
-        if self._next >= self._end:
-            self._next = self.store.reserve_block(self.block_size)
-            self._end = self._next + self.block_size
-            print(f"{self.server} reserved ids {self._next}..{self._end - 1}")
-        self._next += 1
-        return self._next - 1
-
-
-if __name__ == "__main__":
-    for n in [61, 62, 1_000_000, 56_800_235_583]:
-        print(f"Encode({n}) = {encode(n)}")
-    print(f"Decode(4c92) = {decode('4c92')}")
-
-    counter = SharedCounter()
-    server_a = IdRangeAllocator("server-A", counter, 1000)
-    server_b = IdRangeAllocator("server-B", counter, 1000)
-    for name, alloc in [("A", server_a), ("B", server_b), ("A", server_a)]:
-        i = alloc.next_id()
-        print(f"server-{name}: id {i} -> short.ly/{encode(i)}")
 ```
 
 ```cpp

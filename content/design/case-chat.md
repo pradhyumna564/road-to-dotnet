@@ -49,56 +49,305 @@ Normal HTTP can't push a message to a phone. Each online client keeps one **WebS
 
 **In .NET, SignalR does much of this for you:** groups, connection management and a **backplane** (Redis) or **Azure SignalR Service**, which holds the millions of connections so your servers don't have to.
 
+### The code: classes + a `Main` that calls them
+
+`Main` plays two phones. Priya is connected to chat server 17 and Rahul to chat server 142. The registry says which server holds each user's WebSocket, servers hand messages to each other (the pub/sub hop), a retry with the same `clientMessageId` isn't stored twice, and an offline user gets a push notification instead.
+
 ```csharp
-public class ChatHub(IMessageService messages) : Hub
+using System;
+using System.Collections.Generic;
+
+public record ChatMessage(string ConversationId, long Seq, string From, string ClientMessageId, string Text);
+
+// Message service: stores messages in order and ignores retries of the same clientMessageId
+public class MessageStore
 {
-    // Clients call this over the WebSocket
-    public async Task Send(string conversationId, string clientMessageId, string text)
-    {
-        var userId = Context.UserIdentifier!;                              // from the JWT
-        var msg = await messages.SaveAsync(conversationId, userId, clientMessageId, text);   // idempotent on clientMessageId
+    private readonly Dictionary<string, List<ChatMessage>> _byConversation = new();
+    private readonly Dictionary<string, ChatMessage> _byClientId = new();
 
-        await Clients.Caller.SendAsync("ack", clientMessageId, msg.Seq);  // ✓ sent (stored on the server)
-        await Clients.Group(conversationId).SendAsync("message", msg);    // fan out to members (any server, via backplane)
+    public (ChatMessage Message, bool Duplicate) Save(string conversationId, string from, string clientMessageId, string text)
+    {
+        if (_byClientId.TryGetValue(clientMessageId, out var existing)) return (existing, true);   // a retry: same message
+        if (!_byConversation.TryGetValue(conversationId, out var list)) _byConversation[conversationId] = list = new();
+        var msg = new ChatMessage(conversationId, list.Count + 1, from, clientMessageId, text);
+        list.Add(msg);
+        _byClientId[clientMessageId] = msg;
+        return (msg, false);
     }
 
-    public override async Task OnConnectedAsync()
-    {
-        foreach (var c in await messages.ConversationsOfAsync(Context.UserIdentifier!))
-            await Groups.AddToGroupAsync(Context.ConnectionId, c);
-        await base.OnConnectedAsync();
-    }
+    public int Count(string conversationId) => _byConversation.TryGetValue(conversationId, out var l) ? l.Count : 0;
 }
 
-// Program.cs — scale out: Azure SignalR Service (or .AddStackExchangeRedis(...) as a backplane)
-builder.Services.AddSignalR().AddAzureSignalR();
-app.MapHub<ChatHub>("/hubs/chat");
+// Redis in real life: which chat server holds each online user's WebSocket
+public class SessionRegistry
+{
+    private readonly Dictionary<string, ChatServer> _online = new();
+    public void Connect(string user, ChatServer server) => _online[user] = server;
+    public void Disconnect(string user) => _online.Remove(user);
+    public ChatServer? ServerOf(string user) => _online.GetValueOrDefault(user);
+}
+
+public class PushService                                        // FCM / APNs in real life
+{
+    public void Notify(string user, ChatMessage m) =>
+        Console.WriteLine($"  [push] {user} is offline -> phone notification \"{m.From}: {m.Text}\"");
+}
+
+public class ChatServer(string name, MessageStore store, SessionRegistry registry, PushService push,
+                        Dictionary<string, string[]> members)
+{
+    public string Name { get; } = name;
+
+    // A client sent a message over its WebSocket to this server
+    public void Send(string from, string conversationId, string clientMessageId, string text)
+    {
+        var (msg, duplicate) = store.Save(conversationId, from, clientMessageId, text);
+        Console.WriteLine($"  [{Name}] ack to {from}: {clientMessageId} stored as #{msg.Seq}{(duplicate ? " (retry, not stored again)" : "")}");
+        if (duplicate) return;
+
+        foreach (var member in members[conversationId])
+        {
+            if (member == from) continue;
+            var target = registry.ServerOf(member);
+            if (target is null) push.Notify(member, msg);
+            else target.Deliver(member, msg, Name);             // the pub/sub hop to the server holding the socket
+        }
+    }
+
+    public void Deliver(string user, ChatMessage m, string fromServer) =>
+        Console.WriteLine($"  [{Name}] from {fromServer} via pub/sub -> {user}'s WebSocket: #{m.Seq} {m.From}: {m.Text}");
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var store = new MessageStore();
+        var registry = new SessionRegistry();
+        var push = new PushService();
+        var members = new Dictionary<string, string[]> { ["order-1042"] = ["priya", "rahul"] };
+        var chat17 = new ChatServer("chat-17", store, registry, push, members);
+        var chat142 = new ChatServer("chat-142", store, registry, push, members);
+        registry.Connect("priya", chat17);
+        registry.Connect("rahul", chat142);
+
+        Console.WriteLine("Priya (on chat-17) messages Rahul (on chat-142):");
+        chat17.Send("priya", "order-1042", "p-001", "Is my order ready?");
+        Console.WriteLine("Priya's phone never got the ack, so it retries the same message:");
+        chat17.Send("priya", "order-1042", "p-001", "Is my order ready?");
+        Console.WriteLine("Rahul replies:");
+        chat142.Send("rahul", "order-1042", "r-001", "Yes, the rider is on the way");
+        Console.WriteLine("Rahul goes offline; Priya sends again:");
+        registry.Disconnect("rahul");
+        chat17.Send("priya", "order-1042", "p-002", "Thanks!");
+        Console.WriteLine($"Messages stored in order-1042: {store.Count("order-1042")}");
+    }
+}
 ```
 
 ```java
-// Spring WebSocket (STOMP): clients send to /app/chat.send, subscribers get /topic/conversation.{id}
-@MessageMapping("/chat.send")
-public void send(ChatMessage in, Principal user) {
-    ChatMessage saved = messageService.save(in.conversationId(), user.getName(), in.clientMessageId(), in.text());
-    broker.convertAndSend("/topic/conversation." + saved.conversationId(), saved);   // relay via RabbitMQ/Redis broker when scaled out
+import java.util.*;
+
+record ChatMessage(String conversationId, long seq, String from, String clientMessageId, String text) {}
+
+// Message service: stores messages in order and ignores retries of the same clientMessageId
+class MessageStore {
+    record Saved(ChatMessage message, boolean duplicate) {}
+    private final Map<String, List<ChatMessage>> byConversation = new HashMap<>();
+    private final Map<String, ChatMessage> byClientId = new HashMap<>();
+
+    Saved save(String conversationId, String from, String clientMessageId, String text) {
+        ChatMessage existing = byClientId.get(clientMessageId);
+        if (existing != null) return new Saved(existing, true);                     // a retry: same message
+        List<ChatMessage> list = byConversation.computeIfAbsent(conversationId, k -> new ArrayList<>());
+        ChatMessage msg = new ChatMessage(conversationId, list.size() + 1, from, clientMessageId, text);
+        list.add(msg);
+        byClientId.put(clientMessageId, msg);
+        return new Saved(msg, false);
+    }
+
+    int count(String conversationId) { return byConversation.getOrDefault(conversationId, List.of()).size(); }
+}
+
+// Redis in real life: which chat server holds each online user's WebSocket
+class SessionRegistry {
+    private final Map<String, ChatServer> online = new HashMap<>();
+    void connect(String user, ChatServer server) { online.put(user, server); }
+    void disconnect(String user) { online.remove(user); }
+    ChatServer serverOf(String user) { return online.get(user); }
+}
+
+class PushService {                                             // FCM / APNs in real life
+    void notify(String user, ChatMessage m) {
+        System.out.println("  [push] " + user + " is offline -> phone notification \"" + m.from() + ": " + m.text() + "\"");
+    }
+}
+
+class ChatServer {
+    final String name;
+    private final MessageStore store; private final SessionRegistry registry; private final PushService push;
+    private final Map<String, List<String>> members;
+
+    ChatServer(String name, MessageStore store, SessionRegistry registry, PushService push, Map<String, List<String>> members) {
+        this.name = name; this.store = store; this.registry = registry; this.push = push; this.members = members;
+    }
+
+    // A client sent a message over its WebSocket to this server
+    void send(String from, String conversationId, String clientMessageId, String text) {
+        MessageStore.Saved s = store.save(conversationId, from, clientMessageId, text);
+        System.out.println("  [" + name + "] ack to " + from + ": " + clientMessageId + " stored as #" + s.message().seq()
+            + (s.duplicate() ? " (retry, not stored again)" : ""));
+        if (s.duplicate()) return;
+
+        for (String member : members.get(conversationId)) {
+            if (member.equals(from)) continue;
+            ChatServer target = registry.serverOf(member);
+            if (target == null) push.notify(member, s.message());
+            else target.deliver(member, s.message(), name);       // the pub/sub hop to the server holding the socket
+        }
+    }
+
+    void deliver(String user, ChatMessage m, String fromServer) {
+        System.out.println("  [" + name + "] from " + fromServer + " via pub/sub -> " + user + "'s WebSocket: #" + m.seq()
+            + " " + m.from() + ": " + m.text());
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        MessageStore store = new MessageStore();
+        SessionRegistry registry = new SessionRegistry();
+        PushService push = new PushService();
+        Map<String, List<String>> members = Map.of("order-1042", List.of("priya", "rahul"));
+        ChatServer chat17 = new ChatServer("chat-17", store, registry, push, members);
+        ChatServer chat142 = new ChatServer("chat-142", store, registry, push, members);
+        registry.connect("priya", chat17);
+        registry.connect("rahul", chat142);
+
+        System.out.println("Priya (on chat-17) messages Rahul (on chat-142):");
+        chat17.send("priya", "order-1042", "p-001", "Is my order ready?");
+        System.out.println("Priya's phone never got the ack, so it retries the same message:");
+        chat17.send("priya", "order-1042", "p-001", "Is my order ready?");
+        System.out.println("Rahul replies:");
+        chat142.send("rahul", "order-1042", "r-001", "Yes, the rider is on the way");
+        System.out.println("Rahul goes offline; Priya sends again:");
+        registry.disconnect("rahul");
+        chat17.send("priya", "order-1042", "p-002", "Thanks!");
+        System.out.println("Messages stored in order-1042: " + store.count("order-1042"));
+    }
 }
 ```
 
-```python
-# FastAPI WebSocket endpoint: one task per connection, Redis pub/sub to reach other servers
-@app.websocket("/ws")
-async def chat(ws: WebSocket, user=Depends(current_user)):
-    await ws.accept()
-    await redis.set(f"conn:{user.id}", SERVER_ID, ex=60)
-    async for raw in ws.iter_json():
-        msg = await save_message(raw["conversationId"], user.id, raw["clientMessageId"], raw["text"])
-        await ws.send_json({"type": "ack", "clientMessageId": raw["clientMessageId"], "seq": msg["seq"]})
-        for member in await members_of(msg["conversationId"]):
-            server = await redis.get(f"conn:{member}")
-            if server:
-                await redis.publish(f"chat:{server.decode()}", json.dumps({"to": member, "msg": msg}))
-            else:
-                await push_queue.enqueue(member, msg)          # offline → push notification
+```cpp
+#include <iostream>
+#include <map>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct ChatMessage { string conversationId; long long seq; string from, clientMessageId, text; };
+
+// Message service: stores messages in order and ignores retries of the same clientMessageId
+class MessageStore {
+    map<string, vector<ChatMessage>> byConversation;
+    map<string, ChatMessage> byClientId;
+public:
+    pair<ChatMessage, bool> save(const string& conversationId, const string& from, const string& clientMessageId, const string& text) {
+        if (auto it = byClientId.find(clientMessageId); it != byClientId.end()) return {it->second, true};   // a retry
+        auto& list = byConversation[conversationId];
+        ChatMessage msg{conversationId, (long long)list.size() + 1, from, clientMessageId, text};
+        list.push_back(msg);
+        byClientId[clientMessageId] = msg;
+        return {msg, false};
+    }
+    size_t count(const string& conversationId) { return byConversation[conversationId].size(); }
+};
+
+class ChatServer;
+
+// Redis in real life: which chat server holds each online user's WebSocket
+class SessionRegistry {
+    map<string, ChatServer*> online;
+public:
+    void connect(const string& user, ChatServer* server) { online[user] = server; }
+    void disconnect(const string& user) { online.erase(user); }
+    ChatServer* serverOf(const string& user) { auto it = online.find(user); return it == online.end() ? nullptr : it->second; }
+};
+
+class PushService {                                             // FCM / APNs in real life
+public:
+    void notify(const string& user, const ChatMessage& m) {
+        cout << "  [push] " << user << " is offline -> phone notification \"" << m.from << ": " << m.text << "\"\n";
+    }
+};
+
+class ChatServer {
+    MessageStore& store; SessionRegistry& registry; PushService& push;
+    const map<string, vector<string>>& members;
+public:
+    string name;
+    ChatServer(string n, MessageStore& s, SessionRegistry& r, PushService& p, const map<string, vector<string>>& m)
+        : store(s), registry(r), push(p), members(m), name(move(n)) {}
+
+    // A client sent a message over its WebSocket to this server
+    void send(const string& from, const string& conversationId, const string& clientMessageId, const string& text) {
+        auto [msg, duplicate] = store.save(conversationId, from, clientMessageId, text);
+        cout << "  [" << name << "] ack to " << from << ": " << clientMessageId << " stored as #" << msg.seq
+             << (duplicate ? " (retry, not stored again)" : "") << "\n";
+        if (duplicate) return;
+
+        for (const auto& member : members.at(conversationId)) {
+            if (member == from) continue;
+            ChatServer* target = registry.serverOf(member);
+            if (!target) push.notify(member, msg);
+            else target->deliver(member, msg, name);              // the pub/sub hop to the server holding the socket
+        }
+    }
+
+    void deliver(const string& user, const ChatMessage& m, const string& fromServer) {
+        cout << "  [" << name << "] from " << fromServer << " via pub/sub -> " << user << "'s WebSocket: #" << m.seq
+             << " " << m.from << ": " << m.text << "\n";
+    }
+};
+
+int main() {
+    MessageStore store;
+    SessionRegistry registry;
+    PushService push;
+    map<string, vector<string>> members{{"order-1042", {"priya", "rahul"}}};
+    ChatServer chat17("chat-17", store, registry, push, members);
+    ChatServer chat142("chat-142", store, registry, push, members);
+    registry.connect("priya", &chat17);
+    registry.connect("rahul", &chat142);
+
+    cout << "Priya (on chat-17) messages Rahul (on chat-142):\n";
+    chat17.send("priya", "order-1042", "p-001", "Is my order ready?");
+    cout << "Priya's phone never got the ack, so it retries the same message:\n";
+    chat17.send("priya", "order-1042", "p-001", "Is my order ready?");
+    cout << "Rahul replies:\n";
+    chat142.send("rahul", "order-1042", "r-001", "Yes, the rider is on the way");
+    cout << "Rahul goes offline; Priya sends again:\n";
+    registry.disconnect("rahul");
+    chat17.send("priya", "order-1042", "p-002", "Thanks!");
+    cout << "Messages stored in order-1042: " << store.count("order-1042") << "\n";
+}
+```
+
+**Output**
+
+```text
+Priya (on chat-17) messages Rahul (on chat-142):
+  [chat-17] ack to priya: p-001 stored as #1
+  [chat-142] from chat-17 via pub/sub -> rahul's WebSocket: #1 priya: Is my order ready?
+Priya's phone never got the ack, so it retries the same message:
+  [chat-17] ack to priya: p-001 stored as #1 (retry, not stored again)
+Rahul replies:
+  [chat-142] ack to rahul: r-001 stored as #2
+  [chat-17] from chat-142 via pub/sub -> priya's WebSocket: #2 rahul: Yes, the rider is on the way
+Rahul goes offline; Priya sends again:
+  [chat-17] ack to priya: p-002 stored as #3
+  [push] rahul is offline -> phone notification "priya: Thanks!"
+Messages stored in order-1042: 3
 ```
 
 > Remember: one WebSocket per online user; a registry says which server holds each user; servers relay messages to each other through pub/sub. SignalR + Azure SignalR Service packages this for .NET.

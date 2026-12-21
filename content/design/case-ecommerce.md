@@ -58,44 +58,285 @@ INSERT INTO Reservations (Id, OrderId, ProductId, Qty, ExpiresAt, Status)
 VALUES (@id, @orderId, @productId, @qty, DATEADD(MINUTE, 10, SYSUTCDATETIME()), 'Held');
 ```
 
-```csharp
-public async Task<bool> ReserveAsync(Guid orderId, int productId, int qty)
-{
-    await using var tx = await _db.Database.BeginTransactionAsync();
-    int rows = await _db.Inventory
-        .Where(i => i.ProductId == productId && i.OnHand - i.Reserved >= qty)
-        .ExecuteUpdateAsync(u => u.SetProperty(i => i.Reserved, i => i.Reserved + qty));   // atomic check-and-set
-    if (rows == 0) return false;                                                           // not enough stock
+### The code: classes + a `Main` that calls them
 
-    _db.Reservations.Add(new Reservation { OrderId = orderId, ProductId = productId, Qty = qty,
-                                           ExpiresAt = DateTime.UtcNow.AddMinutes(10), Status = "Held" });
-    await _db.SaveChangesAsync();
-    await tx.CommitAsync();
-    return true;
+`Main` plays the checkout service. First 10 customers try to grab the last 3 packs at the same moment (real threads), then four orders go through the full life of a hold: paid, failed, abandoned and out of stock. The lock stands in for the database running the conditional `UPDATE` above as one atomic statement.
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+
+public enum HoldStatus { Held, Committed, Released }
+
+public class Reservation(string orderId, int qty, int expiresAt)
+{
+    public string OrderId { get; } = orderId;
+    public int Qty { get; } = qty;
+    public int ExpiresAt { get; } = expiresAt;
+    public HoldStatus Status { get; set; } = HoldStatus.Held;
+}
+
+// Stands in for the Inventory row + Reservations table of one product
+public class Inventory(int onHand)
+{
+    private readonly object _row = new();
+    private readonly Dictionary<string, Reservation> _holds = new();
+    public int OnHand { get; private set; } = onHand;
+    public int Reserved { get; private set; }
+    public int Available => OnHand - Reserved;
+
+    public bool TryReserve(string orderId, int qty, int now)
+    {
+        lock (_row)                                             // = UPDATE ... WHERE OnHand - Reserved >= @qty
+        {
+            if (OnHand - Reserved < qty) return false;          // check and update together: no oversell
+            Reserved += qty;
+            _holds[orderId] = new Reservation(orderId, qty, expiresAt: now + 10);   // 10-minute hold
+            return true;
+        }
+    }
+
+    public void Commit(string orderId)                          // payment succeeded: the hold becomes a sale
+    {
+        lock (_row)
+        {
+            var h = _holds[orderId];
+            if (h.Status != HoldStatus.Held) return;
+            OnHand -= h.Qty; Reserved -= h.Qty; h.Status = HoldStatus.Committed;
+        }
+    }
+
+    public void Release(string orderId)                         // payment failed or timed out: stock goes back
+    {
+        lock (_row)
+        {
+            var h = _holds[orderId];
+            if (h.Status != HoldStatus.Held) return;
+            Reserved -= h.Qty; h.Status = HoldStatus.Released;
+        }
+    }
+
+    public List<string> ReleaseExpired(int now)                 // the background job that runs every minute
+    {
+        List<string> expired;
+        lock (_row) expired = _holds.Values.Where(h => h.Status == HoldStatus.Held && h.ExpiresAt <= now).Select(h => h.OrderId).ToList();
+        expired.ForEach(Release);
+        return expired;
+    }
+
+    public override string ToString() => $"OnHand={OnHand} Reserved={Reserved} Available={Available}";
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        // 1. Ten customers press "Pay" for the last 3 packs at the same moment
+        var rush = new Inventory(onHand: 3);
+        int winners = 0;
+        var threads = Enumerable.Range(1, 10).Select(i => new Thread(() =>
+        {
+            if (rush.TryReserve($"rush-{i}", 1, now: 0)) Interlocked.Increment(ref winners);
+        })).ToList();
+        threads.ForEach(t => t.Start());
+        threads.ForEach(t => t.Join());
+        Console.WriteLine($"Rush: {winners} of 10 checkouts got a hold -> {rush}");
+
+        // 2. Four orders for 3 kits: one pays, one fails, one is abandoned, one is too late
+        var stock = new Inventory(onHand: 3);
+        foreach (var order in new[] { "A", "B", "C", "D" })
+        {
+            string result = stock.TryReserve(order, 1, now: 0) ? "held" : "OUT OF STOCK";
+            Console.WriteLine($"t=0  reserve 1 for {order}: {result} -> {stock}");
+        }
+        stock.Commit("A");
+        Console.WriteLine($"t=2  A paid, commit the hold -> {stock}");
+        stock.Release("B");
+        Console.WriteLine($"t=3  B payment failed, release -> {stock}");
+        var expired = stock.ReleaseExpired(now: 11);
+        Console.WriteLine($"t=11 expiry job released {string.Join(", ", expired)} -> {stock}");
+    }
 }
 ```
 
 ```java
-@Modifying
-@Query("UPDATE Inventory i SET i.reserved = i.reserved + :qty " +
-       "WHERE i.productId = :pid AND i.onHand - i.reserved >= :qty")
-int reserve(@Param("pid") long productId, @Param("qty") int qty);     // 1 = reserved, 0 = not enough stock
+import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+
+enum HoldStatus { HELD, COMMITTED, RELEASED }
+
+class Reservation {
+    final String orderId; final int qty; final int expiresAt;
+    HoldStatus status = HoldStatus.HELD;
+    Reservation(String orderId, int qty, int expiresAt) { this.orderId = orderId; this.qty = qty; this.expiresAt = expiresAt; }
+}
+
+// Stands in for the Inventory row + Reservations table of one product
+class Inventory {
+    private final Map<String, Reservation> holds = new LinkedHashMap<>();
+    private int onHand, reserved;
+    Inventory(int onHand) { this.onHand = onHand; }
+
+    synchronized boolean tryReserve(String orderId, int qty, int now) {   // = UPDATE ... WHERE OnHand - Reserved >= @qty
+        if (onHand - reserved < qty) return false;                        // check and update together: no oversell
+        reserved += qty;
+        holds.put(orderId, new Reservation(orderId, qty, now + 10));      // 10-minute hold
+        return true;
+    }
+
+    synchronized void commit(String orderId) {                            // payment succeeded: the hold becomes a sale
+        Reservation h = holds.get(orderId);
+        if (h.status != HoldStatus.HELD) return;
+        onHand -= h.qty; reserved -= h.qty; h.status = HoldStatus.COMMITTED;
+    }
+
+    synchronized void release(String orderId) {                           // payment failed or timed out: stock goes back
+        Reservation h = holds.get(orderId);
+        if (h.status != HoldStatus.HELD) return;
+        reserved -= h.qty; h.status = HoldStatus.RELEASED;
+    }
+
+    synchronized List<String> releaseExpired(int now) {                   // the background job that runs every minute
+        List<String> expired = new ArrayList<>();
+        for (Reservation h : holds.values()) if (h.status == HoldStatus.HELD && h.expiresAt <= now) expired.add(h.orderId);
+        for (String id : expired) release(id);
+        return expired;
+    }
+
+    @Override public synchronized String toString() {
+        return "OnHand=" + onHand + " Reserved=" + reserved + " Available=" + (onHand - reserved);
+    }
+}
+
+public class Main {
+    public static void main(String[] args) throws InterruptedException {
+        // 1. Ten customers press "Pay" for the last 3 packs at the same moment
+        Inventory rush = new Inventory(3);
+        AtomicInteger winners = new AtomicInteger();
+        List<Thread> threads = new ArrayList<>();
+        for (int i = 1; i <= 10; i++) {
+            String id = "rush-" + i;
+            threads.add(new Thread(() -> { if (rush.tryReserve(id, 1, 0)) winners.incrementAndGet(); }));
+        }
+        for (Thread t : threads) t.start();
+        for (Thread t : threads) t.join();
+        System.out.println("Rush: " + winners.get() + " of 10 checkouts got a hold -> " + rush);
+
+        // 2. Four orders for 3 kits: one pays, one fails, one is abandoned, one is too late
+        Inventory stock = new Inventory(3);
+        for (String order : List.of("A", "B", "C", "D")) {
+            String result = stock.tryReserve(order, 1, 0) ? "held" : "OUT OF STOCK";
+            System.out.println("t=0  reserve 1 for " + order + ": " + result + " -> " + stock);
+        }
+        stock.commit("A");
+        System.out.println("t=2  A paid, commit the hold -> " + stock);
+        stock.release("B");
+        System.out.println("t=3  B payment failed, release -> " + stock);
+        List<String> expired = stock.releaseExpired(11);
+        System.out.println("t=11 expiry job released " + String.join(", ", expired) + " -> " + stock);
+    }
+}
 ```
 
-```python
-def reserve(conn, order_id, product_id, qty):
-    with conn:                                              # one transaction
-        cur = conn.execute(
-            "UPDATE inventory SET reserved = reserved + %s "
-            "WHERE product_id = %s AND on_hand - reserved >= %s",
-            (qty, product_id, qty))
-        if cur.rowcount == 0:
-            return False                                    # sold out
-        conn.execute(
-            "INSERT INTO reservations (order_id, product_id, qty, expires_at, status) "
-            "VALUES (%s, %s, %s, now() + interval '10 minutes', 'Held')",
-            (order_id, product_id, qty))
-        return True
+```cpp
+#include <atomic>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+using namespace std;
+
+enum class HoldStatus { Held, Committed, Released };
+
+struct Reservation { string orderId; int qty; int expiresAt; HoldStatus status = HoldStatus::Held; };
+
+// Stands in for the Inventory row + Reservations table of one product
+class Inventory {
+    mutable mutex row;
+    map<string, Reservation> holds;
+    int onHand, reserved = 0;
+
+    void releaseLocked(const string& orderId) {
+        Reservation& h = holds.at(orderId);
+        if (h.status != HoldStatus::Held) return;
+        reserved -= h.qty; h.status = HoldStatus::Released;
+    }
+public:
+    explicit Inventory(int onHand) : onHand(onHand) {}
+
+    bool tryReserve(const string& orderId, int qty, int now) {
+        lock_guard lock(row);                                   // = UPDATE ... WHERE OnHand - Reserved >= @qty
+        if (onHand - reserved < qty) return false;              // check and update together: no oversell
+        reserved += qty;
+        holds[orderId] = {orderId, qty, now + 10};              // 10-minute hold
+        return true;
+    }
+
+    void commit(const string& orderId) {                        // payment succeeded: the hold becomes a sale
+        lock_guard lock(row);
+        Reservation& h = holds.at(orderId);
+        if (h.status != HoldStatus::Held) return;
+        onHand -= h.qty; reserved -= h.qty; h.status = HoldStatus::Committed;
+    }
+
+    void release(const string& orderId) { lock_guard lock(row); releaseLocked(orderId); }   // failed or timed out
+
+    vector<string> releaseExpired(int now) {                    // the background job that runs every minute
+        lock_guard lock(row);
+        vector<string> expired;
+        for (auto& [id, h] : holds) if (h.status == HoldStatus::Held && h.expiresAt <= now) expired.push_back(id);
+        for (auto& id : expired) releaseLocked(id);
+        return expired;
+    }
+
+    string describe() const {
+        lock_guard lock(row);
+        return "OnHand=" + to_string(onHand) + " Reserved=" + to_string(reserved) + " Available=" + to_string(onHand - reserved);
+    }
+};
+
+int main() {
+    // 1. Ten customers press "Pay" for the last 3 packs at the same moment
+    Inventory rush(3);
+    atomic<int> winners{0};
+    vector<thread> threads;
+    for (int i = 1; i <= 10; i++)
+        threads.emplace_back([&, i] { if (rush.tryReserve("rush-" + to_string(i), 1, 0)) winners++; });
+    for (auto& t : threads) t.join();
+    cout << "Rush: " << winners << " of 10 checkouts got a hold -> " << rush.describe() << "\n";
+
+    // 2. Four orders for 3 kits: one pays, one fails, one is abandoned, one is too late
+    Inventory stock(3);
+    for (string order : {"A", "B", "C", "D"}) {
+        string result = stock.tryReserve(order, 1, 0) ? "held" : "OUT OF STOCK";
+        cout << "t=0  reserve 1 for " << order << ": " << result << " -> " << stock.describe() << "\n";
+    }
+    stock.commit("A");
+    cout << "t=2  A paid, commit the hold -> " << stock.describe() << "\n";
+    stock.release("B");
+    cout << "t=3  B payment failed, release -> " << stock.describe() << "\n";
+    auto expired = stock.releaseExpired(11);
+    string names;
+    for (auto& id : expired) names += (names.empty() ? "" : ", ") + id;
+    cout << "t=11 expiry job released " << names << " -> " << stock.describe() << "\n";
+}
+```
+
+**Output**
+
+```text
+Rush: 3 of 10 checkouts got a hold -> OnHand=3 Reserved=3 Available=0
+t=0  reserve 1 for A: held -> OnHand=3 Reserved=1 Available=2
+t=0  reserve 1 for B: held -> OnHand=3 Reserved=2 Available=1
+t=0  reserve 1 for C: held -> OnHand=3 Reserved=3 Available=0
+t=0  reserve 1 for D: OUT OF STOCK -> OnHand=3 Reserved=3 Available=0
+t=2  A paid, commit the hold -> OnHand=2 Reserved=2 Available=0
+t=3  B payment failed, release -> OnHand=2 Reserved=1 Available=1
+t=11 expiry job released C -> OnHand=2 Reserved=0 Available=2
 ```
 
 **After payment:** **commit** the reservation: `OnHand -= qty`, `Reserved -= qty`, status `Committed`.
@@ -212,7 +453,7 @@ public async Task<bool> TryClaimAsync(string saleId, string userId)
 
 **Keep the sale isolated:** run it on separate capacity or a separate service, so the rest of the store keeps working even if the sale struggles.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays a crowd of users tapping "Buy" for a sale with 3 units. The claim is one atomic step (in production: Redis commands or a Lua script); here a lock does the same job.
 
@@ -279,33 +520,6 @@ public class Main {
         System.out.println("Stock left: " + sale.stockLeft());
     }
 }
-```
-
-```python
-import threading
-
-class FlashSale:
-    def __init__(self, stock):
-        self.stock, self._buyers, self._lock = stock, set(), threading.Lock()
-
-    def try_claim(self, user_id):
-        with self._lock:
-            if user_id in self._buyers:
-                return "already claimed (one per user)"
-            self._buyers.add(user_id)
-            self.stock -= 1
-            if self.stock >= 0:
-                return "won"                       # took a unit
-            self.stock += 1                        # went below zero: undo
-            self._buyers.remove(user_id)
-            return "sold out"
-
-
-if __name__ == "__main__":
-    sale = FlashSale(stock=3)
-    for user in ["U1", "U2", "U2", "U3", "U4", "U5"]:
-        print(f"{user}: {sale.try_claim(user)}")
-    print(f"Stock left: {sale.stock}")
 ```
 
 ```cpp

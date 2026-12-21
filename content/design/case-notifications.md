@@ -74,59 +74,288 @@ The API **accepts quickly and processes asynchronously** (202), because sending 
 
 **Workers** are small, stateless consumers: take a message, call the provider, record the result. Scale each pool independently (more email workers during a campaign). Workers also **respect provider rate limits** (e.g. 100 SMS/s) with a token bucket (see *Case study: rate limiter*).
 
+### The code: classes + a `Main` that calls them
+
+`Main` fills a high-priority queue (OTPs) and a low-priority queue (marketing), then lets one worker drain them. The fake provider is scripted to time out, succeed or reject a device token. Watch the OTP jump ahead of older marketing messages, a duplicate get skipped by the notification log, and a message that keeps failing land in the dead-letter queue after 3 attempts. (Real queues wait 1 s, 2 s, 4 s… before redelivering.)
+
 ```csharp
-// A push worker reading from Azure Service Bus
-public class PushWorker(ServiceBusClient bus, IPushProvider fcm, INotificationLog log) : BackgroundService
+using System;
+using System.Collections.Generic;
+
+public record Notification(string Id, string Channel, string To);   // Id doubles as the idempotency key
+
+public class QueueMessage(Notification n)
 {
-    protected override async Task ExecuteAsync(CancellationToken ct)
+    public Notification N { get; } = n;
+    public int Deliveries { get; set; }
+}
+
+// Stands in for FCM / Twilio: each notification id gets a scripted list of results ("ok" when the script runs out)
+public class FakeProvider(Dictionary<string, Queue<string>> script)
+{
+    public string Send(Notification n) => script.TryGetValue(n.Id, out var q) && q.Count > 0 ? q.Dequeue() : "ok";
+}
+
+public class NotificationLog                                    // a database table in real life
+{
+    public List<string> Sent { get; } = new();
+    public List<string> DeadLetters { get; } = new();
+    public bool AlreadySent(string id) => Sent.Contains(id);
+}
+
+public class Worker(Queue<QueueMessage> high, Queue<QueueMessage> low, FakeProvider provider, NotificationLog log, int maxDeliveries)
+{
+    public void DrainAll()
     {
-        var processor = bus.CreateProcessor("push-high", new ServiceBusProcessorOptions
+        while (high.Count > 0 || low.Count > 0)
         {
-            MaxConcurrentCalls = 32,            // parallel sends
-            AutoCompleteMessages = false,
-            MaxAutoLockRenewalDuration = TimeSpan.FromMinutes(2)
+            var (queue, name) = high.Count > 0 ? (high, "[high]") : (low, "[low]");   // high priority always first
+            var msg = queue.Dequeue();
+            msg.Deliveries++;
+            var n = msg.N;
+            string label = $"{name,-6} {n.Id} {n.Channel} to {n.To}:";
+
+            if (log.AlreadySent(n.Id)) { Console.WriteLine($"{label} already sent, duplicate skipped"); continue; }
+
+            switch (provider.Send(n))
+            {
+                case "ok":
+                    log.Sent.Add(n.Id);
+                    Console.WriteLine($"{label} sent");
+                    break;
+                case "invalid-token":                           // permanent failure: never retry
+                    Console.WriteLine($"{label} invalid device token, removed (not retried)");
+                    break;
+                default:                                        // "timeout": temporary failure
+                    if (msg.Deliveries >= maxDeliveries)
+                    {
+                        log.DeadLetters.Add(n.Id);
+                        Console.WriteLine($"{label} failed {msg.Deliveries} times, moved to the dead-letter queue");
+                    }
+                    else
+                    {
+                        queue.Enqueue(msg);                     // back on the queue for another try
+                        Console.WriteLine($"{label} provider timeout, will retry (attempt {msg.Deliveries})");
+                    }
+                    break;
+            }
+        }
+    }
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        var high = new Queue<QueueMessage>();
+        var low = new Queue<QueueMessage>();
+        low.Enqueue(new(new Notification("promo-1", "push", "u1")));
+        low.Enqueue(new(new Notification("promo-2", "push", "u7")));
+        low.Enqueue(new(new Notification("promo-3", "push", "u9")));
+        high.Enqueue(new(new Notification("otp-77", "sms", "+91-98xxxx4321")));
+        high.Enqueue(new(new Notification("otp-77", "sms", "+91-98xxxx4321")));   // the caller retried the API call
+
+        var provider = new FakeProvider(new()
+        {
+            ["otp-77"] = new(["timeout", "ok"]),
+            ["promo-2"] = new(["invalid-token"]),
+            ["promo-3"] = new(["timeout", "timeout", "timeout"]),
         });
+        var log = new NotificationLog();
+        new Worker(high, low, provider, log, maxDeliveries: 3).DrainAll();
 
-        processor.ProcessMessageAsync += async args =>
-        {
-            var n = args.Message.Body.ToObjectFromJson<PushNotification>()!;
-            if (await log.AlreadySentAsync(n.NotificationId, "push"))      // idempotency: skip duplicates
-            { await args.CompleteMessageAsync(args.Message); return; }
-
-            var result = await fcm.SendAsync(n.DeviceToken, n.Title, n.Body);
-            if (result.IsTransientError) throw new Exception("retry later");   // message returns to the queue; DLQ after MaxDeliveryCount
-            if (result.TokenInvalid) await log.RemoveDeviceTokenAsync(n.UserId, n.DeviceToken);
-
-            await log.MarkAsync(n.NotificationId, "push", result.Success ? "sent" : "failed");
-            await args.CompleteMessageAsync(args.Message);
-        };
-        processor.ProcessErrorAsync += _ => Task.CompletedTask;
-        await processor.StartProcessingAsync(ct);
-        await Task.Delay(Timeout.Infinite, ct);
+        Console.WriteLine($"Sent: {string.Join(", ", log.Sent)} | Dead letters: {string.Join(", ", log.DeadLetters)}");
     }
 }
 ```
 
 ```java
-// Spring + RabbitMQ: one listener per channel/priority queue
-@RabbitListener(queues = "push.high", concurrency = "8-32")
-public void handle(PushNotification n) {
-    if (log.alreadySent(n.notificationId(), "push")) return;               // duplicate
-    SendResult r = fcm.send(n.deviceToken(), n.title(), n.body());
-    if (r.transientError()) throw new AmqpRejectAndDontRequeueException("retry via retry queue / DLX");
-    log.mark(n.notificationId(), "push", r.success() ? "sent" : "failed");
+import java.util.*;
+
+record Notification(String id, String channel, String to) {}    // id doubles as the idempotency key
+
+class QueueMessage {
+    final Notification n;
+    int deliveries = 0;
+    QueueMessage(Notification n) { this.n = n; }
+}
+
+// Stands in for FCM / Twilio: each notification id gets a scripted list of results ("ok" when the script runs out)
+class FakeProvider {
+    private final Map<String, Deque<String>> script;
+    FakeProvider(Map<String, Deque<String>> script) { this.script = script; }
+    String send(Notification n) {
+        Deque<String> q = script.get(n.id());
+        return q != null && !q.isEmpty() ? q.poll() : "ok";
+    }
+}
+
+class NotificationLog {                                         // a database table in real life
+    final List<String> sent = new ArrayList<>();
+    final List<String> deadLetters = new ArrayList<>();
+    boolean alreadySent(String id) { return sent.contains(id); }
+}
+
+class Worker {
+    private final Deque<QueueMessage> high, low;
+    private final FakeProvider provider; private final NotificationLog log; private final int maxDeliveries;
+
+    Worker(Deque<QueueMessage> high, Deque<QueueMessage> low, FakeProvider provider, NotificationLog log, int maxDeliveries) {
+        this.high = high; this.low = low; this.provider = provider; this.log = log; this.maxDeliveries = maxDeliveries;
+    }
+
+    void drainAll() {
+        while (!high.isEmpty() || !low.isEmpty()) {
+            Deque<QueueMessage> queue = !high.isEmpty() ? high : low;            // high priority always first
+            String name = queue == high ? "[high]" : "[low]";
+            QueueMessage msg = queue.poll();
+            msg.deliveries++;
+            Notification n = msg.n;
+            String label = String.format("%-6s %s %s to %s:", name, n.id(), n.channel(), n.to());
+
+            if (log.alreadySent(n.id())) { System.out.println(label + " already sent, duplicate skipped"); continue; }
+
+            switch (provider.send(n)) {
+                case "ok" -> { log.sent.add(n.id()); System.out.println(label + " sent"); }
+                case "invalid-token" ->                                          // permanent failure: never retry
+                    System.out.println(label + " invalid device token, removed (not retried)");
+                default -> {                                                     // "timeout": temporary failure
+                    if (msg.deliveries >= maxDeliveries) {
+                        log.deadLetters.add(n.id());
+                        System.out.println(label + " failed " + msg.deliveries + " times, moved to the dead-letter queue");
+                    } else {
+                        queue.add(msg);                                          // back on the queue for another try
+                        System.out.println(label + " provider timeout, will retry (attempt " + msg.deliveries + ")");
+                    }
+                }
+            }
+        }
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Deque<QueueMessage> high = new ArrayDeque<>(), low = new ArrayDeque<>();
+        low.add(new QueueMessage(new Notification("promo-1", "push", "u1")));
+        low.add(new QueueMessage(new Notification("promo-2", "push", "u7")));
+        low.add(new QueueMessage(new Notification("promo-3", "push", "u9")));
+        high.add(new QueueMessage(new Notification("otp-77", "sms", "+91-98xxxx4321")));
+        high.add(new QueueMessage(new Notification("otp-77", "sms", "+91-98xxxx4321")));   // the caller retried the API call
+
+        Map<String, Deque<String>> script = new HashMap<>();
+        script.put("otp-77", new ArrayDeque<>(List.of("timeout", "ok")));
+        script.put("promo-2", new ArrayDeque<>(List.of("invalid-token")));
+        script.put("promo-3", new ArrayDeque<>(List.of("timeout", "timeout", "timeout")));
+        NotificationLog log = new NotificationLog();
+        new Worker(high, low, new FakeProvider(script), log, 3).drainAll();
+
+        System.out.println("Sent: " + String.join(", ", log.sent) + " | Dead letters: " + String.join(", ", log.deadLetters));
+    }
 }
 ```
 
-```python
-# Celery: separate queues per channel and priority, automatic retries with backoff
-@app.task(bind=True, queue="sms.high", autoretry_for=(ProviderTimeout,),
-          retry_backoff=True, retry_backoff_max=300, max_retries=5)
-def send_sms(self, notification_id, phone, text):
-    if log.already_sent(notification_id, "sms"):
-        return
-    provider.send_sms(phone, text)
-    log.mark(notification_id, "sms", "sent")
+```cpp
+#include <algorithm>
+#include <cstdio>
+#include <deque>
+#include <map>
+#include <string>
+#include <vector>
+using namespace std;
+
+struct Notification { string id, channel, to; };               // id doubles as the idempotency key
+struct QueueMessage { Notification n; int deliveries = 0; };
+
+// Stands in for FCM / Twilio: each notification id gets a scripted list of results ("ok" when the script runs out)
+class FakeProvider {
+    map<string, deque<string>> script;
+public:
+    explicit FakeProvider(map<string, deque<string>> s) : script(move(s)) {}
+    string send(const Notification& n) {
+        auto it = script.find(n.id);
+        if (it == script.end() || it->second.empty()) return "ok";
+        string r = it->second.front(); it->second.pop_front();
+        return r;
+    }
+};
+
+struct NotificationLog {                                        // a database table in real life
+    vector<string> sent, deadLetters;
+    bool alreadySent(const string& id) const { return find(sent.begin(), sent.end(), id) != sent.end(); }
+};
+
+string join(const vector<string>& v) {
+    string s;
+    for (auto& x : v) s += (s.empty() ? "" : ", ") + x;
+    return s;
+}
+
+class Worker {
+    deque<QueueMessage>& high; deque<QueueMessage>& low;
+    FakeProvider& provider; NotificationLog& log; int maxDeliveries;
+public:
+    Worker(deque<QueueMessage>& h, deque<QueueMessage>& l, FakeProvider& p, NotificationLog& lg, int max)
+        : high(h), low(l), provider(p), log(lg), maxDeliveries(max) {}
+
+    void drainAll() {
+        while (!high.empty() || !low.empty()) {
+            bool fromHigh = !high.empty();                      // high priority always first
+            deque<QueueMessage>& queue = fromHigh ? high : low;
+            QueueMessage msg = queue.front(); queue.pop_front();
+            msg.deliveries++;
+            const Notification& n = msg.n;
+            char label[128];
+            snprintf(label, sizeof label, "%-6s %s %s to %s:", fromHigh ? "[high]" : "[low]", n.id.c_str(), n.channel.c_str(), n.to.c_str());
+
+            if (log.alreadySent(n.id)) { printf("%s already sent, duplicate skipped\n", label); continue; }
+
+            string result = provider.send(n);
+            if (result == "ok") {
+                log.sent.push_back(n.id);
+                printf("%s sent\n", label);
+            } else if (result == "invalid-token") {             // permanent failure: never retry
+                printf("%s invalid device token, removed (not retried)\n", label);
+            } else if (msg.deliveries >= maxDeliveries) {       // "timeout": temporary failure, out of attempts
+                log.deadLetters.push_back(n.id);
+                printf("%s failed %d times, moved to the dead-letter queue\n", label, msg.deliveries);
+            } else {
+                queue.push_back(msg);                           // back on the queue for another try
+                printf("%s provider timeout, will retry (attempt %d)\n", label, msg.deliveries);
+            }
+        }
+    }
+};
+
+int main() {
+    deque<QueueMessage> high, low;
+    low.push_back({{"promo-1", "push", "u1"}});
+    low.push_back({{"promo-2", "push", "u7"}});
+    low.push_back({{"promo-3", "push", "u9"}});
+    high.push_back({{"otp-77", "sms", "+91-98xxxx4321"}});
+    high.push_back({{"otp-77", "sms", "+91-98xxxx4321"}});      // the caller retried the API call
+
+    FakeProvider provider({{"otp-77", {"timeout", "ok"}},
+                           {"promo-2", {"invalid-token"}},
+                           {"promo-3", {"timeout", "timeout", "timeout"}}});
+    NotificationLog log;
+    Worker(high, low, provider, log, 3).drainAll();
+
+    printf("Sent: %s | Dead letters: %s\n", join(log.sent).c_str(), join(log.deadLetters).c_str());
+}
+```
+
+**Output**
+
+```text
+[high] otp-77 sms to +91-98xxxx4321: provider timeout, will retry (attempt 1)
+[high] otp-77 sms to +91-98xxxx4321: sent
+[high] otp-77 sms to +91-98xxxx4321: already sent, duplicate skipped
+[low]  promo-1 push to u1: sent
+[low]  promo-2 push to u7: invalid device token, removed (not retried)
+[low]  promo-3 push to u9: provider timeout, will retry (attempt 1)
+[low]  promo-3 push to u9: provider timeout, will retry (attempt 2)
+[low]  promo-3 push to u9: failed 3 times, moved to the dead-letter queue
+Sent: otp-77, promo-1 | Dead letters: promo-3
 ```
 
 ## Step 4: Retries, dead letters and no duplicates

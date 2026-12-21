@@ -43,73 +43,9 @@ ParkingLot ──has──► Floor[] ──has──► ParkingSpot[] (size, is
 Vehicle (plate, type)      Ticket (id, vehicle, spot, entryTime)
 ```
 
-```csharp
-public enum VehicleType { Bike, Car, Truck }
-public enum SpotSize { Small, Medium, Large }
-
-public record Vehicle(string Plate, VehicleType Type);
-
-public class ParkingSpot(int id, SpotSize size)
-{
-    public int Id { get; } = id;
-    public SpotSize Size { get; } = size;
-    public Vehicle? Vehicle { get; private set; }
-    public bool IsFree => Vehicle is null;
-
-    public bool Fits(Vehicle v) => IsFree && (int)Size >= (int)v.Type;   // a car fits Medium or Large
-    public void Park(Vehicle v) => Vehicle = v;
-    public void Free() => Vehicle = null;
-}
-
-public record Ticket(Guid Id, Vehicle Vehicle, ParkingSpot Spot, DateTime EntryTime);
-
-public interface IPricingStrategy { decimal Calculate(Ticket ticket, DateTime exitTime); }
-
-public class HourlyPricing : IPricingStrategy
-{
-    private static readonly Dictionary<VehicleType, decimal> Rate = new()
-        { [VehicleType.Bike] = 10, [VehicleType.Car] = 40, [VehicleType.Truck] = 100 };
-
-    public decimal Calculate(Ticket t, DateTime exit)
-    {
-        var hours = (decimal)Math.Ceiling((exit - t.EntryTime).TotalHours);   // part of an hour counts as a full hour
-        return Math.Max(1, hours) * Rate[t.Vehicle.Type];
-    }
-}
-
-public class ParkingLot(List<List<ParkingSpot>> floors, IPricingStrategy pricing)
-{
-    private readonly object _lock = new();
-    private readonly Dictionary<Guid, Ticket> _active = new();
-
-    public Ticket? Park(Vehicle v)
-    {
-        lock (_lock)                                       // two cars must not get the same spot
-        {
-            var spot = floors.SelectMany(f => f).FirstOrDefault(s => s.Fits(v));
-            if (spot is null) return null;                 // lot full for this vehicle size
-            spot.Park(v);
-            var ticket = new Ticket(Guid.NewGuid(), v, spot, DateTime.UtcNow);
-            _active[ticket.Id] = ticket;
-            return ticket;
-        }
-    }
-
-    public decimal Unpark(Guid ticketId)
-    {
-        lock (_lock)
-        {
-            if (!_active.Remove(ticketId, out var t)) throw new InvalidOperationException("Unknown ticket");
-            t.Spot.Free();
-            return pricing.Calculate(t, DateTime.UtcNow);
-        }
-    }
-}
-```
-
 **Extensions to mention:** a display board per floor (Observer on spot changes); EV-charging spots (a new spot type); multiple entry gates (the lock, or a per-size free-spot queue, prevents double allocation); a faster lookup with a min-heap or queue of free spots per size instead of scanning.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays the entry and exit gates. Times are passed in as minutes so the output is always the same; real code would use `DateTime.UtcNow`.
 
@@ -299,80 +235,6 @@ public class Main {
 }
 ```
 
-```python
-import math
-import threading
-from enum import IntEnum
-
-class VehicleType(IntEnum):
-    BIKE = 0; CAR = 1; TRUCK = 2
-
-class SpotSize(IntEnum):
-    SMALL = 0; MEDIUM = 1; LARGE = 2
-
-class Vehicle:
-    def __init__(self, plate, vtype):
-        self.plate, self.type = plate, vtype
-
-class ParkingSpot:
-    def __init__(self, sid, size):
-        self.id, self.size, self.vehicle = sid, size, None
-    def fits(self, v):
-        return self.vehicle is None and self.size >= v.type    # a car fits Medium or Large
-
-class Ticket:
-    def __init__(self, tid, vehicle, spot, entry_minute):
-        self.id, self.vehicle, self.spot, self.entry_minute = tid, vehicle, spot, entry_minute
-
-class HourlyPricing:
-    RATE = {VehicleType.BIKE: 10, VehicleType.CAR: 40, VehicleType.TRUCK: 100}
-    def calculate(self, t, exit_minute):
-        hours = math.ceil((exit_minute - t.entry_minute) / 60)  # part of an hour counts as a full hour
-        return max(1, hours) * self.RATE[t.vehicle.type]
-
-class ParkingLot:
-    def __init__(self, floors, pricing):
-        self.floors, self.pricing = floors, pricing
-        self._lock, self._active, self._next = threading.Lock(), {}, 1
-
-    def park(self, v, minute):
-        with self._lock:                                       # two cars must not get the same spot
-            for floor in self.floors:
-                for spot in floor:
-                    if spot.fits(v):
-                        spot.vehicle = v
-                        t = Ticket(f"T{self._next}", v, spot, minute)
-                        self._next += 1
-                        self._active[t.id] = t
-                        return t
-            return None                                        # lot full for this vehicle size
-
-    def unpark(self, ticket_id, minute):
-        with self._lock:
-            t = self._active.pop(ticket_id)
-            t.spot.vehicle = None
-            return self.pricing.calculate(t, minute)
-
-
-if __name__ == "__main__":
-    floors = [[ParkingSpot(1, SpotSize.SMALL), ParkingSpot(2, SpotSize.MEDIUM)],   # ground floor
-              [ParkingSpot(3, SpotSize.LARGE)]]                                    # first floor
-    lot = ParkingLot(floors, HourlyPricing())
-
-    def enter(v, minute):
-        t = lot.park(v, minute)
-        print(f"{v.plate} -> lot full" if t is None else f"{v.plate} -> spot {t.spot.id} (ticket {t.id})")
-
-    enter(Vehicle("BIKE-1", VehicleType.BIKE), 0)
-    enter(Vehicle("CAR-1", VehicleType.CAR), 0)
-    enter(Vehicle("TRUCK-1", VehicleType.TRUCK), 10)
-    enter(Vehicle("CAR-2", VehicleType.CAR), 20)             # no Medium/Large spot left
-
-    fee = lot.unpark("T2", 150)                                # CAR-1 leaves after 2h30m
-    print(f"CAR-1 leaves after 150 minutes, pays {fee}")
-    enter(Vehicle("CAR-2", VehicleType.CAR), 155)            # tries again
-```
-
 ```cpp
 #include <algorithm>
 #include <cmath>
@@ -496,83 +358,9 @@ list: head ⇄ [3] ⇄ [1] ⇄ [2] ⇄ tail          Get(2) → move [2] to the 
                                               Put(4) when full → remove the node before tail, delete it from the map
 ```
 
-```csharp
-public class LRUCache
-{
-    private class Node { public int Key, Val; public Node? Prev, Next; }
-
-    private readonly int _capacity;
-    private readonly Dictionary<int, Node> _map = new();
-    private readonly Node _head = new(), _tail = new();         // sentinels: no null checks needed
-
-    public LRUCache(int capacity)
-    {
-        _capacity = capacity;
-        _head.Next = _tail; _tail.Prev = _head;
-    }
-
-    public int Get(int key)
-    {
-        if (!_map.TryGetValue(key, out var node)) return -1;
-        Remove(node); AddFront(node);                           // mark as most recently used
-        return node.Val;
-    }
-
-    public void Put(int key, int value)
-    {
-        if (_map.TryGetValue(key, out var node))
-        {
-            node.Val = value; Remove(node); AddFront(node);
-            return;
-        }
-        if (_map.Count == _capacity)
-        {
-            var lru = _tail.Prev!;                              // least recently used
-            Remove(lru); _map.Remove(lru.Key);
-        }
-        node = new Node { Key = key, Val = value };
-        _map[key] = node; AddFront(node);
-    }
-
-    private void Remove(Node n) { n.Prev!.Next = n.Next; n.Next!.Prev = n.Prev; }
-    private void AddFront(Node n) { n.Next = _head.Next; n.Prev = _head; _head.Next!.Prev = n; _head.Next = n; }
-}
-```
-
-```java
-// Java's LinkedHashMap can keep access order and evict for you
-class LRUCache extends LinkedHashMap<Integer, Integer> {
-    private final int capacity;
-    LRUCache(int capacity) { super(capacity, 0.75f, true); this.capacity = capacity; }   // true = access order
-    public int get(int key) { return super.getOrDefault(key, -1); }
-    public void put(int key, int value) { super.put(key, value); }
-    @Override protected boolean removeEldestEntry(Map.Entry<Integer, Integer> eldest) { return size() > capacity; }
-}
-```
-
-```python
-from collections import OrderedDict
-
-class LRUCache:
-    def __init__(self, capacity: int):
-        self.cap, self.data = capacity, OrderedDict()
-
-    def get(self, key: int) -> int:
-        if key not in self.data:
-            return -1
-        self.data.move_to_end(key)                 # most recently used at the end
-        return self.data[key]
-
-    def put(self, key: int, value: int) -> None:
-        self.data[key] = value
-        self.data.move_to_end(key)
-        if len(self.data) > self.cap:
-            self.data.popitem(last=False)          # evict the least recently used
-```
-
 **Follow-ups:** make it thread-safe (a lock, or striped locks per key range); add TTL per entry; LFU instead (needs frequency buckets). Interviewers often want the hand-written map + list version, so know it even if your language has a shortcut.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -695,61 +483,6 @@ public class Main {
 }
 ```
 
-```python
-class Node:
-    def __init__(self, key=0, val=0):
-        self.key, self.val, self.prev, self.next = key, val, None, None
-
-
-class LRUCache:
-    def __init__(self, capacity):
-        self.capacity, self.map = capacity, {}
-        self.head, self.tail = Node(), Node()        # sentinels: no None checks needed
-        self.head.next, self.tail.prev = self.tail, self.head
-
-    def get(self, key):
-        node = self.map.get(key)
-        if node is None:
-            return -1
-        self._remove(node); self._add_front(node)    # mark as most recently used
-        return node.val
-
-    def put(self, key, value):
-        node = self.map.get(key)
-        if node:
-            node.val = value
-            self._remove(node); self._add_front(node)
-            return
-        if len(self.map) == self.capacity:
-            lru = self.tail.prev                     # least recently used
-            self._remove(lru); del self.map[lru.key]
-            print(f"  evicted key {lru.key}")
-        node = Node(key, value)
-        self.map[key] = node
-        self._add_front(node)
-
-    def _remove(self, n):
-        n.prev.next, n.next.prev = n.next, n.prev
-
-    def _add_front(self, n):
-        n.next, n.prev = self.head.next, self.head
-        self.head.next.prev = n
-        self.head.next = n
-
-
-if __name__ == "__main__":
-    cache = LRUCache(2)                              # room for 2 entries
-    cache.put(1, 100)
-    cache.put(2, 200)
-    print(f"get(1) = {cache.get(1)}")               # 1 is now the most recent
-    cache.put(3, 300)                                # full: evicts 2 (least recent)
-    print(f"get(2) = {cache.get(2)}")
-    cache.put(4, 400)                                # evicts 1
-    print(f"get(1) = {cache.get(1)}")
-    print(f"get(3) = {cache.get(3)}")
-    print(f"get(4) = {cache.get(4)}")
-```
-
 ```cpp
 #include <iostream>
 #include <list>
@@ -838,52 +571,9 @@ get(4) = 400
 2. Otherwise an **idle** elevator: score by distance.
 3. Otherwise the one that will finish soonest.
 
-```csharp
-public enum Direction { Up, Down, Idle }
-
-public class Elevator(int id)
-{
-    public int Id { get; } = id;
-    public int Floor { get; private set; }
-    public Direction Direction { get; private set; } = Direction.Idle;
-    private readonly SortedSet<int> _targets = new();
-
-    public void AddTarget(int floor) { _targets.Add(floor); if (Direction == Direction.Idle) Direction = floor > Floor ? Direction.Up : Direction.Down; }
-
-    public void Step()                                   // called once per "tick" (one floor of travel)
-    {
-        if (_targets.Count == 0) { Direction = Direction.Idle; return; }
-        if (_targets.Remove(Floor)) return;               // stop here: doors open this tick
-        bool anyAbove = _targets.Max > Floor, anyBelow = _targets.Min < Floor;
-        if (Direction == Direction.Up && !anyAbove) Direction = Direction.Down;      // reverse at the end (SCAN)
-        if (Direction == Direction.Down && !anyBelow) Direction = Direction.Up;
-        Floor += Direction == Direction.Up ? 1 : -1;
-    }
-
-    public int Cost(int floor, Direction want)
-    {
-        if (Direction == Direction.Idle) return Math.Abs(Floor - floor);
-        bool onTheWay = (Direction == Direction.Up && want == Direction.Up && floor >= Floor)
-                     || (Direction == Direction.Down && want == Direction.Down && floor <= Floor);
-        return onTheWay ? Math.Abs(Floor - floor) : 1000 + Math.Abs(Floor - floor);   // big penalty if not on the way
-    }
-}
-
-public class ElevatorController(List<Elevator> elevators)
-{
-    public Elevator RequestPickup(int floor, Direction dir)
-    {
-        var best = elevators.MinBy(e => e.Cost(floor, dir))!;   // dispatch strategy
-        best.AddTarget(floor);
-        return best;
-    }
-    public void Tick() { foreach (var e in elevators) e.Step(); }
-}
-```
-
 **Extensions to mention:** the **State** pattern for door/maintenance/overload states; weight limits; priority for fire mode (all elevators to the ground floor); different dispatch strategies for morning rush (send idle lifts to the lobby).
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays the people pressing buttons and the clock: every `Tick()` moves each elevator one floor.
 
@@ -1025,68 +715,6 @@ public class Main {
 }
 ```
 
-```python
-class Elevator:
-    def __init__(self, eid):
-        self.id, self.floor, self.direction, self.targets = eid, 0, "Idle", set()
-
-    def add_target(self, floor):
-        self.targets.add(floor)
-        if self.direction == "Idle":
-            self.direction = "Up" if floor > self.floor else "Down"
-
-    def step(self):                                  # one tick = one floor of travel; True if the doors open
-        if not self.targets:
-            self.direction = "Idle"
-            return False
-        if self.floor in self.targets:               # stop here: doors open this tick
-            self.targets.remove(self.floor)
-            return True
-        any_above, any_below = max(self.targets) > self.floor, min(self.targets) < self.floor
-        if self.direction == "Up" and not any_above: self.direction = "Down"     # reverse at the end (SCAN)
-        if self.direction == "Down" and not any_below: self.direction = "Up"
-        self.floor += 1 if self.direction == "Up" else -1
-        return False
-
-    def cost(self, floor, want):
-        if self.direction == "Idle":
-            return abs(self.floor - floor)
-        on_the_way = (self.direction == "Up" and want == "Up" and floor >= self.floor) or \
-                     (self.direction == "Down" and want == "Down" and floor <= self.floor)
-        return abs(self.floor - floor) if on_the_way else 1000 + abs(self.floor - floor)
-
-
-class ElevatorController:
-    def __init__(self, elevators):
-        self.elevators = elevators
-
-    def request_pickup(self, floor, direction):
-        best = min(self.elevators, key=lambda e: e.cost(floor, direction))   # dispatch strategy
-        best.add_target(floor)
-        print(f"Pickup at {floor} ({direction}) -> elevator {best.id}")
-        return best
-
-    def tick(self):
-        parts = []
-        for e in self.elevators:
-            doors = e.step()
-            parts.append(f"E{e.id} floor {e.floor} {e.direction}{' (doors open)' if doors else ''}")
-        return " | ".join(parts)
-
-
-if __name__ == "__main__":
-    controller = ElevatorController([Elevator(1), Elevator(2)])
-
-    controller.request_pickup(5, "Up")
-    controller.request_pickup(2, "Up")              # on the way for elevator 1
-    for t in range(1, 4):
-        print(f"Tick {t}: {controller.tick()}")
-
-    controller.request_pickup(1, "Down")            # elevator 1 is going up, so elevator 2 takes it
-    for t in range(4, 8):
-        print(f"Tick {t}: {controller.tick()}")
-```
-
 ```cpp
 #include <cstdlib>
 #include <iostream>
@@ -1199,48 +827,11 @@ BookingService: holdSeats() → confirm(payment) → or release on timeout
 - **Optimistic concurrency:** a version column; a stale update fails and the user picks again.
 - **Distributed lock** (Redis `SET seat:show42:F7 user NX EX 600`) as a hold with automatic expiry.
 
-```csharp
-public enum SeatStatus { Available, Held, Booked }
-
-public class BookingService(AppDbContext db)
-{
-    private static readonly TimeSpan HoldTime = TimeSpan.FromMinutes(10);
-
-    public async Task<bool> HoldSeatsAsync(int showId, int[] seatIds, int userId)
-    {
-        var now = DateTime.UtcNow;
-        // ONE atomic UPDATE: only seats that are free (or whose hold expired) are taken
-        int updated = await db.ShowSeats
-            .Where(s => s.ShowId == showId && seatIds.Contains(s.SeatId)
-                     && (s.Status == SeatStatus.Available || (s.Status == SeatStatus.Held && s.HeldUntil < now)))
-            .ExecuteUpdateAsync(u => u
-                .SetProperty(s => s.Status, SeatStatus.Held)
-                .SetProperty(s => s.HeldBy, userId)
-                .SetProperty(s => s.HeldUntil, now + HoldTime));
-
-        if (updated == seatIds.Length) return true;              // got all of them
-
-        await ReleaseAsync(showId, seatIds, userId);             // partial: give back what we took
-        return false;                                            // someone else holds at least one seat
-    }
-
-    public Task ConfirmAsync(int showId, int[] seatIds, int userId) =>      // after successful payment
-        db.ShowSeats.Where(s => s.ShowId == showId && seatIds.Contains(s.SeatId) && s.HeldBy == userId)
-                    .ExecuteUpdateAsync(u => u.SetProperty(s => s.Status, SeatStatus.Booked));
-
-    public Task ReleaseAsync(int showId, int[] seatIds, int userId) =>
-        db.ShowSeats.Where(s => s.ShowId == showId && seatIds.Contains(s.SeatId)
-                             && s.HeldBy == userId && s.Status == SeatStatus.Held)
-                    .ExecuteUpdateAsync(u => u.SetProperty(s => s.Status, SeatStatus.Available)
-                                              .SetProperty(s => s.HeldBy, (int?)null));
-}
-```
-
 Expired holds need no cleanup job for correctness (the condition `HeldUntil < now` treats them as free), though a background job can tidy them for the seat-map display.
 
 **Extensions:** pricing by seat type (Strategy); coupons (Decorator over the price); payment via an idempotency key; notifications on confirmation (Observer/events).
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 This version keeps the seats in memory with a lock instead of a database, so it runs anywhere. The rule is the same as the SQL version: check and take all the seats in one atomic step, or take none. `Main` plays three users racing for seats, with time passed in as minutes.
 
@@ -1376,52 +967,6 @@ public class Main {
 }
 ```
 
-```python
-import threading
-
-HOLD_MINUTES = 10
-
-class BookingService:
-    def __init__(self, seat_ids):
-        self.seats = {sid: {"status": "Available", "held_by": None, "held_until": 0} for sid in seat_ids}
-        self._lock = threading.Lock()
-
-    def hold_seats(self, seat_ids, user, now):
-        with self._lock:                                       # check + take happen as ONE step
-            def free(s):
-                return s["status"] == "Available" or (s["status"] == "Held" and s["held_until"] < now)
-            if not all(free(self.seats[sid]) for sid in seat_ids):
-                return False                                   # someone else has at least one seat
-            for sid in seat_ids:
-                self.seats[sid].update(status="Held", held_by=user, held_until=now + HOLD_MINUTES)
-            return True
-
-    def confirm(self, seat_ids, user):                         # after successful payment
-        with self._lock:
-            for sid in seat_ids:
-                s = self.seats[sid]
-                if s["held_by"] == user and s["status"] == "Held":
-                    s["status"] = "Booked"
-
-    def print(self):
-        for sid, s in self.seats.items():
-            print(f"{sid} {s['status']} by {s['held_by']}")
-
-
-if __name__ == "__main__":
-    booking = BookingService(["A1", "A2", "A3", "A4"])
-    yes_no = lambda b: "yes" if b else "no"
-
-    print(f"Asha holds A1, A2: {yes_no(booking.hold_seats(['A1', 'A2'], 'Asha', now=0))}")
-    print(f"Ravi holds A2, A3: {yes_no(booking.hold_seats(['A2', 'A3'], 'Ravi', now=0))}")
-    print(f"Ravi holds A3, A4: {yes_no(booking.hold_seats(['A3', 'A4'], 'Ravi', now=1))}")
-    booking.confirm(["A1", "A2"], "Asha")
-    print("Asha paid: A1, A2 booked")
-    # Ravi never pays; his hold ends at minute 11
-    print(f"Meera holds A3 at minute 12: {yes_no(booking.hold_seats(['A3'], 'Meera', now=12))}")
-    booking.print()
-```
-
 ```cpp
 #include <iostream>
 #include <map>
@@ -1510,66 +1055,6 @@ A4 Held by Ravi
 
 **Simplifying debts:** only each person's **net** balance matters. Repeatedly match the person who **owes the most** with the person who is **owed the most**; settle the smaller of the two amounts; repeat. This gives at most N − 1 payments.
 
-```csharp
-public interface ISplitStrategy { Dictionary<string, decimal> Split(decimal amount, List<string> users, List<decimal>? values); }
-
-public class EqualSplit : ISplitStrategy
-{
-    public Dictionary<string, decimal> Split(decimal amount, List<string> users, List<decimal>? _)
-    {
-        decimal share = Math.Round(amount / users.Count, 2);
-        var result = users.ToDictionary(u => u, _ => share);
-        result[users[0]] += amount - share * users.Count;      // put rounding paise on the first person
-        return result;
-    }
-}
-
-public class PercentSplit : ISplitStrategy
-{
-    public Dictionary<string, decimal> Split(decimal amount, List<string> users, List<decimal>? pct)
-    {
-        if (pct is null || pct.Sum() != 100) throw new ArgumentException("Percentages must add up to 100.");
-        return users.Select((u, i) => (u, amt: Math.Round(amount * pct[i] / 100, 2))).ToDictionary(x => x.u, x => x.amt);
-    }
-}
-
-public class Ledger
-{
-    private readonly Dictionary<string, decimal> _net = new();     // + is owed money, − owes money
-
-    public void AddExpense(string payer, decimal amount, List<string> users, ISplitStrategy split, List<decimal>? values = null)
-    {
-        foreach (var (user, share) in split.Split(amount, users, values))
-            _net[user] = _net.GetValueOrDefault(user) - share;          // everyone owes their share
-        _net[payer] = _net.GetValueOrDefault(payer) + amount;           // the payer gets the full amount back
-    }
-
-    public List<(string From, string To, decimal Amount)> Settle()
-    {
-        var debtors   = new PriorityQueue<string, decimal>();          // most negative first
-        var creditors = new PriorityQueue<string, decimal>();          // most positive first
-        var bal = new Dictionary<string, decimal>(_net);
-        foreach (var (u, b) in bal)
-        {
-            if (b < 0) debtors.Enqueue(u, b);
-            else if (b > 0) creditors.Enqueue(u, -b);
-        }
-
-        var payments = new List<(string, string, decimal)>();
-        while (debtors.Count > 0 && creditors.Count > 0)
-        {
-            string d = debtors.Dequeue(), c = creditors.Dequeue();
-            decimal pay = Math.Min(-bal[d], bal[c]);
-            payments.Add((d, c, pay));
-            bal[d] += pay; bal[c] -= pay;
-            if (bal[d] < 0) debtors.Enqueue(d, bal[d]);
-            if (bal[c] > 0) creditors.Enqueue(c, -bal[c]);
-        }
-        return payments;
-    }
-}
-```
-
 **Worked example:** hotel ₹6,000 paid by Rahul, split equally among Rahul, Priya and Amit (₹2,000 each); dinner ₹1,500 paid by Priya, split equally (₹500 each).
 - Rahul: +6,000 − 2,000 − 500 = **+3,500**
 - Priya: +1,500 − 2,000 − 500 = **−1,000**
@@ -1580,7 +1065,7 @@ public class Ledger
 
 > **Watch out:** use `decimal` (C#) / `BigDecimal` (Java) / `Decimal` (Python) for money, never `double`, and decide where rounding leftovers go.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -1736,68 +1221,6 @@ public class Main {
         for (String line : ledger.settle()) System.out.println("  " + line);
     }
 }
-```
-
-```python
-import heapq
-
-class EqualSplit:
-    def split(self, amount, users, values=None):
-        share = round(amount / len(users), 2)
-        result = {u: share for u in users}
-        result[users[0]] += amount - share * len(users)    # put rounding paise on the first person
-        return result
-
-class PercentSplit:
-    def split(self, amount, users, pct):
-        if pct is None or sum(pct) != 100:
-            raise ValueError("Percentages must add up to 100.")
-        return {u: round(amount * p / 100, 2) for u, p in zip(users, pct)}
-
-
-class Ledger:
-    def __init__(self):
-        self.net = {}                                       # + is owed money, - owes money
-
-    def balance(self, user):
-        return self.net.get(user, 0)
-
-    def add_expense(self, payer, amount, users, split, values=None):
-        for user, share in split.split(amount, users, values).items():
-            self.net[user] = self.net.get(user, 0) - share  # everyone owes their share
-        self.net[payer] = self.net.get(payer, 0) + amount   # the payer gets the full amount back
-
-    def settle(self):
-        bal = dict(self.net)
-        debtors = [(b, u) for u, b in bal.items() if b < 0]       # min-heap: most negative first
-        creditors = [(-b, u) for u, b in bal.items() if b > 0]    # most positive first
-        heapq.heapify(debtors); heapq.heapify(creditors)
-        payments = []
-        while debtors and creditors:
-            _, d = heapq.heappop(debtors)
-            _, c = heapq.heappop(creditors)
-            pay = min(-bal[d], bal[c])
-            payments.append((d, c, pay))
-            bal[d] += pay; bal[c] -= pay
-            if bal[d] < 0: heapq.heappush(debtors, (bal[d], d))
-            if bal[c] > 0: heapq.heappush(creditors, (-bal[c], c))
-        return payments
-
-
-if __name__ == "__main__":
-    people = ["Asha", "Ravi", "Meera"]
-    ledger = Ledger()
-
-    ledger.add_expense("Asha", 900, people, EqualSplit())                      # dinner
-    ledger.add_expense("Ravi", 600, people, PercentSplit(), [25, 50, 25])      # cab
-    ledger.add_expense("Meera", 300, people, EqualSplit())                     # snacks
-
-    print("Balances:")
-    for p in people:
-        print(f"  {p}: {ledger.balance(p):+.2f}")
-    print("Payments:")
-    for frm, to, amount in ledger.settle():
-        print(f"  {frm} pays {to} {amount:.2f}")
 ```
 
 ```cpp

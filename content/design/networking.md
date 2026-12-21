@@ -158,45 +158,230 @@ app.MapReverseProxy();
 | SSE | Server → client | Low | One open connection per client | Live feeds, order tracking, notifications |
 | WebSockets | Both ways | Lowest | One open connection per client | Chat, games, collaboration |
 
-**In .NET you usually use SignalR**, which picks the best option automatically (WebSockets → SSE → long polling) and gives you a simple API:
+**In .NET you usually use SignalR**, which picks the best option automatically (WebSockets → SSE → long polling), so you rarely build these by hand.
+
+### The code: classes + a `Main` that calls them
+
+`Main` plays the customer's app watching a rider who moves at 3, 11, 12 and 25 seconds. It runs the same 30 seconds through short polling, long polling and server push, and counts what each one costs.
 
 ```csharp
-// Server: a SignalR hub
-public class TrackingHub : Hub
+using System;
+using System.Globalization;
+
+// What one approach cost the client while it watched the rider
+public record Report(string Name, int Requests, int EmptyAnswers, double AverageDelaySeconds);
+
+public interface IUpdateStrategy
 {
-    public Task Watch(string orderId) => Groups.AddToGroupAsync(Context.ConnectionId, orderId);
+    Report Watch(int[] updateTimes, int durationSeconds);
 }
 
-// anywhere in the app (e.g. when the rider's GPS position arrives):
-await hubContext.Clients.Group(orderId).SendAsync("riderMoved", new { lat, lng, etaMinutes });
+// 1. Short polling: ask every N seconds; an update waits until the next poll
+public class ShortPolling(int intervalSeconds) : IUpdateStrategy
+{
+    public Report Watch(int[] updates, int duration)
+    {
+        int requests = 0, empty = 0, delivered = 0, totalDelay = 0, next = 0;
+        for (int t = 0; t <= duration; t += intervalSeconds)
+        {
+            requests++;
+            int got = 0;
+            while (next < updates.Length && updates[next] <= t) { totalDelay += t - updates[next]; next++; got++; }
+            if (got == 0) empty++;
+            delivered += got;
+        }
+        return new Report($"Short polling (every {intervalSeconds} s)", requests, empty, (double)totalDelay / delivered);
+    }
+}
 
-// Program.cs
-builder.Services.AddSignalR();
-app.MapHub<TrackingHub>("/hubs/tracking");
+// 2. Long polling: the server holds each request open until there is news or the timeout passes
+public class LongPolling(int timeoutSeconds) : IUpdateStrategy
+{
+    public Report Watch(int[] updates, int duration)
+    {
+        int requests = 0, empty = 0, t = 0, next = 0;
+        while (t < duration)
+        {
+            requests++;
+            if (next < updates.Length && updates[next] - t <= timeoutSeconds) { t = updates[next]; next++; }  // answered the moment news arrives
+            else if (t + timeoutSeconds <= duration) { t += timeoutSeconds; empty++; }                          // timed out: ask again
+            else break;                                                                                         // still open when we stop watching
+        }
+        return new Report($"Long polling ({timeoutSeconds} s timeout)", requests, empty, 0);
+    }
+}
+
+// 3. Server push (SSE or WebSocket): one open connection; the server sends each update as it happens
+public class ServerPush : IUpdateStrategy
+{
+    public Report Watch(int[] updates, int duration) => new("Server push (SSE / WebSocket)", 1, 0, 0);
+}
+
+public static class Program
+{
+    public static void Main()
+    {
+        int[] riderUpdates = [3, 11, 12, 25];                    // seconds at which the rider's position changes
+        Console.WriteLine("Rider updates at t = 3, 11, 12, 25 s; the customer watches for 30 s");
+
+        IUpdateStrategy[] strategies = [new ShortPolling(5), new LongPolling(10), new ServerPush()];
+        foreach (var s in strategies)
+        {
+            var r = s.Watch(riderUpdates, 30);
+            string delay = r.AverageDelaySeconds.ToString("0.00", CultureInfo.InvariantCulture);
+            Console.WriteLine($"{r.Name,-30} requests: {r.Requests}, empty answers: {r.EmptyAnswers}, average delay: {delay} s");
+        }
+    }
+}
 ```
 
 ```java
-// Spring: a minimal Server-Sent Events endpoint
-@GetMapping(path = "/orders/{id}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-public SseEmitter track(@PathVariable String id) {
-    SseEmitter emitter = new SseEmitter(0L);           // no timeout
-    trackingService.register(id, emitter);              // later: emitter.send(update)
-    return emitter;
+import java.util.Locale;
+
+// What one approach cost the client while it watched the rider
+record Report(String name, int requests, int emptyAnswers, double averageDelaySeconds) {}
+
+interface UpdateStrategy {
+    Report watch(int[] updateTimes, int durationSeconds);
+}
+
+// 1. Short polling: ask every N seconds; an update waits until the next poll
+class ShortPolling implements UpdateStrategy {
+    private final int intervalSeconds;
+    ShortPolling(int intervalSeconds) { this.intervalSeconds = intervalSeconds; }
+
+    public Report watch(int[] updates, int duration) {
+        int requests = 0, empty = 0, delivered = 0, totalDelay = 0, next = 0;
+        for (int t = 0; t <= duration; t += intervalSeconds) {
+            requests++;
+            int got = 0;
+            while (next < updates.length && updates[next] <= t) { totalDelay += t - updates[next]; next++; got++; }
+            if (got == 0) empty++;
+            delivered += got;
+        }
+        return new Report("Short polling (every " + intervalSeconds + " s)", requests, empty, (double) totalDelay / delivered);
+    }
+}
+
+// 2. Long polling: the server holds each request open until there is news or the timeout passes
+class LongPolling implements UpdateStrategy {
+    private final int timeoutSeconds;
+    LongPolling(int timeoutSeconds) { this.timeoutSeconds = timeoutSeconds; }
+
+    public Report watch(int[] updates, int duration) {
+        int requests = 0, empty = 0, t = 0, next = 0;
+        while (t < duration) {
+            requests++;
+            if (next < updates.length && updates[next] - t <= timeoutSeconds) { t = updates[next]; next++; }  // answered the moment news arrives
+            else if (t + timeoutSeconds <= duration) { t += timeoutSeconds; empty++; }                          // timed out: ask again
+            else break;                                                                                         // still open when we stop watching
+        }
+        return new Report("Long polling (" + timeoutSeconds + " s timeout)", requests, empty, 0);
+    }
+}
+
+// 3. Server push (SSE or WebSocket): one open connection; the server sends each update as it happens
+class ServerPush implements UpdateStrategy {
+    public Report watch(int[] updates, int duration) { return new Report("Server push (SSE / WebSocket)", 1, 0, 0); }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        int[] riderUpdates = {3, 11, 12, 25};                    // seconds at which the rider's position changes
+        System.out.println("Rider updates at t = 3, 11, 12, 25 s; the customer watches for 30 s");
+
+        UpdateStrategy[] strategies = { new ShortPolling(5), new LongPolling(10), new ServerPush() };
+        for (UpdateStrategy s : strategies) {
+            Report r = s.watch(riderUpdates, 30);
+            System.out.println(String.format(Locale.ROOT, "%-30s requests: %d, empty answers: %d, average delay: %.2f s",
+                r.name(), r.requests(), r.emptyAnswers(), r.averageDelaySeconds()));
+        }
+    }
 }
 ```
 
-```python
-# FastAPI: Server-Sent Events with a generator
-from fastapi.responses import StreamingResponse
-import asyncio, json
+```cpp
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
+using namespace std;
 
-@app.get("/orders/{order_id}/events")
-async def track(order_id: str):
-    async def stream():
-        while True:
-            update = await get_rider_update(order_id)     # waits for the next GPS update
-            yield f"data: {json.dumps(update)}\n\n"       # SSE format
-    return StreamingResponse(stream(), media_type="text/event-stream")
+// What one approach cost the client while it watched the rider
+struct Report { string name; int requests; int emptyAnswers; double averageDelaySeconds; };
+
+class UpdateStrategy {
+public:
+    virtual ~UpdateStrategy() = default;
+    virtual Report watch(const vector<int>& updateTimes, int durationSeconds) const = 0;
+};
+
+// 1. Short polling: ask every N seconds; an update waits until the next poll
+class ShortPolling : public UpdateStrategy {
+    int intervalSeconds;
+public:
+    explicit ShortPolling(int interval) : intervalSeconds(interval) {}
+    Report watch(const vector<int>& updates, int duration) const override {
+        int requests = 0, empty = 0, delivered = 0, totalDelay = 0;
+        size_t next = 0;
+        for (int t = 0; t <= duration; t += intervalSeconds) {
+            requests++;
+            int got = 0;
+            while (next < updates.size() && updates[next] <= t) { totalDelay += t - updates[next]; next++; got++; }
+            if (got == 0) empty++;
+            delivered += got;
+        }
+        return {"Short polling (every " + to_string(intervalSeconds) + " s)", requests, empty, (double)totalDelay / delivered};
+    }
+};
+
+// 2. Long polling: the server holds each request open until there is news or the timeout passes
+class LongPolling : public UpdateStrategy {
+    int timeoutSeconds;
+public:
+    explicit LongPolling(int timeout) : timeoutSeconds(timeout) {}
+    Report watch(const vector<int>& updates, int duration) const override {
+        int requests = 0, empty = 0, t = 0;
+        size_t next = 0;
+        while (t < duration) {
+            requests++;
+            if (next < updates.size() && updates[next] - t <= timeoutSeconds) { t = updates[next]; next++; }  // answered the moment news arrives
+            else if (t + timeoutSeconds <= duration) { t += timeoutSeconds; empty++; }                         // timed out: ask again
+            else break;                                                                                        // still open when we stop watching
+        }
+        return {"Long polling (" + to_string(timeoutSeconds) + " s timeout)", requests, empty, 0};
+    }
+};
+
+// 3. Server push (SSE or WebSocket): one open connection; the server sends each update as it happens
+class ServerPush : public UpdateStrategy {
+public:
+    Report watch(const vector<int>&, int) const override { return {"Server push (SSE / WebSocket)", 1, 0, 0}; }
+};
+
+int main() {
+    vector<int> riderUpdates{3, 11, 12, 25};                     // seconds at which the rider's position changes
+    printf("Rider updates at t = 3, 11, 12, 25 s; the customer watches for 30 s\n");
+
+    vector<unique_ptr<UpdateStrategy>> strategies;
+    strategies.push_back(make_unique<ShortPolling>(5));
+    strategies.push_back(make_unique<LongPolling>(10));
+    strategies.push_back(make_unique<ServerPush>());
+    for (const auto& s : strategies) {
+        Report r = s->watch(riderUpdates, 30);
+        printf("%-30s requests: %d, empty answers: %d, average delay: %.2f s\n",
+               r.name.c_str(), r.requests, r.emptyAnswers, r.averageDelaySeconds);
+    }
+}
+```
+
+**Output**
+
+```text
+Rider updates at t = 3, 11, 12, 25 s; the customer watches for 30 s
+Short polling (every 5 s)      requests: 7, empty answers: 4, average delay: 2.25 s
+Long polling (10 s timeout)    requests: 6, empty answers: 1, average delay: 0.00 s
+Server push (SSE / WebSocket)  requests: 1, empty answers: 0, average delay: 0.00 s
 ```
 
 > **Watch out:** WebSockets and SSE keep a connection open per user. 1 million live users = 1 million open connections, so servers must be sized for that, and with several servers a message must reach whichever server holds the user's connection (SignalR uses a Redis backplane or Azure SignalR Service for this).

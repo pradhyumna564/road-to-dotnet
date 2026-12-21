@@ -73,53 +73,9 @@ Almost every real system uses **at-least-once**, so **your consumers must handle
 2. **Remember processed message ids:** store each message id in a table with a unique constraint, **in the same transaction** as the work. If the id is already there, skip.
 3. **Use business keys:** a unique constraint on `(order_id, type)` for refunds means a second refund insert simply fails.
 
-```csharp
-public class WalletCreditHandler
-{
-    private readonly AppDbContext _db;
-    public WalletCreditHandler(AppDbContext db) => _db = db;
-
-    public async Task HandleAsync(WalletCredited msg)
-    {
-        // ProcessedMessages has a UNIQUE index on MessageId
-        if (await _db.ProcessedMessages.AnyAsync(p => p.MessageId == msg.MessageId))
-            return;                                                     // duplicate → already done, skip
-
-        await using var tx = await _db.Database.BeginTransactionAsync();
-        var wallet = await _db.Wallets.SingleAsync(w => w.CustomerId == msg.CustomerId);
-        wallet.Balance += msg.Amount;                                   // the real work
-        _db.ProcessedMessages.Add(new ProcessedMessage { MessageId = msg.MessageId });   // record it in the SAME transaction
-        await _db.SaveChangesAsync();                                   // if a duplicate races us, the unique index throws
-        await tx.CommitAsync();
-    }
-}
-```
-
-```java
-@Transactional
-public void handle(WalletCredited msg) {
-    if (processedRepo.existsById(msg.messageId())) return;            // already processed
-    Wallet w = walletRepo.findByCustomerId(msg.customerId());
-    w.setBalance(w.getBalance().add(msg.amount()));
-    processedRepo.save(new ProcessedMessage(msg.messageId()));        // same transaction; unique key stops races
-}
-```
-
-```python
-def handle(msg, conn):
-    with conn:                                                         # one transaction
-        cur = conn.cursor()
-        cur.execute("SELECT 1 FROM processed_messages WHERE id = %s", (msg["id"],))
-        if cur.fetchone():
-            return                                                     # duplicate
-        cur.execute("UPDATE wallets SET balance = balance + %s WHERE customer_id = %s",
-                    (msg["amount"], msg["customer_id"]))
-        cur.execute("INSERT INTO processed_messages (id) VALUES (%s)", (msg["id"],))   # unique id
-```
-
 > **Watch out:** checking "already processed?" and then doing the work in **separate** transactions isn't enough: two copies can pass the check at the same moment. The unique constraint in the same transaction is what makes it safe.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays the message broker. It delivers one message twice (which really happens with at-least-once delivery); the handler notices and skips the duplicate, so the wallet is credited once.
 
@@ -216,40 +172,6 @@ public class Main {
 }
 ```
 
-```python
-class FakeDb:                                      # stands in for the database
-    def __init__(self):
-        self.wallets = {"C42": 0}
-        self.processed_messages = set()            # in SQL: a table with a UNIQUE MessageId
-
-class WalletCreditHandler:
-    def __init__(self, db):
-        self.db = db
-
-    def handle(self, msg):
-        if msg["id"] in self.db.processed_messages:
-            print(f"{msg['id']}: duplicate, skipped")
-            return
-        # In a real database these two writes go in ONE transaction
-        self.db.wallets[msg["customer"]] += msg["amount"]     # the real work
-        self.db.processed_messages.add(msg["id"])             # remember we did it
-        print(f"{msg['id']}: credited {msg['amount']}, balance {self.db.wallets[msg['customer']]}")
-
-
-if __name__ == "__main__":
-    db = FakeDb()
-    handler = WalletCreditHandler(db)
-    deliveries = [
-        {"id": "m1", "customer": "C42", "amount": 100},
-        {"id": "m2", "customer": "C42", "amount": 50},
-        {"id": "m1", "customer": "C42", "amount": 100},    # redelivered: the ack for m1 was lost
-        {"id": "m3", "customer": "C42", "amount": 25},
-    ]
-    for msg in deliveries:
-        handler.handle(msg)
-    print(f"Final balance: {db.wallets['C42']} (would be 275 without the check)")
-```
-
 ```cpp
 #include <iostream>
 #include <map>
@@ -342,82 +264,9 @@ Final balance: 175 (would be 275 without the check)
  3. Consumers: idempotent (the relay may publish a message twice if it crashes after publishing)
 ```
 
-```csharp
-// 1. Save the order and the outbox message together
-public async Task PlaceOrderAsync(Order order)
-{
-    _db.Orders.Add(order);
-    _db.OutboxMessages.Add(new OutboxMessage
-    {
-        Id = Guid.NewGuid(),
-        Type = "OrderPlaced",
-        Payload = JsonSerializer.Serialize(new { order.Id, order.CustomerId, order.Total }),
-        CreatedAt = DateTime.UtcNow
-    });
-    await _db.SaveChangesAsync();                  // ONE transaction: both rows or neither
-}
-
-// 2. A background service relays unsent messages to the broker
-public class OutboxRelay(IServiceScopeFactory scopes, ServiceBusSender sender) : BackgroundService
-{
-    protected override async Task ExecuteAsync(CancellationToken ct)
-    {
-        while (!ct.IsCancellationRequested)
-        {
-            using var scope = scopes.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-            var pending = await db.OutboxMessages.Where(m => m.SentAt == null)
-                                  .OrderBy(m => m.CreatedAt).Take(50).ToListAsync(ct);
-            foreach (var m in pending)
-            {
-                await sender.SendMessageAsync(new ServiceBusMessage(m.Payload) { MessageId = m.Id.ToString(), Subject = m.Type }, ct);
-                m.SentAt = DateTime.UtcNow;
-            }
-            await db.SaveChangesAsync(ct);
-            await Task.Delay(TimeSpan.FromSeconds(1), ct);
-        }
-    }
-}
-```
-
-```java
-@Transactional                                       // one transaction for both inserts
-public void placeOrder(Order order) {
-    orderRepo.save(order);
-    outboxRepo.save(new OutboxMessage(UUID.randomUUID(), "OrderPlaced", toJson(order)));
-}
-
-@Scheduled(fixedDelay = 1000)                        // relay
-public void relay() {
-    for (OutboxMessage m : outboxRepo.findTop50BySentAtIsNullOrderByCreatedAt()) {
-        broker.publish(m.getType(), m.getPayload(), m.getId());
-        m.setSentAt(Instant.now());
-        outboxRepo.save(m);
-    }
-}
-```
-
-```python
-def place_order(conn, order):
-    with conn:                                        # one transaction
-        cur = conn.cursor()
-        cur.execute("INSERT INTO orders (id, customer_id, total) VALUES (%s, %s, %s)",
-                    (order["id"], order["customer_id"], order["total"]))
-        cur.execute("INSERT INTO outbox (id, type, payload) VALUES (%s, %s, %s)",
-                    (str(uuid.uuid4()), "OrderPlaced", json.dumps(order)))
-
-def relay_once(conn, broker):
-    with conn:
-        cur = conn.cursor()
-        cur.execute("SELECT id, type, payload FROM outbox WHERE sent_at IS NULL ORDER BY created_at LIMIT 50")
-        for mid, mtype, payload in cur.fetchall():
-            broker.publish(mtype, payload, message_id=mid)
-            cur.execute("UPDATE outbox SET sent_at = now() WHERE id = %s", (mid,))
-```
-
 The **inbox pattern** is the mirror image on the consumer side: store incoming message ids in an `Inbox` table (exactly the idempotency table above).
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` plays the API saving orders and the background relay that publishes them. One save fails half-way (nothing is stored, so no stray event), and the broker is down once (the message waits in the outbox and goes out on the next run).
 
@@ -576,69 +425,6 @@ public class Main {
         System.out.println("Orders in DB: " + String.join(", ", db.orders) + " | unsent outbox rows: " + unsent);
     }
 }
-```
-
-```python
-class FakeDb:                                      # a tiny "database" with all-or-nothing commits
-    def __init__(self):
-        self.orders, self.outbox = [], []
-
-    def save_in_transaction(self, order_id, msg, crash_before_commit):
-        pending_orders, pending_outbox = [order_id], [msg]    # changes are staged first...
-        if crash_before_commit:
-            raise RuntimeError("connection lost")
-        self.orders += pending_orders                         # ...and applied together on commit
-        self.outbox += pending_outbox
-
-class FakeBroker:
-    def __init__(self):
-        self.failures_left = 0
-    def publish(self, m):
-        if self.failures_left > 0:
-            self.failures_left -= 1
-            raise RuntimeError("broker unavailable")
-        print(f"  published {m['type']} {m['payload']}")
-
-class OrderService:
-    def __init__(self, db):
-        self.db = db
-    def place_order(self, order_id, crash=False):
-        try:
-            msg = {"id": f"msg-{order_id}", "type": "OrderPlaced", "payload": order_id, "sent": False}
-            self.db.save_in_transaction(order_id, msg, crash)
-            print(f"PlaceOrder {order_id}: saved order + outbox row")
-        except RuntimeError as ex:
-            print(f"PlaceOrder {order_id}: failed ({ex}), nothing saved")
-
-class OutboxRelay:                                 # in a real app: a loop in a background worker
-    def __init__(self, db, broker):
-        self.db, self.broker = db, broker
-    def run_once(self, run):
-        print(f"Relay run {run}:")
-        for m in self.db.outbox:
-            if m["sent"]:
-                continue
-            try:
-                self.broker.publish(m)
-                m["sent"] = True
-            except RuntimeError as ex:
-                print(f"  {m['id']} not sent ({ex}), will retry")
-                break
-
-
-if __name__ == "__main__":
-    db, broker = FakeDb(), FakeBroker()
-    orders, relay = OrderService(db), OutboxRelay(db, broker)
-
-    orders.place_order("1001")
-    orders.place_order("1002", crash=True)
-    relay.run_once(1)
-    orders.place_order("1003")
-    broker.failures_left = 1
-    relay.run_once(2)
-    relay.run_once(3)
-    unsent = sum(1 for m in db.outbox if not m["sent"])
-    print(f"Orders in DB: {', '.join(db.orders)} | unsent outbox rows: {unsent}")
 ```
 
 ```cpp

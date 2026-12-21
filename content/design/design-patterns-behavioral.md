@@ -34,52 +34,9 @@ else fee = 30 + 8 * km;
 
 **The fix:** one interface, one class per pricing rule; checkout just uses whichever it's given.
 
-```csharp
-public interface IDeliveryFeeStrategy { decimal Calculate(double distanceKm); }
-
-public class StandardFee : IDeliveryFeeStrategy { public decimal Calculate(double km) => 30 + 8 * (decimal)km; }
-public class SurgeFee    : IDeliveryFeeStrategy { public decimal Calculate(double km) => (30 + 8 * (decimal)km) * 1.5m; }
-public class PremiumFee  : IDeliveryFeeStrategy { public decimal Calculate(double km) => 0; }
-
-public class CheckoutService
-{
-    public decimal Total(decimal itemsTotal, double km, IDeliveryFeeStrategy feeStrategy)
-        => itemsTotal + feeStrategy.Calculate(km);           // doesn't know WHICH rule it is
-}
-
-// choosing the strategy happens in ONE place:
-IDeliveryFeeStrategy strategy = user.IsPremium ? new PremiumFee()
-                              : weather.IsRaining ? new SurgeFee()
-                              : new StandardFee();
-var total = new CheckoutService().Total(450, 4.0, strategy);   // 450 + 62 = 512 with StandardFee
-```
-
-```java
-public interface DeliveryFeeStrategy { double calculate(double km); }
-
-class StandardFee implements DeliveryFeeStrategy { public double calculate(double km) { return 30 + 8 * km; } }
-class PremiumFee  implements DeliveryFeeStrategy { public double calculate(double km) { return 0; } }
-
-// In Java (and C#), a lambda can be a strategy too:
-DeliveryFeeStrategy festival = km -> 20 + 5 * km;
-```
-
-```python
-# In Python, a strategy is often just a function:
-def standard_fee(km): return 30 + 8 * km
-def surge_fee(km):    return (30 + 8 * km) * 1.5
-def premium_fee(km):  return 0
-
-def total(items_total, km, fee_strategy):
-    return items_total + fee_strategy(km)
-
-strategy = premium_fee if user.is_premium else surge_fee if raining else standard_fee
-print(total(450, 4.0, strategy))
-```
-
 New "festival pricing"? Add one class. Checkout is never touched.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -154,38 +111,6 @@ public class Main {
 }
 ```
 
-```python
-class StandardFee:
-    def calculate(self, km): return 30 + 8 * km
-
-class SurgeFee:
-    def calculate(self, km): return (30 + 8 * km) * 1.5
-
-class PremiumFee:
-    def calculate(self, km): return 0
-
-
-class CheckoutService:
-    def total(self, items_total, km, fee_strategy):
-        return items_total + fee_strategy.calculate(km)    # doesn't know WHICH rule it is
-
-
-def pick_strategy(is_premium, is_raining):              # the ONE place that picks a strategy
-    if is_premium:
-        return PremiumFee()
-    return SurgeFee() if is_raining else StandardFee()
-
-
-if __name__ == "__main__":
-    checkout = CheckoutService()
-    cases = [("Normal customer, clear sky", False, False),
-             ("Normal customer, raining", False, True),
-             ("Premium customer", True, True)]
-    for label, premium, raining in cases:
-        total = checkout.total(450, 4.0, pick_strategy(premium, raining))
-        print(f"{label}: {total:.2f}")
-```
-
 ```cpp
 #include <cstdio>
 #include <memory>
@@ -256,74 +181,11 @@ Premium customer: 450.00
 
 **The fix:** `OrderService` raises an event; anyone interested subscribes.
 
-```csharp
-public class OrderStatusChangedEventArgs : EventArgs
-{
-    public string OrderId { get; init; } = "";
-    public string NewStatus { get; init; } = "";
-}
-
-public class OrderService                                        // the subject
-{
-    public event EventHandler<OrderStatusChangedEventArgs>? StatusChanged;
-
-    public void UpdateStatus(string orderId, string newStatus)
-    {
-        // ... save to database ...
-        StatusChanged?.Invoke(this, new OrderStatusChangedEventArgs { OrderId = orderId, NewStatus = newStatus });
-    }
-}
-
-// observers — each one has a single job, and OrderService knows none of them
-var orders = new OrderService();
-orders.StatusChanged += (s, e) => Console.WriteLine($"Push to customer: order {e.OrderId} is {e.NewStatus}");
-orders.StatusChanged += (s, e) => Console.WriteLine($"Restaurant dashboard updated: {e.OrderId}");
-orders.StatusChanged += (s, e) => Console.WriteLine($"Analytics: {e.NewStatus}");
-
-orders.UpdateStatus("A-1001", "Out for delivery");              // all three run
-```
-
-```java
-public interface OrderListener { void onStatusChanged(String orderId, String newStatus); }
-
-public class OrderService {
-    private final List<OrderListener> listeners = new ArrayList<>();
-    public void subscribe(OrderListener l)   { listeners.add(l); }
-    public void unsubscribe(OrderListener l) { listeners.remove(l); }
-
-    public void updateStatus(String orderId, String newStatus) {
-        // ... save ...
-        for (OrderListener l : listeners) l.onStatusChanged(orderId, newStatus);
-    }
-}
-
-// orders.subscribe((id, status) -> System.out.println("Push: " + id + " is " + status));
-```
-
-```python
-class OrderService:
-    def __init__(self):
-        self._listeners = []
-
-    def subscribe(self, fn):
-        self._listeners.append(fn)
-
-    def update_status(self, order_id, new_status):
-        # ... save ...
-        for fn in self._listeners:
-            fn(order_id, new_status)
-
-orders = OrderService()
-orders.subscribe(lambda oid, st: print(f"Push: {oid} is {st}"))
-orders.subscribe(lambda oid, st: print(f"Analytics: {st}"))
-orders.update_status("A-1001", "Out for delivery")
-```
-
 **From one app to many services.** Inside one app, C# events (or MediatR notifications) are Observer. Across microservices, the same idea becomes **publish/subscribe messaging**: the Order service publishes an `OrderStatusChanged` message to a broker (RabbitMQ, Azure Service Bus, Kafka), and the Notification, Analytics and Restaurant services each subscribe.
 
 > **Watch out:** in C#, a subscriber that never unsubscribes (`-=`) is kept alive by the subject's event, a classic **memory leak** in long-lived objects (desktop apps, singletons).
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -403,36 +265,6 @@ public class Main {
 }
 ```
 
-```python
-class OrderService:                                # the subject
-    def __init__(self):
-        self._listeners = []
-    def subscribe(self, fn):
-        self._listeners.append(fn)
-    def unsubscribe(self, fn):
-        self._listeners.remove(fn)
-    def update_status(self, order_id, new_status):
-        # ... save to database ...
-        for fn in self._listeners:
-            fn(order_id, new_status)
-
-
-if __name__ == "__main__":
-    orders = OrderService()
-
-    # observers: each has one job, and OrderService knows none of them
-    def analytics(order_id, status): print(f"Analytics: {status}")
-    orders.subscribe(lambda oid, status: print(f"Push to customer: order {oid} is {status}"))
-    orders.subscribe(lambda oid, status: print(f"Restaurant dashboard updated: {oid}"))
-    orders.subscribe(analytics)
-
-    orders.update_status("A-1001", "Out for delivery")   # all three run
-
-    orders.unsubscribe(analytics)                         # an observer can leave at any time
-    print("-- analytics unsubscribed --")
-    orders.update_status("A-1001", "Delivered")
-```
-
 ```cpp
 #include <functional>
 #include <iostream>
@@ -498,69 +330,9 @@ Restaurant dashboard updated: A-1001
 
 **The fix:** each action is a command object with `Execute()` and `Undo()`; a history stack remembers them.
 
-```csharp
-public interface ICommand { void Execute(); void Undo(); }
-
-public class Cart { public List<string> Items { get; } = new(); }
-
-public class AddItemCommand : ICommand
-{
-    private readonly Cart _cart; private readonly string _item;
-    public AddItemCommand(Cart cart, string item) => (_cart, _item) = (cart, item);
-    public void Execute() => _cart.Items.Add(_item);
-    public void Undo()    => _cart.Items.Remove(_item);
-}
-
-public class RemoveItemCommand : ICommand
-{
-    private readonly Cart _cart; private readonly string _item;
-    public RemoveItemCommand(Cart cart, string item) => (_cart, _item) = (cart, item);
-    public void Execute() => _cart.Items.Remove(_item);
-    public void Undo()    => _cart.Items.Add(_item);
-}
-
-public class CartHistory                                   // the "invoker": runs commands and remembers them
-{
-    private readonly Stack<ICommand> _done = new();
-    public void Run(ICommand cmd) { cmd.Execute(); _done.Push(cmd); }
-    public void UndoLast() { if (_done.Count > 0) _done.Pop().Undo(); }
-}
-
-var cart = new Cart(); var history = new CartHistory();
-history.Run(new AddItemCommand(cart, "Biryani"));
-history.Run(new AddItemCommand(cart, "Raita"));
-history.Run(new RemoveItemCommand(cart, "Biryani"));      // oops
-history.UndoLast();                                         // Biryani is back: [Raita, Biryani]
-```
-
-```java
-interface Command { void execute(); void undo(); }
-
-class AddItemCommand implements Command {
-    private final List<String> cart; private final String item;
-    AddItemCommand(List<String> cart, String item) { this.cart = cart; this.item = item; }
-    public void execute() { cart.add(item); }
-    public void undo()    { cart.remove(item); }
-}
-
-// Deque<Command> history = new ArrayDeque<>();  run: cmd.execute(); history.push(cmd);  undo: history.pop().undo();
-```
-
-```python
-class AddItem:
-    def __init__(self, cart, item): self.cart, self.item = cart, item
-    def execute(self): self.cart.append(self.item)
-    def undo(self):    self.cart.remove(self.item)
-
-cart, history = [], []
-for cmd in (AddItem(cart, "Biryani"), AddItem(cart, "Raita")):
-    cmd.execute(); history.append(cmd)
-history.pop().undo()        # removes Raita
-```
-
 **Beyond undo:** because a command is just data plus an `Execute`, you can **queue** it (background jobs), **log** it (audit trail), **retry** it after a failure, or send it to another service. In CQRS-style .NET apps, every write operation is a command object (`PlaceOrderCommand`) handled by one handler.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -676,47 +448,6 @@ public class Main {
 }
 ```
 
-```python
-class AddItemCommand:
-    def __init__(self, cart, item):
-        self.cart, self.item = cart, item
-    def execute(self): self.cart.append(self.item)
-    def undo(self):    self.cart.remove(self.item)
-
-class RemoveItemCommand:
-    def __init__(self, cart, item):
-        self.cart, self.item = cart, item
-    def execute(self): self.cart.remove(self.item)
-    def undo(self):    self.cart.append(self.item)
-
-class CartHistory:                                 # the "invoker": runs commands and remembers them
-    def __init__(self):
-        self._done = []
-    def run(self, cmd):
-        cmd.execute()
-        self._done.append(cmd)
-    def undo_last(self):
-        if self._done:
-            self._done.pop().undo()
-
-
-if __name__ == "__main__":
-    # this block plays the app's buttons: each tap becomes a command object
-    cart, history = [], CartHistory()
-
-    history.run(AddItemCommand(cart, "Biryani"))
-    history.run(AddItemCommand(cart, "Raita"))
-    print(f"Cart: {', '.join(cart)}")
-
-    history.run(RemoveItemCommand(cart, "Biryani"))   # oops
-    print(f"Cart: {', '.join(cart)}")
-
-    history.undo_last()                               # Biryani is back
-    print(f"Undo -> {', '.join(cart)}")
-    history.undo_last()                               # undoes "add Raita"
-    print(f"Undo -> {', '.join(cart)}")
-```
-
 ```cpp
 #include <algorithm>
 #include <iostream>
@@ -809,61 +540,11 @@ Undo -> Biryani
 
 **The fix:** each participant knows only the chat room (the mediator).
 
-```csharp
-public interface IOrderChat { void Send(string from, string message); void Join(Participant p); }
-
-public class Participant
-{
-    public string Name { get; }
-    private readonly IOrderChat _chat;
-    public Participant(string name, IOrderChat chat) { Name = name; _chat = chat; chat.Join(this); }
-    public void Say(string msg) => _chat.Send(Name, msg);                // talks only to the mediator
-    public void Receive(string from, string msg) => Console.WriteLine($"[{Name}] {from}: {msg}");
-}
-
-public class OrderChatRoom : IOrderChat                                  // the mediator
-{
-    private readonly List<Participant> _people = new();
-    public void Join(Participant p) => _people.Add(p);
-    public void Send(string from, string message)
-    {
-        foreach (var p in _people)
-            if (p.Name != from) p.Receive(from, message);                // the room decides who gets it
-    }
-}
-
-var room = new OrderChatRoom();
-var customer = new Participant("Customer", room);
-var rider    = new Participant("Rider", room);
-var kitchen  = new Participant("Restaurant", room);
-rider.Say("I'm at the gate.");                                           // customer and restaurant receive it
-```
-
-```java
-class OrderChatRoom {
-    private final List<Participant> people = new ArrayList<>();
-    void join(Participant p) { people.add(p); }
-    void send(String from, String msg) {
-        for (Participant p : people) if (!p.name().equals(from)) p.receive(from, msg);
-    }
-}
-```
-
-```python
-class OrderChatRoom:
-    def __init__(self): self.people = []
-    def join(self, p): self.people.append(p)
-    def send(self, sender, msg):
-        for p in self.people:
-            if p.name != sender:
-                p.receive(sender, msg)
-```
-
 **Mediator vs Observer:** Observer is one-to-many broadcast ("I changed, whoever cares, react"). Mediator is many-to-many coordination through a central object that contains the **rules** of who talks to whom.
 
 **The MediatR library.** In .NET, "MediatR" is a popular library named after this pattern. Controllers send a request object (`_mediator.Send(new PlaceOrderCommand(...))`) without knowing which class handles it, and the mediator finds the handler. It keeps controllers thin and handlers independent.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -944,38 +625,6 @@ public class Main {
 }
 ```
 
-```python
-class OrderChatRoom:                               # the mediator
-    def __init__(self):
-        self._people = []
-    def join(self, participant):
-        self._people.append(participant)
-    def send(self, sender, message):
-        for p in self._people:
-            if p.name != sender:                   # the room decides who gets it
-                p.receive(sender, message)
-
-
-class Participant:
-    def __init__(self, name, chat):
-        self.name, self._chat = name, chat
-        chat.join(self)
-    def say(self, message):
-        self._chat.send(self.name, message)        # talks only to the mediator
-    def receive(self, sender, message):
-        print(f"[{self.name}] {sender}: {message}")
-
-
-if __name__ == "__main__":
-    room = OrderChatRoom()
-    customer = Participant("Customer", room)
-    rider = Participant("Rider", room)
-    kitchen = Participant("Restaurant", room)
-
-    rider.say("I'm at the gate.")
-    customer.say("Coming down in 2 minutes.")
-```
-
 ```cpp
 #include <iostream>
 #include <string>
@@ -1044,67 +693,6 @@ int main() {
 
 **The fix:** each check is a handler that knows only "the next one".
 
-```csharp
-public record OrderRequest(List<string> Items, double DistanceKm, string? Coupon);
-
-public abstract class OrderCheck
-{
-    private OrderCheck? _next;
-    public OrderCheck SetNext(OrderCheck next) { _next = next; return next; }   // returns next, for chaining
-
-    public string? Check(OrderRequest req)
-    {
-        var error = Validate(req);
-        if (error != null) return error;                 // handled → stop the chain
-        return _next?.Check(req);                        // passed → hand to the next handler
-    }
-    protected abstract string? Validate(OrderRequest req);
-}
-
-public class NotEmptyCheck : OrderCheck
-{ protected override string? Validate(OrderRequest r) => r.Items.Count == 0 ? "Cart is empty." : null; }
-
-public class DeliveryZoneCheck : OrderCheck
-{ protected override string? Validate(OrderRequest r) => r.DistanceKm > 8 ? "Outside delivery zone." : null; }
-
-public class CouponCheck : OrderCheck
-{ protected override string? Validate(OrderRequest r) => r.Coupon is "EXPIRED10" ? "Coupon has expired." : null; }
-
-var chain = new NotEmptyCheck();
-chain.SetNext(new DeliveryZoneCheck()).SetNext(new CouponCheck());
-
-Console.WriteLine(chain.Check(new OrderRequest(new() { "Dosa" }, 12, null)) ?? "OK");   // Outside delivery zone.
-Console.WriteLine(chain.Check(new OrderRequest(new() { "Dosa" }, 3, "WELCOME")) ?? "OK"); // OK
-```
-
-```java
-abstract class OrderCheck {
-    private OrderCheck next;
-    OrderCheck setNext(OrderCheck next) { this.next = next; return next; }
-    String check(OrderRequest req) {
-        String error = validate(req);
-        if (error != null) return error;
-        return next == null ? null : next.check(req);
-    }
-    protected abstract String validate(OrderRequest req);
-}
-```
-
-```python
-def not_empty(req):     return "Cart is empty." if not req["items"] else None
-def in_zone(req):       return "Outside delivery zone." if req["km"] > 8 else None
-def valid_coupon(req):  return "Coupon has expired." if req.get("coupon") == "EXPIRED10" else None
-
-CHAIN = [not_empty, in_zone, valid_coupon]          # order = priority
-
-def check(req):
-    for handler in CHAIN:
-        error = handler(req)
-        if error:
-            return error                            # stop at the first handler that rejects
-    return None
-```
-
 **ASP.NET Core middleware is this pattern.** Every request passes through a chain: exception handler → HTTPS redirect → static files → routing → authentication → authorization → your endpoint. Each middleware can handle the request itself (e.g. return 401) and stop, or call `await next(context)` to pass it on.
 
 ```csharp
@@ -1119,7 +707,7 @@ app.Use(async (context, next) =>
 });
 ```
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -1220,45 +808,6 @@ public class Main {
 }
 ```
 
-```python
-class OrderCheck:
-    def __init__(self):
-        self._next = None
-    def set_next(self, nxt):
-        self._next = nxt
-        return nxt                                 # returns next, for chaining
-    def check(self, req):
-        error = self.validate(req)
-        if error:
-            return error                           # handled -> stop the chain
-        return self._next.check(req) if self._next else None
-    def validate(self, req):
-        raise NotImplementedError
-
-class NotEmptyCheck(OrderCheck):
-    def validate(self, r): return "Cart is empty." if not r["items"] else None
-
-class DeliveryZoneCheck(OrderCheck):
-    def validate(self, r): return "Outside delivery zone." if r["distance_km"] > 8 else None
-
-class CouponCheck(OrderCheck):
-    def validate(self, r): return "Coupon has expired." if r["coupon"] == "EXPIRED10" else None
-
-
-if __name__ == "__main__":
-    chain = NotEmptyCheck()
-    chain.set_next(DeliveryZoneCheck()).set_next(CouponCheck())
-
-    requests = [
-        {"items": [], "distance_km": 3, "coupon": None},
-        {"items": ["Dosa"], "distance_km": 12, "coupon": None},
-        {"items": ["Dosa"], "distance_km": 3, "coupon": "EXPIRED10"},
-        {"items": ["Dosa"], "distance_km": 3, "coupon": "WELCOME"},
-    ]
-    for i, req in enumerate(requests, start=1):
-        print(f"Order {i}: {chain.check(req) or 'OK'}")
-```
-
 ```cpp
 #include <iostream>
 #include <memory>
@@ -1344,106 +893,11 @@ switch (order.Status)
 
 **The fix:** one class per state; each knows its own rules and what comes next.
 
-```csharp
-public class Order
-{
-    public IOrderState State { get; set; } = new PlacedState();
-    public string Status => State.Name;
-    public void Advance() => State.Advance(this);
-    public void Cancel()  => State.Cancel(this);
-}
-
-public interface IOrderState
-{
-    string Name { get; }
-    void Advance(Order order);
-    void Cancel(Order order);
-}
-
-public class PlacedState : IOrderState
-{
-    public string Name => "Placed";
-    public void Advance(Order o) => o.State = new PreparingState();
-    public void Cancel(Order o)  => o.State = new CancelledState();               // free cancellation
-}
-
-public class PreparingState : IOrderState
-{
-    public string Name => "Preparing";
-    public void Advance(Order o) => o.State = new OutForDeliveryState();
-    public void Cancel(Order o)
-    {
-        Console.WriteLine("Cancellation fee of ₹50 charged.");
-        o.State = new CancelledState();
-    }
-}
-
-public class OutForDeliveryState : IOrderState
-{
-    public string Name => "OutForDelivery";
-    public void Advance(Order o) => o.State = new DeliveredState();
-    public void Cancel(Order o)  => throw new InvalidOperationException("Too late to cancel — the rider is on the way.");
-}
-
-public class DeliveredState : IOrderState
-{
-    public string Name => "Delivered";
-    public void Advance(Order o) => throw new InvalidOperationException("Order is already delivered.");
-    public void Cancel(Order o)  => throw new InvalidOperationException("Order is already delivered.");
-}
-
-public class CancelledState : IOrderState
-{
-    public string Name => "Cancelled";
-    public void Advance(Order o) => throw new InvalidOperationException("Order was cancelled.");
-    public void Cancel(Order o)  { }                                               // already cancelled: nothing to do
-}
-
-var order = new Order();
-order.Advance();          // Preparing
-order.Cancel();           // fee charged → Cancelled
-```
-
-```java
-interface OrderState { String name(); void advance(Order o); void cancel(Order o); }
-
-class PlacedState implements OrderState {
-    public String name() { return "Placed"; }
-    public void advance(Order o) { o.setState(new PreparingState()); }
-    public void cancel(Order o)  { o.setState(new CancelledState()); }
-}
-
-class OutForDeliveryState implements OrderState {
-    public String name() { return "OutForDelivery"; }
-    public void advance(Order o) { o.setState(new DeliveredState()); }
-    public void cancel(Order o)  { throw new IllegalStateException("Too late to cancel."); }
-}
-```
-
-```python
-# A lightweight Python version: a table of allowed transitions
-TRANSITIONS = {
-    "Placed":         {"advance": "Preparing",      "cancel": "Cancelled"},
-    "Preparing":      {"advance": "OutForDelivery", "cancel": "Cancelled"},
-    "OutForDelivery": {"advance": "Delivered"},
-    "Delivered":      {},
-    "Cancelled":      {},
-}
-
-class Order:
-    def __init__(self): self.status = "Placed"
-    def do(self, action):
-        nxt = TRANSITIONS[self.status].get(action)
-        if nxt is None:
-            raise ValueError(f"Can't {action} when {self.status}")
-        self.status = nxt
-```
-
 The transition table in the Python version is a **state machine** in data form. For simple flows, a table like this (or an enum + a dictionary in C#) is often enough. Use full State classes when each state has real behaviour (fees, notifications, rules).
 
 **State vs Strategy:** the code looks similar (an interface + several classes). With **Strategy**, the *caller* picks the algorithm and it usually doesn't change itself. With **State**, the *object* changes its own state as things happen, and the states know about each other.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -1593,63 +1047,6 @@ public class Main {
 }
 ```
 
-```python
-class PlacedState:
-    name = "Placed"
-    def advance(self, order): order.state = PreparingState()
-    def cancel(self, order):  order.state = CancelledState()          # free cancellation
-
-class PreparingState:
-    name = "Preparing"
-    def advance(self, order): order.state = OutForDeliveryState()
-    def cancel(self, order):
-        print("Cancellation fee of 50 charged.")
-        order.state = CancelledState()
-
-class OutForDeliveryState:
-    name = "OutForDelivery"
-    def advance(self, order): order.state = DeliveredState()
-    def cancel(self, order):  raise RuntimeError("Too late to cancel - the rider is on the way.")
-
-class DeliveredState:
-    name = "Delivered"
-    def advance(self, order): raise RuntimeError("Order is already delivered.")
-    def cancel(self, order):  raise RuntimeError("Order is already delivered.")
-
-class CancelledState:
-    name = "Cancelled"
-    def advance(self, order): raise RuntimeError("Order was cancelled.")
-    def cancel(self, order):  pass
-
-
-class Order:
-    def __init__(self):
-        self.state = PlacedState()
-    @property
-    def status(self): return self.state.name
-    def advance(self): self.state.advance(self)      # the order just forwards to its current state
-    def cancel(self):  self.state.cancel(self)
-
-
-if __name__ == "__main__":
-    first = Order()
-    print(f"Order 1: {first.status}")
-    first.advance()
-    print(f"Order 1: {first.status}")
-    first.cancel()                                   # fee charged
-    print(f"Order 1: {first.status}")
-
-    second = Order()
-    second.advance(); second.advance()
-    print(f"Order 2: {second.status}")
-    try:
-        second.cancel()
-    except RuntimeError as ex:
-        print(f"Error: {ex}")
-    second.advance()
-    print(f"Order 2: {second.status}")
-```
-
 ```cpp
 #include <iostream>
 #include <memory>
@@ -1763,79 +1160,9 @@ Order 2: Delivered
 
 **The fix:** the base class owns the flow; subclasses fill in only what differs.
 
-```csharp
-public abstract class PartnerOnboarding
-{
-    // the template method: the fixed order of steps (not virtual, so subclasses can't reorder it)
-    public void Onboard(string name)
-    {
-        Console.WriteLine($"Collecting details for {name}");
-        VerifyDocuments(name);                        // step that differs → subclasses decide
-        Console.WriteLine($"Account created for {name}");
-        SendWelcome(name);                            // optional step with a default
-    }
-
-    protected abstract void VerifyDocuments(string name);                    // MUST be filled in
-    protected virtual void SendWelcome(string name)                          // MAY be overridden ("hook")
-        => Console.WriteLine($"Welcome email sent to {name}");
-}
-
-public class RestaurantOnboarding : PartnerOnboarding
-{
-    protected override void VerifyDocuments(string name) => Console.WriteLine("Checking FSSAI food licence and GST");
-}
-
-public class RiderOnboarding : PartnerOnboarding
-{
-    protected override void VerifyDocuments(string name) => Console.WriteLine("Checking driving licence and vehicle RC");
-    protected override void SendWelcome(string name)      => Console.WriteLine($"Welcome SMS + training video link sent to {name}");
-}
-
-new RestaurantOnboarding().Onboard("Spice Garden");
-new RiderOnboarding().Onboard("Ravi");
-```
-
-```java
-public abstract class PartnerOnboarding {
-    public final void onboard(String name) {                 // final: the flow can't be changed
-        System.out.println("Collecting details for " + name);
-        verifyDocuments(name);
-        System.out.println("Account created for " + name);
-        sendWelcome(name);
-    }
-    protected abstract void verifyDocuments(String name);
-    protected void sendWelcome(String name) { System.out.println("Welcome email sent to " + name); }
-}
-
-class RiderOnboarding extends PartnerOnboarding {
-    protected void verifyDocuments(String name) { System.out.println("Checking driving licence and RC"); }
-}
-```
-
-```python
-from abc import ABC, abstractmethod
-
-class PartnerOnboarding(ABC):
-    def onboard(self, name):                   # the template
-        print(f"Collecting details for {name}")
-        self.verify_documents(name)
-        print(f"Account created for {name}")
-        self.send_welcome(name)
-
-    @abstractmethod
-    def verify_documents(self, name): ...
-
-    def send_welcome(self, name):              # hook with a default
-        print(f"Welcome email sent to {name}")
-
-class RiderOnboarding(PartnerOnboarding):
-    def verify_documents(self, name):
-        print("Checking driving licence and RC")
-```
-
 **Template Method vs Strategy:** Template Method uses **inheritance** — subclasses fill in steps of a fixed flow. Strategy uses **composition** — you pass in a whole interchangeable algorithm. Modern code often prefers Strategy because it's more flexible, but Template Method is very common in frameworks.
 
-### Run it: the complete program
+### The code: classes + a `Main` that calls them
 
 `Main` is the caller here: it plays the part of the rest of QuickBite. Copy the whole program into a console app or an online compiler and run it.
 
@@ -1914,37 +1241,6 @@ public class Main {
         for (int i = 0; i < flows.length; i++) flows[i].onboard(names[i]);
     }
 }
-```
-
-```python
-from abc import ABC, abstractmethod
-
-class PartnerOnboarding(ABC):
-    def onboard(self, name):                   # the template method: the fixed order of steps
-        print(f"Collecting details for {name}")
-        self.verify_documents(name)
-        print(f"Account created for {name}")
-        self.send_welcome(name)
-
-    @abstractmethod
-    def verify_documents(self, name): ...      # MUST be filled in
-
-    def send_welcome(self, name):              # MAY be overridden ("hook")
-        print(f"Welcome email sent to {name}")
-
-
-class RestaurantOnboarding(PartnerOnboarding):
-    def verify_documents(self, name): print("Checking FSSAI food licence and GST")
-
-class RiderOnboarding(PartnerOnboarding):
-    def verify_documents(self, name): print("Checking driving licence and vehicle RC")
-    def send_welcome(self, name): print(f"Welcome SMS + training video link sent to {name}")
-
-
-if __name__ == "__main__":
-    # the caller only ever calls onboard(); the subclass fills in the varying steps
-    for flow, name in [(RestaurantOnboarding(), "Spice Garden"), (RiderOnboarding(), "Ravi")]:
-        flow.onboard(name)
 ```
 
 ```cpp

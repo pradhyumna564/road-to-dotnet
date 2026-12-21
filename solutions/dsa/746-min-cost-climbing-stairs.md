@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int minCostClimbingStairs(vector<int>& cost) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -68,6 +77,20 @@ class Solution:
         for i in range(2, len(cost) + 1):
             a, b = b, min(b + cost[i - 1], a + cost[i - 2])
         return b
+```
+
+```cpp
+class Solution {
+public:
+    int minCostClimbingStairs(vector<int>& cost) {
+        int a = 0, b = 0;                          // cheapest cost to stand on step i-2 and i-1
+        for (int i = 2; i <= (int)cost.size(); i++) {
+            int c = min(b + cost[i - 1], a + cost[i - 2]);
+            a = b; b = c;
+        }
+        return b;
+    }
+};
 ```
 
 ## Explain

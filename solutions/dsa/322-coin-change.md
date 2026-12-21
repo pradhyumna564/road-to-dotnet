@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int coinChange(vector<int>& coins, int amount) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -75,6 +84,20 @@ class Solution:
                 if c <= a and dp[a - c] + 1 < dp[a]:
                     dp[a] = dp[a - c] + 1
         return -1 if dp[amount] == INF else dp[amount]
+```
+
+```cpp
+class Solution {
+public:
+    int coinChange(vector<int>& coins, int amount) {
+        vector<int> dp(amount + 1, amount + 1);    // amount+1 means "impossible"
+        dp[0] = 0;
+        for (int a = 1; a <= amount; a++)
+            for (int c : coins)
+                if (c <= a) dp[a] = min(dp[a], dp[a - c] + 1);
+        return dp[amount] > amount ? -1 : dp[amount];
+    }
+};
 ```
 
 ## Explain

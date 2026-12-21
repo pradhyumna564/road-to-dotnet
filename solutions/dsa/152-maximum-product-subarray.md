@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxProduct(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -75,6 +84,24 @@ class Solution:
             hi, lo = max(x, x * hi, x * lo), min(x, x * hi, x * lo)
             best = max(best, hi)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int maxProduct(vector<int>& nums) {
+        // double: an intermediate product can overflow even when the answer fits in int
+        double hi = nums[0], lo = nums[0], best = nums[0];
+        for (size_t i = 1; i < nums.size(); i++) {
+            double x = nums[i];
+            double newHi = max({x, x * hi, x * lo});   // a negative x swaps the roles of hi and lo
+            lo = min({x, x * hi, x * lo});
+            hi = newHi;
+            best = max(best, hi);
+        }
+        return (int)best;
+    }
+};
 ```
 
 ## Explain

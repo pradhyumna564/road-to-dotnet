@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool wordBreak(string s, vector<string>& wordDict) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -73,6 +82,22 @@ class Solution:
         for i in range(1, len(s) + 1):
             ok[i] = any(ok[j] and s[j:i] in words for j in range(i))
         return ok[len(s)]
+```
+
+```cpp
+class Solution {
+public:
+    bool wordBreak(string s, vector<string>& wordDict) {
+        unordered_set<string> words(wordDict.begin(), wordDict.end());
+        int n = s.size();
+        vector<bool> ok(n + 1, false);             // ok[i]: the first i letters can be split
+        ok[0] = true;
+        for (int i = 1; i <= n; i++)
+            for (int j = 0; j < i && !ok[i]; j++)
+                ok[i] = ok[j] && words.count(s.substr(j, i - j));
+        return ok[n];
+    }
+};
 ```
 
 ## Explain

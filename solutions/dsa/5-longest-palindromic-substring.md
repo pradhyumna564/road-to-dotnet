@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string longestPalindrome(string s) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -87,6 +96,26 @@ class Solution:
                 if len(p) > len(best):
                     best = p
         return best
+```
+
+```cpp
+class Solution {
+public:
+    string longestPalindrome(string s) {
+        start = 0; len = 0;
+        for (int i = 0; i < (int)s.size(); i++) {
+            expand(s, i, i);                       // odd length, centre i
+            expand(s, i, i + 1);                   // even length, centre between i and i+1
+        }
+        return s.substr(start, len);
+    }
+private:
+    int start = 0, len = 0;
+    void expand(const string& s, int l, int r) {
+        while (l >= 0 && r < (int)s.size() && s[l] == s[r]) { l--; r++; }
+        if (r - l - 1 > len) { len = r - l - 1; start = l + 1; }
+    }
+};
 ```
 
 ## Explain

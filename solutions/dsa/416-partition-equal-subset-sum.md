@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool canPartition(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -82,6 +91,23 @@ class Solution:
             for s in range(target, x - 1, -1):  # downwards: each number used once
                 can[s] = can[s] or can[s - x]
         return can[target]
+```
+
+```cpp
+class Solution {
+public:
+    bool canPartition(vector<int>& nums) {
+        int total = accumulate(nums.begin(), nums.end(), 0);
+        if (total % 2 == 1) return false;
+        int target = total / 2;
+        vector<bool> can(target + 1, false);       // can[s]: some subset sums to s
+        can[0] = true;
+        for (int x : nums)
+            for (int s = target; s >= x; s--)      // backwards so each number is used once
+                if (can[s - x]) can[s] = true;
+        return can[target];
+    }
+};
 ```
 
 ## Explain

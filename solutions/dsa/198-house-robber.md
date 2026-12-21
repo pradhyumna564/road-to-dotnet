@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int rob(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -67,6 +76,20 @@ class Solution:
         for x in nums:
             prev2, prev1 = prev1, max(prev1, prev2 + x)
         return prev1
+```
+
+```cpp
+class Solution {
+public:
+    int rob(vector<int>& nums) {
+        int prev2 = 0, prev1 = 0;
+        for (int x : nums) {
+            int cur = max(prev1, prev2 + x);       // skip this house, or rob it
+            prev2 = prev1; prev1 = cur;
+        }
+        return prev1;
+    }
+};
 ```
 
 ## Explain

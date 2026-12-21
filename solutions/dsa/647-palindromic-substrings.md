@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int countSubstrings(string s) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -74,6 +83,20 @@ class Solution:
                 count += 1
                 l, r = l - 1, r + 1
         return count
+```
+
+```cpp
+class Solution {
+public:
+    int countSubstrings(string s) {
+        int count = 0, n = s.size();
+        for (int center = 0; center < 2 * n - 1; center++) {   // n letters + n-1 gaps
+            int l = center / 2, r = l + center % 2;
+            while (l >= 0 && r < n && s[l] == s[r]) { count++; l--; r++; }
+        }
+        return count;
+    }
+};
 ```
 
 ## Explain

@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string largestNumber(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().largestNumber([10, 2])` => `"210"`
 - `Solution().largestNumber([3, 30, 34, 5, 9])` => `"9534330"`
@@ -131,6 +140,24 @@ class Solution:
         return '0' if best[0] == '0' else best
 ```
 
+```cpp
+class Solution {
+public:
+    string largestNumber(vector<int>& nums) {
+        vector<string> s;
+        for (int x : nums) s.push_back(to_string(x));
+        sort(s.begin(), s.end());                  // next_permutation walks every order
+        string best;
+        do {
+            string cand;
+            for (auto& part : s) cand += part;
+            if (cand > best) best = cand;
+        } while (next_permutation(s.begin(), s.end()));
+        return best[0] == '0' ? "0" : best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n! · L), where L is the total number of digits.
 - **Space:** O(n + L)
@@ -168,6 +195,21 @@ class Solution:
         s = list(map(str, nums))
         s.sort(key=functools.cmp_to_key(lambda a, b: (a + b < b + a) - (a + b > b + a)))
         return '0' if s[0] == '0' else ''.join(s)
+```
+
+```cpp
+class Solution {
+public:
+    string largestNumber(vector<int>& nums) {
+        vector<string> s;
+        for (int x : nums) s.push_back(to_string(x));
+        sort(s.begin(), s.end(), [](const string& a, const string& b) { return a + b > b + a; });
+        if (s[0] == "0") return "0";
+        string res;
+        for (auto& part : s) res += part;
+        return res;
+    }
+};
 ```
 
 ### Dry run — `[3, 30, 34, 5, 9]`

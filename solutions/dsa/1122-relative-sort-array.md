@@ -56,6 +56,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> relativeSortArray(vector<int>& arr1, vector<int>& arr2) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().relativeSortArray([2, 3, 1, 3, 2, 4, 6, 7, 9, 2, 19], [2, 1, 4, 3, 9, 6])` => `[2, 2, 2, 1, 4, 3, 3, 9, 6, 7, 19]`
 - `Solution().relativeSortArray([28, 6, 22, 8, 44, 17], [22, 28, 8, 6])` => `[22, 28, 8, 6, 17, 44]`
@@ -95,6 +104,21 @@ class Solution:
     def relativeSortArray(self, arr1: List[int], arr2: List[int]) -> List[int]:
         rank = {v: i for i, v in enumerate(arr2)}
         return sorted(arr1, key=lambda x: (rank.get(x, len(arr2)), x))
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> relativeSortArray(vector<int>& arr1, vector<int>& arr2) {
+        unordered_map<int, int> rank;
+        for (int i = 0; i < (int)arr2.size(); i++) rank[arr2[i]] = i;
+        int big = arr2.size();
+        auto key = [&](int x) { auto it = rank.find(x); return make_pair(it == rank.end() ? big : it->second, x); };
+        vector<int> res = arr1;
+        sort(res.begin(), res.end(), [&](int a, int b) { return key(a) < key(b); });
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -148,6 +172,20 @@ class Solution:
         for v in range(1001):
             res += [v] * count[v]
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> relativeSortArray(vector<int>& arr1, vector<int>& arr2) {
+        vector<int> count(1001, 0);
+        for (int x : arr1) count[x]++;
+        vector<int> res;
+        for (int v : arr2) { while (count[v]-- > 0) res.push_back(v); count[v] = 0; }
+        for (int v = 0; v <= 1000; v++) while (count[v]-- > 0) res.push_back(v);
+        return res;
+    }
+};
 ```
 
 ### Dry run — `arr1 = [5,3,5]`, `arr2 = [5]`

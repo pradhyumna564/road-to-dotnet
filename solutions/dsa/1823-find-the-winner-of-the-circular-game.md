@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findTheWinner(int n, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findTheWinner(5, 2)` => `3`
 - `Solution().findTheWinner(6, 5)` => `1`
@@ -119,6 +128,22 @@ class Solution:
         return friends[0]
 ```
 
+```cpp
+class Solution {
+public:
+    int findTheWinner(int n, int k) {
+        vector<int> friends(n);
+        iota(friends.begin(), friends.end(), 1);   // 1, 2, ..., n
+        int idx = 0;
+        while (friends.size() > 1) {
+            idx = (idx + k - 1) % friends.size();
+            friends.erase(friends.begin() + idx);
+        }
+        return friends[0];
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²) because removing from the middle of a list shifts elements.
 - **Space:** O(n)
@@ -152,6 +177,15 @@ class Solution:
         def j(m):
             return 0 if m == 1 else (j(m - 1) + k) % m
         return j(n) + 1
+```
+
+```cpp
+class Solution {
+public:
+    int findTheWinner(int n, int k) { return j(n, k) + 1; }
+private:
+    int j(int n, int k) { return n == 1 ? 0 : (j(n - 1, k) + k) % n; }   // Josephus, 0-based
+};
 ```
 
 ### Dry run — `n = 5, k = 2`

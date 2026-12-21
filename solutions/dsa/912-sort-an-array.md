@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().sortArray([5, 2, 3, 1])` => `[1, 2, 3, 5]`
 - `Solution().sortArray([5, 1, 1, 2, 0, 0])` => `[0, 0, 1, 1, 2, 5]`
@@ -108,6 +117,20 @@ class Solution:
                 j -= 1
             nums[j + 1] = x
         return nums
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) {
+        for (int i = 1; i < (int)nums.size(); i++) {
+            int x = nums[i], j = i - 1;
+            while (j >= 0 && nums[j] > x) { nums[j + 1] = nums[j]; j--; }
+            nums[j + 1] = x;
+        }
+        return nums;
+    }
+};
 ```
 
 ### Complexity
@@ -179,6 +202,27 @@ class Solution:
             quick(gt + 1, hi)
         quick(0, len(nums) - 1)
         return nums
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) { quick(nums, 0, (int)nums.size() - 1); return nums; }
+private:
+    mt19937 rng{12345};
+    void quick(vector<int>& a, int lo, int hi) {
+        if (lo >= hi) return;
+        int p = a[lo + rng() % (hi - lo + 1)];     // random pivot value
+        int lt = lo, i = lo, gt = hi;              // 3-way split: < p | == p | > p
+        while (i <= gt) {
+            if (a[i] < p) swap(a[lt++], a[i++]);
+            else if (a[i] > p) swap(a[gt--], a[i]);
+            else i++;
+        }
+        quick(a, lo, lt - 1);
+        quick(a, gt + 1, hi);
+    }
+};
 ```
 
 ### Complexity
@@ -254,6 +298,29 @@ class Solution:
             nums[lo:hi + 1] = tmp[lo:hi + 1]
         sort(0, len(nums) - 1)
         return nums
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) {
+        vector<int> tmp(nums.size());
+        sort(nums, tmp, 0, (int)nums.size() - 1);
+        return nums;
+    }
+private:
+    void sort(vector<int>& a, vector<int>& tmp, int lo, int hi) {
+        if (lo >= hi) return;
+        int mid = lo + (hi - lo) / 2;
+        sort(a, tmp, lo, mid);
+        sort(a, tmp, mid + 1, hi);
+        int i = lo, j = mid + 1, k = lo;
+        while (i <= mid && j <= hi) tmp[k++] = a[i] <= a[j] ? a[i++] : a[j++];
+        while (i <= mid) tmp[k++] = a[i++];
+        while (j <= hi) tmp[k++] = a[j++];
+        copy(tmp.begin() + lo, tmp.begin() + hi + 1, a.begin() + lo);
+    }
+};
 ```
 
 ### Dry run — `[5, 2, 3, 1]`

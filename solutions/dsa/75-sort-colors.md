@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void sortColors(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `in_place(Solution().sortColors, [2, 0, 2, 1, 1, 0])` => `[0, 0, 1, 1, 2, 2]`
 - `in_place(Solution().sortColors, [2, 0, 1])` => `[0, 1, 2]`
@@ -101,6 +110,18 @@ class Solution:
     def sortColors(self, nums: List[int]) -> None:
         c = [nums.count(v) for v in range(3)]
         nums[:] = [0] * c[0] + [1] * c[1] + [2] * c[2]
+```
+
+```cpp
+class Solution {
+public:
+    void sortColors(vector<int>& nums) {
+        int c[3] = {};
+        for (int x : nums) c[x]++;
+        int k = 0;
+        for (int v = 0; v < 3; v++) while (c[v]-- > 0) nums[k++] = v;
+    }
+};
 ```
 
 ### Complexity
@@ -152,6 +173,20 @@ class Solution:
             else:
                 nums[mid], nums[high] = nums[high], nums[mid]
                 high -= 1
+```
+
+```cpp
+class Solution {
+public:
+    void sortColors(vector<int>& nums) {
+        int low = 0, mid = 0, high = (int)nums.size() - 1;
+        while (mid <= high) {                      // Dutch national flag
+            if (nums[mid] == 0) swap(nums[low++], nums[mid++]);
+            else if (nums[mid] == 1) mid++;
+            else swap(nums[high--], nums[mid]);
+        }
+    }
+};
 ```
 
 ### Dry run — `[2,0,1]`

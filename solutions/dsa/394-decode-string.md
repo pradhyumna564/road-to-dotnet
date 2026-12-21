@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string decodeString(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().decodeString("3[a]2[bc]")` => `"aaabcbc"`
 - `Solution().decodeString("3[a2[c]]")` => `"accaccacc"`
@@ -142,6 +151,30 @@ class Solution:
         return cur
 ```
 
+```cpp
+class Solution {
+public:
+    string decodeString(string s) {
+        stack<int> counts;
+        stack<string> outer;
+        string cur;
+        int k = 0;
+        for (char c : s) {
+            if (isdigit(c)) k = k * 10 + (c - '0');
+            else if (c == '[') { counts.push(k); outer.push(cur); cur = ""; k = 0; }
+            else if (c == ']') {
+                string inner = cur;
+                cur = outer.top(); outer.pop();
+                for (int r = counts.top(); r > 0; r--) cur += inner;
+                counts.pop();
+            }
+            else cur += c;
+        }
+        return cur;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(output length)
 - **Space:** O(output length)
@@ -218,6 +251,31 @@ class Solution:
                     out.append(c)
             return ''.join(out)
         return decode()
+```
+
+```cpp
+class Solution {
+public:
+    string decodeString(string s) { i = 0; return decode(s); }
+private:
+    size_t i = 0;
+    string decode(const string& s) {
+        string out;
+        int k = 0;
+        while (i < s.size() && s[i] != ']') {
+            char c = s[i++];
+            if (isdigit(c)) k = k * 10 + (c - '0');
+            else if (c == '[') {
+                string inner = decode(s);
+                i++;                               // skip ']'
+                while (k-- > 0) out += inner;
+                k = 0;
+            }
+            else out += c;
+        }
+        return out;
+    }
+};
 ```
 
 ### Dry run — `"3[a2[c]]"`

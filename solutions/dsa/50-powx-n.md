@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    double myPow(double x, int n) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().myPow(2.0, 10)` => `1024.0`
 - `round(Solution().myPow(2.1, 3), 5)` => `9.261`
@@ -108,6 +117,19 @@ class Solution:
         for _ in range(n):
             r *= x
         return r
+```
+
+```cpp
+class Solution {
+public:
+    double myPow(double x, int n) {
+        long long N = n;                           // -2^31 has no positive int
+        if (N < 0) { x = 1 / x; N = -N; }
+        double r = 1;
+        for (long long i = 0; i < N; i++) r *= x;
+        return r;
+    }
+};
 ```
 
 ### Complexity
@@ -160,6 +182,23 @@ class Solution:
         if n < 0:
             x, n = 1 / x, -n
         return p(x, n)
+```
+
+```cpp
+class Solution {
+public:
+    double myPow(double x, int n) {
+        long long N = n;
+        if (N < 0) { x = 1 / x; N = -N; }
+        return power(x, N);
+    }
+private:
+    double power(double x, long long n) {
+        if (n == 0) return 1.0;
+        double half = power(x, n / 2);             // one recursive call, used twice
+        return n % 2 == 0 ? half * half : half * half * x;
+    }
+};
 ```
 
 ### Dry run — `x = 2, n = 10`

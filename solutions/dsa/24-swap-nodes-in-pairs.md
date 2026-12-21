@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* swapPairs(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().swapPairs(build_list([1, 2, 3, 4])))` => `[2, 1, 4, 3]`
 - `to_list(Solution().swapPairs(build_list([1, 2, 3])))` => `[2, 1, 3]`
@@ -110,6 +119,19 @@ class Solution:
         head.next = self.swapPairs(second.next)
         second.next = head
         return second
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* swapPairs(ListNode* head) {
+        if (!head || !head->next) return head;
+        ListNode* second = head->next;
+        head->next = swapPairs(second->next);      // the rest, already swapped
+        second->next = head;
+        return second;
+    }
+};
 ```
 
 ### Complexity
@@ -166,6 +188,25 @@ class Solution:
             prev.next = b
             prev = a
         return dummy.next
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* swapPairs(ListNode* head) {
+        ListNode dummy(0, head);
+        ListNode* prev = &dummy;
+        while (prev->next && prev->next->next) {
+            ListNode* a = prev->next;
+            ListNode* b = a->next;
+            a->next = b->next;
+            b->next = a;
+            prev->next = b;
+            prev = a;
+        }
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `1 2 3 4`

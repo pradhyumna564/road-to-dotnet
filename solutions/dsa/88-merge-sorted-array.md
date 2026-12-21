@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void merge(vector<int>& nums1, int m, vector<int>& nums2, int n) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda a: (Solution().merge(a, 3, [2, 5, 6], 3), a)[1])([1, 2, 3, 0, 0, 0])` => `[1, 2, 2, 3, 5, 6]`
 - `(lambda a: (Solution().merge(a, 1, [], 0), a)[1])([1])` => `[1]`
@@ -98,6 +107,16 @@ class Solution:
     def merge(self, nums1: List[int], m: int, nums2: List[int], n: int) -> None:
         nums1[m:] = nums2
         nums1.sort()
+```
+
+```cpp
+class Solution {
+public:
+    void merge(vector<int>& nums1, int m, vector<int>& nums2, int n) {
+        copy(nums2.begin(), nums2.begin() + n, nums1.begin() + m);
+        sort(nums1.begin(), nums1.end());
+    }
+};
 ```
 
 ### Complexity
@@ -141,6 +160,17 @@ class Solution:
                 nums1[k] = nums2[j]
                 j -= 1
             k -= 1
+```
+
+```cpp
+class Solution {
+public:
+    void merge(vector<int>& nums1, int m, vector<int>& nums2, int n) {
+        int i = m - 1, j = n - 1, k = m + n - 1;   // fill from the back
+        while (j >= 0)
+            nums1[k--] = (i >= 0 && nums1[i] > nums2[j]) ? nums1[i--] : nums2[j--];
+    }
+};
 ```
 
 ### Dry run — `[1,2,3,_,_,_]` and `[2,5,6]`

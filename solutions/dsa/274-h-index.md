@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int hIndex(vector<int>& citations) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().hIndex([3, 0, 6, 1, 5])` => `3`
 - `Solution().hIndex([1, 3, 1])` => `1`
@@ -108,6 +117,18 @@ class Solution:
         while h < len(c) and c[h] > h:
             h += 1
         return h
+```
+
+```cpp
+class Solution {
+public:
+    int hIndex(vector<int>& citations) {
+        sort(citations.begin(), citations.end());
+        int n = citations.size(), h = 0;
+        while (h < n && citations[n - 1 - h] > h) h++;
+        return h;
+    }
+};
 ```
 
 ### Complexity
@@ -164,6 +185,23 @@ class Solution:
             if papers >= h:
                 return h
         return 0
+```
+
+```cpp
+class Solution {
+public:
+    int hIndex(vector<int>& citations) {
+        int n = citations.size();
+        vector<int> bucket(n + 1, 0);              // counts above n go in bucket n
+        for (int c : citations) bucket[min(c, n)]++;
+        int papers = 0;
+        for (int h = n; h >= 0; h--) {
+            papers += bucket[h];
+            if (papers >= h) return h;
+        }
+        return 0;
+    }
+};
 ```
 
 ### Dry run — `[3,0,6,1,5]`, n = 5

@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int heightChecker(vector<int>& heights) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().heightChecker([1, 1, 4, 2, 1, 3])` => `3`
 - `Solution().heightChecker([5, 1, 2, 3, 4])` => `5`
@@ -101,6 +110,19 @@ class Solution {
 class Solution:
     def heightChecker(self, heights: List[int]) -> int:
         return sum(a != b for a, b in zip(heights, sorted(heights)))
+```
+
+```cpp
+class Solution {
+public:
+    int heightChecker(vector<int>& heights) {
+        vector<int> expected = heights;            // a copy
+        sort(expected.begin(), expected.end());
+        int diff = 0;
+        for (size_t i = 0; i < heights.size(); i++) if (heights[i] != expected[i]) diff++;
+        return diff;
+    }
+};
 ```
 
 ### Complexity
@@ -158,6 +180,23 @@ class Solution:
                 diff += 1
             count[cur] -= 1
         return diff
+```
+
+```cpp
+class Solution {
+public:
+    int heightChecker(vector<int>& heights) {
+        int count[101] = {};
+        for (int h : heights) count[h]++;
+        int diff = 0, cur = 1;
+        for (int h : heights) {
+            while (count[cur] == 0) cur++;         // next height in sorted order
+            if (h != cur) diff++;
+            count[cur]--;
+        }
+        return diff;
+    }
+};
 ```
 
 ### Dry run — `[1,1,4,2,1,3]`

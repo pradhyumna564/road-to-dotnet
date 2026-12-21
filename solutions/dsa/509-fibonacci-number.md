@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int fib(int n) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().fib(2)` => `1`
 - `Solution().fib(4)` => `3`
@@ -88,6 +97,13 @@ class Solution {
 class Solution:
     def fib(self, n: int) -> int:
         return n if n < 2 else self.fib(n - 1) + self.fib(n - 2)
+```
+
+```cpp
+class Solution {
+public:
+    int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+};
 ```
 
 ### Complexity
@@ -132,6 +148,19 @@ class Solution:
         return f(n)
 ```
 
+```cpp
+class Solution {
+    unordered_map<int, int> memo;
+public:
+    int fib(int n) {
+        if (n < 2) return n;
+        auto it = memo.find(n);
+        if (it != memo.end()) return it->second;
+        return memo[n] = fib(n - 1) + fib(n - 2);
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n)
@@ -169,6 +198,17 @@ class Solution:
         for _ in range(n):
             a, b = b, a + b
         return a
+```
+
+```cpp
+class Solution {
+public:
+    int fib(int n) {
+        int a = 0, b = 1;
+        for (int i = 0; i < n; i++) { int t = a + b; a = b; b = t; }
+        return a;
+    }
+};
 ```
 
 ### Dry run — `n = 4`

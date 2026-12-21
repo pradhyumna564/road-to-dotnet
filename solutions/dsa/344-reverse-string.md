@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void reverseString(vector<char>& s) {
+
+    }
+};
+```
+
 ## Tests
 - `in_place(Solution().reverseString, list("radars"))` => `list("sradar")`
 - `in_place(Solution().reverseString, ["H", "i"])` => `["i", "H"]`
@@ -106,6 +115,19 @@ class Solution:
         rev(0, len(s) - 1)
 ```
 
+```cpp
+class Solution {
+public:
+    void reverseString(vector<char>& s) { rev(s, 0, (int)s.size() - 1); }
+private:
+    void rev(vector<char>& s, int l, int r) {
+        if (l >= r) return;
+        swap(s[l], s[r]);
+        rev(s, l + 1, r - 1);
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n) call stack (n/2 frames)
@@ -141,6 +163,15 @@ class Solution:
         while l < r:
             s[l], s[r] = s[r], s[l]
             l, r = l + 1, r - 1
+```
+
+```cpp
+class Solution {
+public:
+    void reverseString(vector<char>& s) {
+        for (int l = 0, r = (int)s.size() - 1; l < r; l++, r--) swap(s[l], s[r]);
+    }
+};
 ```
 
 ### Dry run — `a b c d e`

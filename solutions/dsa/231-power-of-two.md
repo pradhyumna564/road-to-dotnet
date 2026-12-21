@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isPowerOfTwo(int n) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isPowerOfTwo(1)` => `True`
 - `Solution().isPowerOfTwo(64)` => `True`
@@ -108,6 +117,17 @@ class Solution:
         return n % 2 == 0 and self.isPowerOfTwo(n // 2)
 ```
 
+```cpp
+class Solution {
+public:
+    bool isPowerOfTwo(int n) {
+        if (n <= 0) return false;
+        if (n == 1) return true;
+        return n % 2 == 0 && isPowerOfTwo(n / 2);
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(log n)
 - **Space:** O(log n) call stack (at most 31 levels)
@@ -132,6 +152,13 @@ class Solution {
 class Solution:
     def isPowerOfTwo(self, n: int) -> bool:
         return n > 0 and n & (n - 1) == 0
+```
+
+```cpp
+class Solution {
+public:
+    bool isPowerOfTwo(int n) { return n > 0 && (n & (n - 1)) == 0; }   // exactly one bit set
+};
 ```
 
 ### Dry run

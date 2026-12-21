@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> diffWaysToCompute(string expression) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().diffWaysToCompute("2-1-1"))` => `[0, 2]`
 - `sorted(Solution().diffWaysToCompute("2*3-4*5"))` => `[-34, -14, -10, -10, 10]`
@@ -125,6 +134,26 @@ class Solution:
                     for b in self.diffWaysToCompute(expression[i + 1:]):
                         res.append(a + b if c == '+' else a - b if c == '-' else a * b)
         return res or [int(expression)]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> diffWaysToCompute(string expression) {
+        vector<int> res;
+        for (size_t i = 0; i < expression.size(); i++) {
+            char c = expression[i];
+            if (c != '+' && c != '-' && c != '*') continue;
+            vector<int> left = diffWaysToCompute(expression.substr(0, i));
+            vector<int> right = diffWaysToCompute(expression.substr(i + 1));
+            for (int a : left)
+                for (int b : right)
+                    res.push_back(c == '+' ? a + b : c == '-' ? a - b : a * b);
+        }
+        if (res.empty()) res.push_back(stoi(expression));   // just a number
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -190,6 +219,29 @@ class Solution:
                             res.append(a + b if c == '+' else a - b if c == '-' else a * b)
             return tuple(res) or (int(e),)
         return list(ways(expression))
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> diffWaysToCompute(string expression) { return ways(expression); }
+private:
+    unordered_map<string, vector<int>> memo;
+    vector<int> ways(const string& e) {
+        auto it = memo.find(e);
+        if (it != memo.end()) return it->second;
+        vector<int> res;
+        for (size_t i = 0; i < e.size(); i++) {
+            char c = e[i];
+            if (c != '+' && c != '-' && c != '*') continue;
+            for (int a : ways(e.substr(0, i)))
+                for (int b : ways(e.substr(i + 1)))
+                    res.push_back(c == '+' ? a + b : c == '-' ? a - b : a * b);
+        }
+        if (res.empty()) res.push_back(stoi(e));
+        return memo[e] = res;
+    }
+};
 ```
 
 ### Dry run — `"2-1-1"`

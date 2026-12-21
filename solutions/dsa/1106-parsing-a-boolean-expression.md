@@ -69,6 +69,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool parseBoolExpr(string expression) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().parseBoolExpr("&(|(f))")` => `False`
 - `Solution().parseBoolExpr("|(f,f,f,t)")` => `True`
@@ -148,6 +157,26 @@ class Solution:
                 v = 't' in vals
             st.append('t' if v else 'f')
         return st[-1] == 't'
+```
+
+```cpp
+class Solution {
+public:
+    bool parseBoolExpr(string expression) {
+        stack<char> st;
+        for (char c : expression) {
+            if (c == ',') continue;
+            if (c != ')') { st.push(c); continue; }
+            bool hasT = false, hasF = false;
+            while (st.top() != '(') { if (st.top() == 't') hasT = true; else hasF = true; st.pop(); }
+            st.pop();                              // '('
+            char op = st.top(); st.pop();
+            bool v = op == '!' ? hasF : op == '&' ? !hasF : hasT;
+            st.push(v ? 't' : 'f');
+        }
+        return st.top() == 't';
+    }
+};
 ```
 
 ### Complexity
@@ -231,6 +260,30 @@ class Solution:
                     break
             return (not last) if c == '!' else res
         return parse()
+```
+
+```cpp
+class Solution {
+public:
+    bool parseBoolExpr(string expression) { i = 0; return parse(expression); }
+private:
+    size_t i = 0;
+    bool parse(const string& s) {
+        char c = s[i++];
+        if (c == 't') return true;
+        if (c == 'f') return false;
+        i++;                                       // '('
+        bool res = c == '&';                       // identity: & → true, | → false
+        bool last;
+        while (true) {
+            last = parse(s);
+            if (c == '&') res &= last;
+            else if (c == '|') res |= last;
+            if (s[i++] == ')') break;              // consume ',' or ')'
+        }
+        return c == '!' ? !last : res;
+    }
+};
 ```
 
 ### Dry run — `"!(&(f,t))"`

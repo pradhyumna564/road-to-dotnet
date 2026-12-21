@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> countSmaller(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().countSmaller([5, 2, 6, 1])` => `[2, 1, 1, 0]`
 - `Solution().countSmaller([-1])` => `[0]`
@@ -104,6 +113,22 @@ class Solution:
     def countSmaller(self, nums: List[int]) -> List[int]:
         n = len(nums)
         return [sum(nums[j] < nums[i] for j in range(i + 1, n)) for i in range(n)]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> countSmaller(vector<int>& nums) {
+        int n = nums.size();
+        vector<int> res;
+        for (int i = 0; i < n; i++) {
+            int c = 0;
+            for (int j = i + 1; j < n; j++) if (nums[j] < nums[i]) c++;
+            res.push_back(c);
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -202,6 +227,35 @@ class Solution:
 
         sort(0, n - 1)
         return counts
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> countSmaller(vector<int>& nums) {
+        int n = nums.size();
+        a = nums; counts.assign(n, 0); tmp.assign(n, 0); idx.resize(n);
+        iota(idx.begin(), idx.end(), 0);           // sort indexes, not values
+        sort(0, n - 1);
+        return counts;
+    }
+private:
+    vector<int> a, idx, tmp, counts;
+    void sort(int lo, int hi) {
+        if (lo >= hi) return;
+        int mid = (lo + hi) / 2;
+        sort(lo, mid);
+        sort(mid + 1, hi);
+        int i = lo, j = mid + 1, k = lo, rightTaken = 0;
+        while (i <= mid && j <= hi) {
+            if (a[idx[j]] < a[idx[i]]) { tmp[k++] = idx[j++]; rightTaken++; }   // smaller, from the right
+            else { counts[idx[i]] += rightTaken; tmp[k++] = idx[i++]; }
+        }
+        while (i <= mid) { counts[idx[i]] += rightTaken; tmp[k++] = idx[i++]; }
+        while (j <= hi) tmp[k++] = idx[j++];
+        copy(tmp.begin() + lo, tmp.begin() + hi + 1, idx.begin() + lo);
+    }
+};
 ```
 
 ### Dry run — `[5, 2, 6, 1]`

@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int kthGrammar(int n, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().kthGrammar(1, 1)` => `0`
 - `Solution().kthGrammar(2, 1)` => `0`
@@ -112,6 +121,22 @@ class Solution:
         return row[k - 1]
 ```
 
+```cpp
+class Solution {
+public:
+    int kthGrammar(int n, int k) {
+        vector<int> row{0};
+        for (int r = 1; r < n; r++) {
+            vector<int> next;
+            next.reserve(row.size() * 2);
+            for (int s : row) { next.push_back(s); next.push_back(1 - s); }
+            row = next;
+        }
+        return row[k - 1];
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(2^n), impossible for n = 30.
 - **Space:** O(2^n)
@@ -149,6 +174,17 @@ class Solution:
             return 0
         parent = self.kthGrammar(n - 1, (k + 1) // 2)
         return parent if k % 2 == 1 else 1 - parent
+```
+
+```cpp
+class Solution {
+public:
+    int kthGrammar(int n, int k) {
+        if (n == 1) return 0;
+        int parent = kthGrammar(n - 1, (k + 1) / 2);
+        return k % 2 == 1 ? parent : 1 - parent;   // left child copies, right child flips
+    }
+};
 ```
 
 ### Dry run — `n = 4, k = 5`

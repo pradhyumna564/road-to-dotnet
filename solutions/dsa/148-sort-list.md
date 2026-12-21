@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* sortList(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().sortList(build_list([4, 2, 1, 3])))` => `[1, 2, 3, 4]`
 - `to_list(Solution().sortList(build_list([-1, 5, 3, 4, 0])))` => `[-1, 0, 3, 4, 5]`
@@ -113,6 +122,20 @@ class Solution:
             c.val = v
             c = c.next
         return head
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* sortList(ListNode* head) {
+        vector<int> vals;
+        for (ListNode* c = head; c; c = c->next) vals.push_back(c->val);
+        sort(vals.begin(), vals.end());
+        int i = 0;
+        for (ListNode* c = head; c; c = c->next) c->val = vals[i++];
+        return head;
+    }
+};
 ```
 
 ### Complexity
@@ -189,6 +212,32 @@ class Solution:
             tail = tail.next
         tail.next = a or b
         return dummy.next
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* sortList(ListNode* head) {
+        if (!head || !head->next) return head;
+        ListNode* slow = head;
+        ListNode* fast = head;
+        while (fast->next && fast->next->next) { slow = slow->next; fast = fast->next->next; }
+        ListNode* right = slow->next;
+        slow->next = nullptr;                      // split in half
+        return merge(sortList(head), sortList(right));
+    }
+private:
+    ListNode* merge(ListNode* a, ListNode* b) {
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        while (a && b) {
+            if (a->val <= b->val) { tail->next = a; a = a->next; } else { tail->next = b; b = b->next; }
+            tail = tail->next;
+        }
+        tail->next = a ? a : b;
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `4 2 1 3`

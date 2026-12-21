@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int reversePairs(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().reversePairs([1, 3, 2, 3, 1])` => `2`
 - `Solution().reversePairs([2, 4, 3, 5, 1])` => `3`
@@ -103,6 +112,19 @@ class Solution:
     def reversePairs(self, nums: List[int]) -> int:
         n = len(nums)
         return sum(nums[i] > 2 * nums[j] for i in range(n) for j in range(i + 1, n))
+```
+
+```cpp
+class Solution {
+public:
+    int reversePairs(vector<int>& nums) {
+        int count = 0, n = nums.size();
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                if (nums[i] > 2LL * nums[j]) count++;
+        return count;
+    }
+};
 ```
 
 ### Complexity
@@ -182,6 +204,33 @@ class Solution:
             nums[lo:hi + 1] = sorted(nums[lo:hi + 1])   # merge (Timsort merges two runs in O(n))
             return count
         return sort(0, len(nums) - 1)
+```
+
+```cpp
+class Solution {
+public:
+    int reversePairs(vector<int>& nums) {
+        tmp.assign(nums.size(), 0);
+        return sort(nums, 0, (int)nums.size() - 1);
+    }
+private:
+    vector<int> tmp;
+    int sort(vector<int>& a, int lo, int hi) {
+        if (lo >= hi) return 0;
+        int mid = lo + (hi - lo) / 2;
+        int count = sort(a, lo, mid) + sort(a, mid + 1, hi);
+        for (int i = lo, j = mid + 1; i <= mid; i++) {      // both halves sorted: count with two pointers
+            while (j <= hi && a[i] > 2LL * a[j]) j++;
+            count += j - (mid + 1);
+        }
+        int p = lo, q = mid + 1, k = lo;
+        while (p <= mid && q <= hi) tmp[k++] = a[p] <= a[q] ? a[p++] : a[q++];
+        while (p <= mid) tmp[k++] = a[p++];
+        while (q <= hi) tmp[k++] = a[q++];
+        copy(tmp.begin() + lo, tmp.begin() + hi + 1, a.begin() + lo);
+        return count;
+    }
+};
 ```
 
 ### Dry run — `[2, 4, 3, 5, 1]`

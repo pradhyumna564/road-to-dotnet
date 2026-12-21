@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int singleNumber(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -64,6 +73,17 @@ class Solution:
         for n in nums:
             x ^= n  # pairs cancel out
         return x
+```
+
+```cpp
+class Solution {
+public:
+    int singleNumber(vector<int>& nums) {
+        int x = 0;
+        for (int n : nums) x ^= n;                 // pairs cancel out
+        return x;
+    }
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int eraseOverlapIntervals(vector<vector<int>>& intervals) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -76,6 +85,21 @@ class Solution:
             else:
                 last_end = end
         return removed
+```
+
+```cpp
+class Solution {
+public:
+    int eraseOverlapIntervals(vector<vector<int>>& intervals) {
+        sort(intervals.begin(), intervals.end(), [](auto& a, auto& b) { return a[1] < b[1]; });   // by end
+        int removed = 0, lastEnd = INT_MIN;
+        for (auto& iv : intervals) {
+            if (iv[0] < lastEnd) removed++;        // overlaps the one we kept
+            else lastEnd = iv[1];
+        }
+        return removed;
+    }
+};
 ```
 
 ## Explain

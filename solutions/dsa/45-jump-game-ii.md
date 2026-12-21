@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int jump(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -73,6 +82,20 @@ class Solution:
                 jumps += 1
                 end = farthest
         return jumps
+```
+
+```cpp
+class Solution {
+public:
+    int jump(vector<int>& nums) {
+        int jumps = 0, end = 0, farthest = 0;
+        for (int i = 0; i < (int)nums.size() - 1; i++) {
+            farthest = max(farthest, i + nums[i]);
+            if (i == end) { jumps++; end = farthest; }   // this jump's range is used up
+        }
+        return jumps;
+    }
+};
 ```
 
 ## Explain

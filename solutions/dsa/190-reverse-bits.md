@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    uint32_t reverseBits(uint32_t n) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -71,6 +80,20 @@ class Solution:
             result = (result << 1) | (n & 1)
             n >>= 1
         return result
+```
+
+```cpp
+class Solution {
+public:
+    uint32_t reverseBits(uint32_t n) {
+        uint32_t result = 0;
+        for (int i = 0; i < 32; i++) {
+            result = (result << 1) | (n & 1);      // take n's lowest bit
+            n >>= 1;                               // uint32_t: shifts in zeros
+        }
+        return result;
+    }
+};
 ```
 
 ## Explain

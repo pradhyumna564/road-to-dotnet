@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int canCompleteCircuit(vector<int>& gas, vector<int>& cost) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -75,6 +84,21 @@ class Solution:
             if tank < 0:  # can't start anywhere up to i
                 start, tank = i + 1, 0
         return -1 if total < 0 else start
+```
+
+```cpp
+class Solution {
+public:
+    int canCompleteCircuit(vector<int>& gas, vector<int>& cost) {
+        int total = 0, tank = 0, start = 0;
+        for (int i = 0; i < (int)gas.size(); i++) {
+            total += gas[i] - cost[i];
+            tank += gas[i] - cost[i];
+            if (tank < 0) { start = i + 1; tank = 0; }   // no start up to i works
+        }
+        return total < 0 ? -1 : start;
+    }
+};
 ```
 
 ## Explain

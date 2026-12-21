@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isHappy(int n) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -78,6 +87,26 @@ class Solution:
             seen.add(n)
             n = sum(int(d) ** 2 for d in str(n))
         return n == 1
+```
+
+```cpp
+class Solution {
+public:
+    bool isHappy(int n) {
+        int slow = n, fast = next(n);
+        while (fast != 1 && slow != fast) {        // Floyd: a loop or 1
+            slow = next(slow);
+            fast = next(next(fast));
+        }
+        return fast == 1;
+    }
+private:
+    int next(int x) {
+        int s = 0;
+        while (x > 0) { int d = x % 10; s += d * d; x /= 10; }
+        return s;
+    }
+};
 ```
 
 ## Explain

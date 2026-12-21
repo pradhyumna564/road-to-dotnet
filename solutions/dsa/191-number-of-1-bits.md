@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int hammingWeight(int n) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -65,6 +74,18 @@ class Solution:
             n &= n - 1  # clear the lowest set bit
             count += 1
         return count
+```
+
+```cpp
+class Solution {
+public:
+    int hammingWeight(int n) {
+        unsigned int u = n;
+        int count = 0;
+        while (u != 0) { u &= u - 1; count++; }    // clears the lowest set bit
+        return count;
+    }
+};
 ```
 
 ## Explain

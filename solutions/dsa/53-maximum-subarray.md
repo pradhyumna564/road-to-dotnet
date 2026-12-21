@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxSubArray(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -71,6 +80,20 @@ class Solution:
             cur = max(x, cur + x)  # extend or start fresh
             best = max(best, cur)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int maxSubArray(vector<int>& nums) {
+        int cur = nums[0], best = nums[0];
+        for (size_t i = 1; i < nums.size(); i++) {
+            cur = max(nums[i], cur + nums[i]);     // extend the run, or start fresh here
+            best = max(best, cur);
+        }
+        return best;
+    }
+};
 ```
 
 ## Explain

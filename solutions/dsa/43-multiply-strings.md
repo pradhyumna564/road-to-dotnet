@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string multiply(string num1, string num2) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -85,6 +94,25 @@ class Solution:
                 pos[i + j] += total // 10
         out = "".join(map(str, pos)).lstrip("0")
         return out or "0"
+```
+
+```cpp
+class Solution {
+public:
+    string multiply(string num1, string num2) {
+        int m = num1.size(), n = num2.size();
+        vector<int> pos(m + n, 0);                 // digit i*j lands in pos[i+j+1]
+        for (int i = m - 1; i >= 0; i--)
+            for (int j = n - 1; j >= 0; j--) {
+                int sum = (num1[i] - '0') * (num2[j] - '0') + pos[i + j + 1];
+                pos[i + j + 1] = sum % 10;
+                pos[i + j] += sum / 10;
+            }
+        string out;
+        for (int d : pos) if (!out.empty() || d != 0) out += (char)('0' + d);   // skip leading zeros
+        return out.empty() ? "0" : out;
+    }
+};
 ```
 
 ## Explain

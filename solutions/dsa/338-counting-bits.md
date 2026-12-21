@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> countBits(int n) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -64,6 +73,17 @@ class Solution:
         for i in range(1, n + 1):
             bits[i] = bits[i >> 1] + (i & 1)
         return bits
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> countBits(int n) {
+        vector<int> bits(n + 1, 0);
+        for (int i = 1; i <= n; i++) bits[i] = bits[i >> 1] + (i & 1);
+        return bits;
+    }
+};
 ```
 
 ## Explain

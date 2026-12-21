@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isNStraightHand(vector<int>& hand, int groupSize) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -90,6 +99,27 @@ class Solution:
                     return False
                 count[v] -= c
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool isNStraightHand(vector<int>& hand, int groupSize) {
+        if (hand.size() % groupSize != 0) return false;
+        map<int, int> count;                       // sorted keys
+        for (int h : hand) count[h]++;
+        for (auto& [start, c] : count) {
+            if (c == 0) continue;
+            int need = c;                          // this many groups must start here
+            for (int v = start; v < start + groupSize; v++) {
+                auto it = count.find(v);
+                if (it == count.end() || it->second < need) return false;
+                it->second -= need;
+            }
+        }
+        return true;
+    }
+};
 ```
 
 ## Explain

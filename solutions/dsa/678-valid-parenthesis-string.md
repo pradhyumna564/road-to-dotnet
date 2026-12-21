@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool checkValidString(string s) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -84,6 +93,23 @@ class Solution:
                 return False
             lo = max(lo, 0)
         return lo == 0
+```
+
+```cpp
+class Solution {
+public:
+    bool checkValidString(string s) {
+        int lo = 0, hi = 0;                        // range of possible open counts
+        for (char c : s) {
+            if (c == '(') { lo++; hi++; }
+            else if (c == ')') { lo--; hi--; }
+            else { lo--; hi++; }                   // '*' can be ')' or '('
+            if (hi < 0) return false;
+            lo = max(lo, 0);
+        }
+        return lo == 0;
+    }
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> minInterval(vector<vector<int>>& intervals, vector<int>& queries) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -97,6 +106,31 @@ class Solution:
                 heapq.heappop(heap)  # ended before q
             res[q] = heap[0][0] if heap else -1
         return [res[q] for q in queries]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> minInterval(vector<vector<int>>& intervals, vector<int>& queries) {
+        sort(intervals.begin(), intervals.end());
+        vector<int> order(queries.size());
+        iota(order.begin(), order.end(), 0);
+        sort(order.begin(), order.end(), [&](int a, int b) { return queries[a] < queries[b]; });
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> heap;   // {size, right end}
+        vector<int> res(queries.size());
+        size_t k = 0;
+        for (int qi : order) {                     // queries from small to large
+            int q = queries[qi];
+            while (k < intervals.size() && intervals[k][0] <= q) {
+                heap.push({intervals[k][1] - intervals[k][0] + 1, intervals[k][1]});
+                k++;
+            }
+            while (!heap.empty() && heap.top().second < q) heap.pop();   // ended before q
+            res[qi] = heap.empty() ? -1 : heap.top().first;
+        }
+        return res;
+    }
+};
 ```
 
 ## Explain

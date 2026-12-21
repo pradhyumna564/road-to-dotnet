@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -85,6 +94,25 @@ class Solution:
             i += 1
         res.append([start, end])
         return res + intervals[i:]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+        vector<vector<int>> res;
+        int i = 0, n = intervals.size(), start = newInterval[0], end = newInterval[1];
+        while (i < n && intervals[i][1] < start) res.push_back(intervals[i++]);   // entirely before
+        while (i < n && intervals[i][0] <= end) {                                // overlapping: merge
+            start = min(start, intervals[i][0]);
+            end = max(end, intervals[i][1]);
+            i++;
+        }
+        res.push_back({start, end});
+        while (i < n) res.push_back(intervals[i++]);                             // entirely after
+        return res;
+    }
+};
 ```
 
 ## Explain

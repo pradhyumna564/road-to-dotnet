@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void rotate(vector<vector<int>>& matrix) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -74,6 +83,18 @@ class Solution:
                 matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]  # transpose
         for row in matrix:
             row.reverse()
+```
+
+```cpp
+class Solution {
+public:
+    void rotate(vector<vector<int>>& matrix) {
+        int n = matrix.size();
+        for (int i = 0; i < n; i++)                // transpose
+            for (int j = i + 1; j < n; j++) swap(matrix[i][j], matrix[j][i]);
+        for (auto& row : matrix) reverse(row.begin(), row.end());   // then mirror each row
+    }
+};
 ```
 
 ## Explain

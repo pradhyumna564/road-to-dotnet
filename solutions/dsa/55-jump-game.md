@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool canJump(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -72,6 +81,20 @@ class Solution:
                 return False
             reach = max(reach, i + x)
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool canJump(vector<int>& nums) {
+        int reach = 0;                             // farthest index reachable so far
+        for (int i = 0; i < (int)nums.size(); i++) {
+            if (i > reach) return false;
+            reach = max(reach, i + nums[i]);
+        }
+        return true;
+    }
+};
 ```
 
 ## Explain

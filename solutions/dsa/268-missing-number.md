@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int missingNumber(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -64,6 +73,17 @@ class Solution:
         for i, v in enumerate(nums):
             x ^= i ^ v
         return x
+```
+
+```cpp
+class Solution {
+public:
+    int missingNumber(vector<int>& nums) {
+        int x = nums.size();
+        for (int i = 0; i < (int)nums.size(); i++) x ^= i ^ nums[i];   // every present number cancels
+        return x;
+    }
+};
 ```
 
 ## Explain

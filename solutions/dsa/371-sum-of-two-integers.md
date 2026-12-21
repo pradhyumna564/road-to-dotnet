@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int getSum(int a, int b) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -71,6 +80,20 @@ class Solution:
             a, b = (a ^ b) & mask, ((a & b) << 1) & mask
         a &= mask
         return a if a <= 0x7FFFFFFF else ~(a ^ mask)  # back to a signed 32-bit int
+```
+
+```cpp
+class Solution {
+public:
+    int getSum(int a, int b) {
+        while (b != 0) {
+            int carry = (int)((unsigned)(a & b) << 1);   // unsigned shift: safe for negatives
+            a ^= b;                                       // sum without carry
+            b = carry;
+        }
+        return a;
+    }
+};
 ```
 
 ## Explain

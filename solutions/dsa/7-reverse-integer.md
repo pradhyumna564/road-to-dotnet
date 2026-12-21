@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int reverse(int x) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -73,6 +82,22 @@ class Solution:
         sign = -1 if x < 0 else 1
         result = sign * int(str(abs(x))[::-1])
         return result if -2**31 <= result <= 2**31 - 1 else 0
+```
+
+```cpp
+class Solution {
+public:
+    int reverse(int x) {
+        int result = 0;
+        while (x != 0) {
+            int digit = x % 10;
+            x /= 10;
+            if (result > INT_MAX / 10 || result < INT_MIN / 10) return 0;   // would overflow
+            result = result * 10 + digit;
+        }
+        return result;
+    }
+};
 ```
 
 ## Explain

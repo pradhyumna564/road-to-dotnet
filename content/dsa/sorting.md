@@ -25,6 +25,14 @@ people = [("Ann", 31), ("Bob", 25)]
 people.sort(key=lambda p: p[1])                          # by age
 ```
 
+```cpp
+vector<int> a{5, 2, 9, 1};
+sort(a.begin(), a.end());                                // 1 2 5 9
+vector<pair<int, int>> people{{1, 31}, {2, 25}};         // {id, age}
+sort(people.begin(), people.end(),
+     [](const auto& x, const auto& y) { return x.second < y.second; });   // by age
+```
+
 > Remember: comparison sorts can't beat O(n log n) in the worst case. To go faster, you must use something other than comparisons (counting, buckets, radix).
 
 > **In real projects:** Sorting before a merge-join in a database, ordering search results, de-duplicating with sort + scan, and preparing data for binary search all start with a sort.
@@ -76,6 +84,16 @@ def insertion_sort(a):
         a[j + 1] = x
 ```
 
+```cpp
+void insertionSort(vector<int>& a) {
+    for (int i = 1; i < (int)a.size(); i++) {
+        int x = a[i], j = i - 1;
+        while (j >= 0 && a[j] > x) { a[j + 1] = a[j]; j--; }   // shift bigger ones right
+        a[j + 1] = x;
+    }
+}
+```
+
 > Remember: insertion sort is stable, in place, and the best choice for tiny or almost-sorted inputs.
 
 > **In real projects:** .NET's introsort and Python/Java's Timsort switch to insertion sort for small ranges (16–64 elements) because it beats the clever algorithms there.
@@ -125,6 +143,20 @@ def merge_sort(a):
         else:
             out.append(right[j]); j += 1
     return out + left[i:] + right[j:]
+```
+
+```cpp
+void mergeSort(vector<int>& a, vector<int>& tmp, int lo, int hi) {   // sorts a[lo..hi]
+    if (lo >= hi) return;
+    int mid = (lo + hi) / 2;
+    mergeSort(a, tmp, lo, mid);
+    mergeSort(a, tmp, mid + 1, hi);
+    int i = lo, j = mid + 1, k = lo;
+    while (i <= mid && j <= hi) tmp[k++] = a[i] <= a[j] ? a[i++] : a[j++];   // <= keeps it stable
+    while (i <= mid) tmp[k++] = a[i++];
+    while (j <= hi) tmp[k++] = a[j++];
+    copy(tmp.begin() + lo, tmp.begin() + hi + 1, a.begin() + lo);
+}
 ```
 
 **Counting during the merge.** When both halves are sorted, you can count cross pairs quickly. For each element of the left half, the right-half elements smaller than it form a prefix, and a pointer that only moves forward finds that prefix's length. Summing these over the recursion counts every pair `i < j` with some relation between `a[i]` and `a[j]` in O(n log n). That's how *Reverse Pairs* and *Count of Smaller Numbers After Self* are solved.
@@ -185,6 +217,21 @@ def quick_sort(a, lo=0, hi=None):
     quick_sort(a, store + 1, hi)
 ```
 
+```cpp
+mt19937 rng(42);
+void quickSort(vector<int>& a, int lo, int hi) {
+    if (lo >= hi) return;
+    int p = lo + rng() % (hi - lo + 1);
+    swap(a[p], a[hi]);                                   // random pivot moved to the end
+    int pivot = a[hi], store = lo;
+    for (int i = lo; i < hi; i++)
+        if (a[i] < pivot) swap(a[i], a[store++]);
+    swap(a[store], a[hi]);                               // pivot to its final place
+    quickSort(a, lo, store - 1);
+    quickSort(a, store + 1, hi);
+}
+```
+
 With many **duplicates**, a two-way partition still does badly. A **three-way partition** (the Dutch national flag) splits into `< pivot | == pivot | > pivot` in one pass, using three pointers `low`, `mid`, `high`. With only three distinct values (*Sort Colors*), that single partition sorts the whole array.
 
 > Remember: random pivot against adversarial input, three-way partition against duplicates.
@@ -232,6 +279,18 @@ def counting_sort(a, max_val):
     return [v for v in range(max_val + 1) for _ in range(count[v])]
 ```
 
+```cpp
+vector<int> countingSort(const vector<int>& a, int maxVal) {
+    vector<int> count(maxVal + 1, 0);
+    for (int x : a) count[x]++;
+    vector<int> res;
+    res.reserve(a.size());
+    for (int v = 0; v <= maxVal; v++)
+        while (count[v]-- > 0) res.push_back(v);
+    return res;
+}
+```
+
 > Remember: look at the constraints. "1 ≤ heights[i] ≤ 100" or "values 0, 1, 2" is an invitation to count instead of compare.
 
 > **In real projects:** Radix sort is used for sorting large numbers of fixed-width keys (IDs, IP addresses) and inside GPU sorting. Histograms and leaderboards built from score buckets use the counting idea.
@@ -256,6 +315,14 @@ words.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.natu
 ```python
 # sort words by length, then alphabetically (Python's sort is stable)
 words.sort(key=lambda w: (len(w), w))
+```
+
+```cpp
+// sort words by length, then alphabetically
+sort(words.begin(), words.end(), [](const string& x, const string& y) {
+    return x.size() != y.size() ? x.size() < y.size() : x < y;
+});
+// stable_sort keeps equal items in their original order; sort does not promise that
 ```
 
 > Remember: `Array.Sort` and `List.Sort` in .NET are **not** stable; `OrderBy` is. Java's object sort and Python's sort are stable.

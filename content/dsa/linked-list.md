@@ -14,7 +14,7 @@ head
 
 > **In real projects:** .NET's `LinkedList<T>` (doubly linked), the LRU eviction list inside caches, the free-lists in memory allocators, undo histories, and hash-table buckets that chain colliding keys are all linked lists.
 
-## The node in C#, Java and Python
+## The node in C#, Java, Python and C++
 LeetCode-style problems give you this class; you work with references to nodes.
 
 ```csharp
@@ -54,6 +54,18 @@ cur = head
 while cur:
     print(cur.val, end=" ")
     cur = cur.next
+```
+
+```cpp
+struct ListNode {
+    int val;
+    ListNode* next;
+    ListNode(int x = 0, ListNode* n = nullptr) : val(x), next(n) {}
+};
+
+// walk the list
+for (ListNode* cur = head; cur != nullptr; cur = cur->next)
+    cout << cur->val << " ";
 ```
 
 | Operation | Array | Linked list |
@@ -120,6 +132,18 @@ tail.next = a or b                 # attach what's left
 return dummy.next
 ```
 
+```cpp
+ListNode dummy(0);                 // lives on the stack: nothing to delete
+ListNode* tail = &dummy;
+while (a && b) {
+    if (a->val <= b->val) { tail->next = a; a = a->next; }
+    else { tail->next = b; b = b->next; }
+    tail = tail->next;
+}
+tail->next = a ? a : b;            // attach what's left
+return dummy.next;
+```
+
 > Remember: "return `dummy.next`" also works when the result is empty, because `dummy.next` is simply `null`.
 
 > **In real projects:** Sentinel nodes are standard in library linked lists (the .NET and Java implementations use similar tricks) precisely because they remove the head/tail special cases.
@@ -160,6 +184,18 @@ while cur:
     prev = cur                # 3. move prev
     cur = nxt                 # 4. move cur
 return prev
+```
+
+```cpp
+ListNode* prev = nullptr;
+ListNode* cur = head;
+while (cur) {
+    ListNode* next = cur->next;    // 1. save
+    cur->next = prev;              // 2. turn the pointer around
+    prev = cur;                    // 3. move prev
+    cur = next;                    // 4. move cur
+}
+return prev;
 ```
 
 > Remember: save, reverse, advance, advance. Four lines, always in that order.
@@ -205,6 +241,17 @@ while fast and fast.next:
 return False                              # fast fell off the end
 ```
 
+```cpp
+ListNode* slow = head;
+ListNode* fast = head;
+while (fast && fast->next) {
+    slow = slow->next;
+    fast = fast->next->next;
+    if (slow == fast) return true;        // they met inside a cycle
+}
+return false;                             // fast fell off the end
+```
+
 Why the entrance trick works: if the distance from `head` to the entrance is `a`, and they meet `b` steps into the cycle of length `c`, then `fast` travelled twice as far as `slow`, which gives `a = k·c − b`. Walking `a` steps from the head and `a` steps from the meeting point therefore lands both on the entrance.
 
 > Remember: `while (fast != null && fast.next != null)`, and compare **nodes** (`==` / `is`), not values.
@@ -243,6 +290,18 @@ while fast:
     fast, slow = fast.next, slow.next
 slow.next = slow.next.next                       # slow is just before the target
 return dummy.next
+```
+
+```cpp
+ListNode dummy(0, head);
+ListNode* fast = &dummy;
+ListNode* slow = &dummy;
+for (int i = 0; i <= n; i++) fast = fast->next;   // gap of n + 1
+while (fast) { fast = fast->next; slow = slow->next; }
+ListNode* target = slow->next;
+slow->next = target->next;                        // slow is just before the target
+delete target;                                    // C++: free the removed node
+return dummy.next;
 ```
 
 > Remember: to **delete** a node you need the node **before** it. Starting from the dummy with a gap of n + 1 puts `slow` exactly there.
@@ -285,6 +344,15 @@ def add_front(head, n):                    # head.next = most recent
     n.next, n.prev = head.next, head
     head.next.prev = n
     head.next = n
+```
+
+```cpp
+// LRU core: a doubly linked list with two sentinels
+struct DNode { int key = 0, val = 0; DNode* prev = nullptr; DNode* next = nullptr; };
+DNode* head = new DNode();                        // head->next = most recent
+DNode* tail = new DNode();                        // tail->prev = least recent
+void unlink(DNode* n) { n->prev->next = n->next; n->next->prev = n->prev; }
+void addFront(DNode* n) { n->next = head->next; n->prev = head; head->next->prev = n; head->next = n; }
 ```
 
 > Remember: O(1) "move to front" or "remove from the middle" needs a **doubly** linked list **and** a map to find the node.

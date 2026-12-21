@@ -49,6 +49,13 @@ nums.insert(0, 2)       # O(n): shifts 4 elements
 has = 7 in nums         # O(n) scan
 ```
 
+```cpp
+vector<int> list{4, 1, 7};
+list.push_back(9);                  // O(1) amortised
+list.insert(list.begin(), 2);       // O(n): shifts 4 elements
+bool has = find(list.begin(), list.end(), 7) != list.end();   // O(n) scan
+```
+
 > Remember: `Contains` / `in` on a **list** is a hidden loop. Inside another loop it makes your code O(n²).
 
 > **In real projects:** That hidden O(n) is a classic performance bug. `if (!processedIds.Contains(id))` on a `List` slows down as data grows; switching to a `HashSet` fixes it.
@@ -82,6 +89,14 @@ for x in nums:
 return False
 ```
 
+```cpp
+unordered_set<int> seen;
+for (int x : nums) {
+    if (!seen.insert(x).second) return true;   // .second is false if x was already there
+}
+return false;
+```
+
 > Remember: `HashSet.Add` returns a bool in C# and Java, so you check and insert in one call.
 
 > **In real projects:** Making message handlers idempotent: keep a set of processed message IDs and skip any ID you've already handled (in production that set usually lives in Redis or a database table).
@@ -113,6 +128,15 @@ for i, x in enumerate(nums):
     if target - x in index_of:
         return [index_of[target - x], i]
     index_of[x] = i
+```
+
+```cpp
+unordered_map<int, int> indexOf;
+for (int i = 0; i < (int)nums.size(); i++) {
+    auto it = indexOf.find(target - nums[i]);
+    if (it != indexOf.end()) return {it->second, i};
+    indexOf[nums[i]] = i;
+}
 ```
 
 Check **before** inserting, so an element can't pair with itself.
@@ -149,6 +173,14 @@ for c in s:
     letters[ord(c) - ord('a')] += 1
 ```
 
+```cpp
+unordered_map<char, int> count;
+for (char c : s) count[c]++;           // a missing key starts at 0
+
+int letters[26] = {};                  // when only 'a'..'z' can appear
+for (char c : s) letters[c - 'a']++;
+```
+
 > Remember: increment for one string and decrement for the other. If every count ends at zero, they hold the same multiset of characters.
 
 > **In real projects:** Counting errors per endpoint in logs, tallying votes, rate limiting (requests per user per minute), and word counts for search ranking.
@@ -180,6 +212,14 @@ from collections import defaultdict
 groups = defaultdict(list)
 for w in words:
     groups["".join(sorted(w))].append(w)
+```
+
+```cpp
+unordered_map<string, vector<string>> groups;
+for (const string& w : words) {
+    string k = w; sort(k.begin(), k.end());
+    groups[k].push_back(w);
+}
 ```
 
 > Remember: choose the key so that two items share it **if and only if** they belong in the same group. That one decision is the whole problem.
@@ -219,6 +259,14 @@ for c in range(len(buckets) - 1, 0, -1):
         break
 ```
 
+```cpp
+vector<vector<int>> buckets(nums.size() + 1);
+for (auto& [value, freq] : count) buckets[freq].push_back(value);
+vector<int> res;
+for (int c = (int)buckets.size() - 1; c > 0 && (int)res.size() < k; c--)
+    res.insert(res.end(), buckets[c].begin(), buckets[c].end());
+```
+
 > Remember: when the keys you'd sort by are small integers (at most n), bucket them instead of sorting.
 
 > **In real projects:** "Top 10 searched products today" and trending hashtags. At scale this becomes a heap or a streaming approximate counter (Count-Min Sketch).
@@ -253,6 +301,14 @@ for i in range(n - 1, -1, -1):
     right *= nums[i]
 ```
 
+```cpp
+int n = nums.size(); vector<int> res(n);
+res[0] = 1;
+for (int i = 1; i < n; i++) res[i] = res[i - 1] * nums[i - 1];     // left products
+int right = 1;
+for (int i = n - 1; i >= 0; i--) { res[i] *= right; right *= nums[i]; }  // times right products
+```
+
 The next lesson, **Prefix sum**, is this same idea applied to sums.
 
 > Remember: "for each i, something about everything except i" → a left pass plus a right pass.
@@ -269,6 +325,14 @@ for i in range(n):
         j = nums[i] - 1
         nums[i], nums[j] = nums[j], nums[i]
 # now the first index i with nums[i] != i + 1 tells you i + 1 is missing
+```
+
+```cpp
+// put every value v in 1..n at index v - 1
+for (int i = 0; i < n; i++)
+    while (nums[i] >= 1 && nums[i] <= n && nums[nums[i] - 1] != nums[i])
+        swap(nums[i], nums[nums[i] - 1]);
+// now the first index i with nums[i] != i + 1 tells you i + 1 is missing
 ```
 
 ```csharp
@@ -314,6 +378,18 @@ boolean hit = seen.contains(new Point(1, 2));  // true
 ```python
 seen = {(1, 2)}                             # tuples are hashable; lists are not
 hit = (1, 2) in seen                        # True
+```
+
+```cpp
+struct Point {
+    int x, y;
+    bool operator==(const Point& o) const { return x == o.x && y == o.y; }
+};
+struct PointHash {                          // C++ makes you supply the hash yourself
+    size_t operator()(const Point& p) const { return hash<long long>()(((long long)p.x << 32) ^ (unsigned)p.y); }
+};
+unordered_set<Point, PointHash> seen{{1, 2}};
+bool hit = seen.count({1, 2}) > 0;          // true
 ```
 
 > Remember: mutable keys are a bug waiting to happen. If a key changes after you insert it, the table looks in the wrong bucket.

@@ -63,6 +63,15 @@ for r, x in enumerate(nums):
         best = max(best, s)
 ```
 
+```cpp
+int sum = 0, best = INT_MIN;
+for (int r = 0; r < (int)nums.size(); r++) {
+    sum += nums[r];                       // element enters
+    if (r >= k) sum -= nums[r - k];       // element leaves
+    if (r >= k - 1) best = max(best, sum);
+}
+```
+
 > Remember: with a fixed size, the left edge is just `r − k + 1`, so you don't need a separate `l` variable.
 
 > **In real projects:** "Average response time over the last 100 requests", or a 7-day moving average of sales.
@@ -105,6 +114,18 @@ for r, c in enumerate(s):
         count[s[l]] -= 1                                        # remove s[l]
         l += 1
     best = max(best, r - l + 1)
+```
+
+```cpp
+int l = 0, best = 0;
+unordered_map<char, int> count;
+for (int r = 0; r < (int)s.size(); r++) {
+    count[s[r]]++;                                  // add s[r]
+    while (/* window invalid, e.g. */ count[s[r]] > 1) {
+        count[s[l]]--; l++;                         // remove s[l]
+    }
+    best = max(best, r - l + 1);
+}
 ```
 
 Only the "is it invalid?" test changes between problems. For *Longest Substring Without Repeating Characters* it's "some character appears twice". For *Max Consecutive Ones III* it's "more than k zeros". For *Longest Repeating Character Replacement* it's "window length − most frequent count > k".
@@ -154,6 +175,18 @@ for r, x in enumerate(nums):
 return 0 if best == float("inf") else best
 ```
 
+```cpp
+int l = 0, sum = 0, best = INT_MAX;
+for (int r = 0; r < (int)nums.size(); r++) {
+    sum += nums[r];
+    while (sum >= target) {               // valid → try to make it shorter
+        best = min(best, r - l + 1);
+        sum -= nums[l++];
+    }
+}
+return best == INT_MAX ? 0 : best;
+```
+
 *Minimum Window Substring* is this template with a "have I covered every required character?" counter as the validity check.
 
 > Remember: for **shortest**, shrink while **valid**, recording inside the loop.
@@ -177,6 +210,23 @@ def at_most(k):
     return res
 
 exactly_k = at_most(k) - at_most(k - 1)
+```
+
+```cpp
+auto atMost = [&](int k) {
+    unordered_map<int, int> count;
+    int l = 0, res = 0;
+    for (int r = 0; r < (int)nums.size(); r++) {
+        count[nums[r]]++;
+        while ((int)count.size() > k) {   // too many distinct values
+            if (--count[nums[l]] == 0) count.erase(nums[l]);
+            l++;
+        }
+        res += r - l + 1;                 // every start in [l, r] works
+    }
+    return res;
+};
+int exactlyK = atMost(k) - atMost(k - 1);
 ```
 
 ```csharp
@@ -230,6 +280,18 @@ for r, c in enumerate(s):
         window[old] -= 1
     if r >= len(p) - 1 and window == need:      # 26-letter compare = O(1)
         yield r - len(p) + 1
+```
+
+```cpp
+array<int, 26> need{}, window{};
+for (char c : p) need[c - 'a']++;
+vector<int> starts;
+for (int r = 0; r < (int)s.size(); r++) {
+    window[s[r] - 'a']++;
+    if (r >= (int)p.size()) window[s[r - p.size()] - 'a']--;
+    if (r >= (int)p.size() - 1 && window == need)   // 26-letter compare = O(1)
+        starts.push_back(r - p.size() + 1);
+}
 ```
 
 ```csharp
@@ -293,6 +355,17 @@ for r, x in enumerate(nums):
         dq.popleft()
     if r >= k - 1:
         res.append(nums[dq[0]])
+```
+
+```cpp
+deque<int> dq;                                // indexes, values decreasing
+vector<int> res;
+for (int r = 0; r < (int)nums.size(); r++) {
+    while (!dq.empty() && nums[dq.back()] <= nums[r]) dq.pop_back();
+    dq.push_back(r);
+    if (dq.front() <= r - k) dq.pop_front();  // fell out of the window
+    if (r >= k - 1) res.push_back(nums[dq.front()]);
+}
 ```
 
 Each index is pushed once and popped at most once, so this is O(n) overall.

@@ -31,8 +31,8 @@ min-heap as a tree          as an array
    7   4 5
 ```
 
-## Priority queues in C#, Java and Python
-Each language ships a heap; know its defaults:
+## Priority queues in C#, Java, Python and C++
+Each language ships a heap; know its defaults (C++ is the odd one out: a max-heap by default):
 
 ```csharp
 // .NET 6+: PriorityQueue<TElement, TPriority> — a MIN-heap on the priority
@@ -65,6 +65,17 @@ nxt = heapq.heappop(h)                          # 1
 heapq.heappush(h, -7); biggest = -heapq.heappop(h)
 # tuples compare element by element: (priority, tiebreak, item)
 heapq.heappush(h, (2, 0, "task"))
+```
+
+```cpp
+// std::priority_queue is a MAX-heap by default (the opposite of C# and Java)
+priority_queue<int> maxPq;
+maxPq.push(5); maxPq.push(1);
+int next = maxPq.top(); maxPq.pop();             // 5: read top(), then pop()
+// min-heap
+priority_queue<int, vector<int>, greater<int>> minPq;
+// by a field: pairs compare by .first, so put the key first
+priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> byDist;   // {dist, node}
 ```
 
 > Remember: all three are **min-heaps by default**. For a max-heap, negate (C#, Python) or reverse the comparator (C#, Java).
@@ -118,6 +129,17 @@ def kth_largest(nums, k):
     return heap[0]
 ```
 
+```cpp
+int kthLargest(const vector<int>& nums, int k) {
+    priority_queue<int, vector<int>, greater<int>> heap;   // min-heap of the k largest
+    for (int x : nums) {
+        heap.push(x);
+        if ((int)heap.size() > k) heap.pop();              // drop the smallest
+    }
+    return heap.top();
+}
+```
+
 > Remember: k **largest** → **min**-heap; k **smallest** → **max**-heap. The heap's root is the one about to be kicked out.
 
 > **In real projects:** "Top 10 search queries in the last hour", "100 nearest restaurants" and leaderboards over huge or streaming data use size-k heaps.
@@ -164,6 +186,18 @@ def last_stone(stones):
     return -h[0] if h else 0
 ```
 
+```cpp
+int lastStone(const vector<int>& stones) {
+    priority_queue<int> pq(stones.begin(), stones.end());  // max-heap
+    while (pq.size() > 1) {
+        int a = pq.top(); pq.pop();
+        int b = pq.top(); pq.pop();
+        if (a != b) pq.push(a - b);
+    }
+    return pq.empty() ? 0 : pq.top();
+}
+```
+
 > Remember: when "the best choice depends on what's left", keep what's left in a heap.
 
 > **In real projects:** CPU and Kubernetes schedulers, hospital triage queues, and "process the most valuable order next" in trading systems.
@@ -205,6 +239,17 @@ def add(x):
         heapq.heappush(low, -heapq.heappop(high))
 def median():
     return -low[0] if len(low) > len(high) else (-low[0] + high[0]) / 2
+```
+
+```cpp
+priority_queue<int> low;                                   // max-heap
+priority_queue<int, vector<int>, greater<int>> high;       // min-heap
+void add(int x) {
+    low.push(x);
+    high.push(low.top()); low.pop();                       // move low's max to high
+    if (high.size() > low.size()) { low.push(high.top()); high.pop(); }
+}
+double median() { return low.size() > high.size() ? low.top() : (low.top() + (double)high.top()) / 2; }
 ```
 
 > Remember: push through one heap into the other, then rebalance. That keeps every value in `low` ≤ every value in `high`.

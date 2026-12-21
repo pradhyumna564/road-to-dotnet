@@ -13,7 +13,7 @@ push 3     push 7     push 1     pop → 1    peek → 7
 
 > **In real projects:** The call stack itself, undo/redo in editors (two stacks), browser back/forward history, parsing JSON/XML/HTML (open tags on a stack), expression evaluation in calculators and query engines, and depth-first traversal without recursion.
 
-## The stack in C#, Java and Python
+## The stack in C#, Java, Python and C++
 Use the language's built-in type, not a hand-written linked list.
 
 ```csharp
@@ -39,6 +39,14 @@ st.append(1); st.append(2)
 top = st[-1]                    # 2
 x = st.pop()                    # 2
 empty = not st
+```
+
+```cpp
+stack<int> st;                  // std::stack (a vector works too: push_back / back / pop_back)
+st.push(1); st.push(2);
+int top = st.top();             // 2
+st.pop();                       // pop() returns nothing: read top() first
+bool empty = st.empty();
 ```
 
 > Remember: C# `Stack<T>`, Java `ArrayDeque` (not `Stack`, which is synchronized and old), Python `list`. Calling `Pop`/`Peek` on an empty stack throws in C# and Java (`pop` raises in Python), so always check first.
@@ -94,6 +102,16 @@ for c in s:
 return not st
 ```
 
+```cpp
+stack<char> st;
+for (char c : s) {
+    if (c == '(' || c == '[' || c == '{') st.push(c);
+    else if (st.empty() || st.top() != open(c)) return false;
+    else st.pop();
+}
+return st.empty();
+```
+
 > Remember: two failure cases, a closer with an empty stack and openers left over at the end. Forgetting the second is the classic bug.
 
 > **In real projects:** Linters, template engines and HTML parsers check that tags nest properly this way. File-path normalisation (`a/./b/../c` → `a/c`) is the same stack of "directories I'm currently inside".
@@ -126,6 +144,13 @@ def push(x):
     st.append((x, x if not st else min(x, st[-1][1])))
 def get_min():
     return st[-1][1]
+```
+
+```cpp
+// min stack: each entry knows the minimum of itself and everything below it
+vector<pair<int, int>> st;      // {value, minimum so far}
+void push(int x) { st.push_back({x, st.empty() ? x : min(x, st.back().second)}); }
+int getMin() { return st.back().second; }
 ```
 
 > Remember: a stack is a timeline. Store "the answer as of this moment" with each entry and popping rewinds time for free.
@@ -181,6 +206,21 @@ for tok in tokens:
 return st.pop()
 ```
 
+```cpp
+stack<int> st;
+for (const string& tok : tokens) {
+    if (tok == "+" || tok == "-" || tok == "*" || tok == "/") {
+        int b = st.top(); st.pop();
+        int a = st.top(); st.pop();
+        if (tok == "+") st.push(a + b);
+        else if (tok == "-") st.push(a - b);
+        else if (tok == "*") st.push(a * b);
+        else st.push(a / b);            // C++ int division also truncates toward zero
+    } else st.push(stoi(tok));
+}
+return st.top();
+```
+
 > Remember: operand order matters for `-` and `/`. Python's `//` floors (−7 // 2 = −4), while C# and Java truncate toward zero (−3), so use `int(a / b)` in Python.
 
 > **In real projects:** Compilers and query engines turn expressions into postfix (the shunting-yard algorithm) and then evaluate them with exactly this stack. Spreadsheet formulas and rule engines do the same.
@@ -233,6 +273,19 @@ for a in asteroids:
         st.append(a)
 ```
 
+```cpp
+vector<int> st;                       // a vector used as a stack
+for (int a : asteroids) {
+    bool alive = true;
+    while (alive && a < 0 && !st.empty() && st.back() > 0) {
+        if (st.back() < -a) { st.pop_back(); continue; }   // top explodes, keep checking
+        if (st.back() == -a) st.pop_back();                // both explode
+        alive = false;                                     // new one explodes
+    }
+    if (alive) st.push_back(a);
+}
+```
+
 > Remember: the inner `while` can pop many items, but each item is pushed once and popped once, so the whole thing is still O(n).
 
 > **In real projects:** Merging overlapping events in a timeline, collapsing consecutive log lines, and resolving "last writer wins" conflicts in order all use the "survivors so far" stack.
@@ -276,6 +329,18 @@ for i, t in enumerate(temps):
         j = st.pop()
         res[j] = i - j                    # i is j's next greater
     st.append(i)
+```
+
+```cpp
+vector<int> res(n, 0);                // 0 = no warmer day
+stack<int> st;                        // indexes; temps decreasing
+for (int i = 0; i < n; i++) {
+    while (!st.empty() && temps[st.top()] < temps[i]) {
+        int j = st.top(); st.pop();
+        res[j] = i - j;               // i is j's next greater
+    }
+    st.push(i);
+}
 ```
 
 Why O(n)? Every index is pushed once and popped at most once, so the inner `while` runs at most n times **in total**.
@@ -340,6 +405,20 @@ for i in range(len(h) + 1):
     st.append(i)
 ```
 
+```cpp
+stack<int> st;                        // indexes; heights increasing
+int best = 0;
+for (int i = 0; i <= (int)h.size(); i++) {
+    int cur = i == (int)h.size() ? 0 : h[i];   // sentinel 0 flushes the stack
+    while (!st.empty() && h[st.top()] >= cur) {
+        int height = h[st.top()]; st.pop();
+        int left = st.empty() ? -1 : st.top();
+        best = max(best, height * (i - left - 1));
+    }
+    st.push(i);
+}
+```
+
 > Remember: add a **sentinel** (a 0 at the end) so every bar gets popped and measured. With duplicates, use `>=` on one side and `>` on the other so equal values aren't counted twice.
 
 > **In real projects:** Finding the largest free rectangle in a layout grid or an occupancy map uses this, and so do "maximal rectangle of 1s" queries in image processing.
@@ -388,5 +467,5 @@ A stack kept in sorted order (increasing or decreasing) by popping anything that
 **How do you build a queue from two stacks, and what does each operation cost?**
 Push onto an `in` stack. To pop or peek, if the `out` stack is empty, move every element from `in` to `out` (reversing them so the oldest is on top), then pop from `out`. A single pop can cost O(n), but each element moves from `in` to `out` only once, so every operation is O(1) amortised.
 
-**Which stack type should you use in C#, Java and Python?**
-C#: `Stack<T>` (array-backed, O(1) amortised push, `TryPeek`/`TryPop` for safe access). Java: `ArrayDeque` through the `Deque` interface; avoid the legacy synchronized `java.util.Stack`. Python: a plain `list` with `append`/`pop`/`[-1]`; `collections.deque` also works but isn't needed for a stack.
+**Which stack type should you use in C#, Java, Python and C++?**
+C#: `Stack<T>` (array-backed, O(1) amortised push, `TryPeek`/`TryPop` for safe access). Java: `ArrayDeque` through the `Deque` interface; avoid the legacy synchronized `java.util.Stack`. Python: a plain `list` with `append`/`pop`/`[-1]`; `collections.deque` also works but isn't needed for a stack. C++: `std::stack` (an adapter over `deque`) or a plain `vector` with `push_back`/`back`/`pop_back`; remember `pop()` returns nothing, so read `top()` first.

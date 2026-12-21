@@ -35,6 +35,15 @@ class TreeNode:
         self.val, self.left, self.right = val, left, right
 ```
 
+```cpp
+struct TreeNode {
+    int val;
+    TreeNode* left;
+    TreeNode* right;
+    TreeNode(int x, TreeNode* l = nullptr, TreeNode* r = nullptr) : val(x), left(l), right(r) {}
+};
+```
+
 LeetCode writes trees as a level-order list with `null` for missing children: `[8,3,10,1,6,null,14]` is the tree above. The problem pages' tests use `build_tree([...])` to create one and `tree_to_list(root)` to read one back.
 
 > Remember: the base case is almost always `root == null`. Decide what an empty tree should return (0, true, an empty list) and the rest follows.
@@ -89,6 +98,15 @@ def inorder(n, res):
     inorder(n.right, res)
 ```
 
+```cpp
+void inorder(TreeNode* n, vector<int>& res) {
+    if (!n) return;
+    inorder(n->left, res);
+    res.push_back(n->val);         // move this line up for preorder, down for postorder
+    inorder(n->right, res);
+}
+```
+
 > Remember: pre/in/post only differ in **where** you handle the node. The recursion skeleton is identical.
 
 > **In real projects:** Deleting a directory is postorder (children before the folder). Printing a table of contents is preorder. An expression tree evaluated bottom-up is postorder.
@@ -107,6 +125,10 @@ int height(TreeNode n) { return n == null ? 0 : 1 + Math.max(height(n.left), hei
 ```python
 def height(n):
     return 0 if not n else 1 + max(height(n.left), height(n.right))
+```
+
+```cpp
+int height(TreeNode* n) { return n ? 1 + max(height(n->left), height(n->right)) : 0; }
 ```
 
 Many problems need **two** things: a value to return to the parent and an overall answer. The **diameter** (the longest path between any two nodes) passes *through* some node, as left height + right height. But the parent only needs the height. So you return the height, and update a separate `best` variable on the side:
@@ -141,6 +163,16 @@ def depth(n):
     l, r = depth(n.left), depth(n.right)
     best = max(best, l + r)                # path through n (in edges)
     return 1 + max(l, r)                   # what the parent needs
+```
+
+```cpp
+int best = 0;
+int depth(TreeNode* n) {
+    if (!n) return 0;
+    int l = depth(n->left), r = depth(n->right);
+    best = max(best, l + r);               // path through n (in edges)
+    return 1 + max(l, r);                  // what the parent needs
+}
 ```
 
 > Remember: "return one thing, record another" is the key move for diameter, balanced tree and maximum path sum.
@@ -178,6 +210,15 @@ def count_good(n, max_so_far):
     good = 1 if n.val >= max_so_far else 0
     m = max(max_so_far, n.val)
     return good + count_good(n.left, m) + count_good(n.right, m)
+```
+
+```cpp
+int countGood(TreeNode* n, int maxSoFar) {
+    if (!n) return 0;
+    int good = n->val >= maxSoFar ? 1 : 0;
+    int m = max(maxSoFar, n->val);
+    return good + countGood(n->left, m) + countGood(n->right, m);
+}
 ```
 
 > Remember: information from above → a parameter; information from below → a return value. Many problems use both.
@@ -235,6 +276,22 @@ while q:
     res.append(level)
 ```
 
+```cpp
+vector<vector<int>> res;
+queue<TreeNode*> q;
+if (root) q.push(root);
+while (!q.empty()) {
+    vector<int> level;
+    for (int i = q.size(); i > 0; i--) {             // exactly this level
+        TreeNode* n = q.front(); q.pop();
+        level.push_back(n->val);
+        if (n->left) q.push(n->left);
+        if (n->right) q.push(n->right);
+    }
+    res.push_back(level);
+}
+```
+
 > Remember: capture the level size **before** the inner loop; the queue grows while you process it.
 
 > **In real projects:** Showing an org chart one management level at a time, or finding the nearest matching node (BFS reaches shallow nodes first).
@@ -274,6 +331,15 @@ def valid(n, low=float('-inf'), high=float('inf')):
     if not low < n.val < high:
         return False
     return valid(n.left, low, n.val) and valid(n.right, n.val, high)
+```
+
+```cpp
+bool valid(TreeNode* n, long long low, long long high) {
+    if (!n) return true;
+    if (n->val <= low || n->val >= high) return false;
+    return valid(n->left, low, n->val) && valid(n->right, n->val, high);
+}
+// valid(root, LLONG_MIN, LLONG_MAX)
 ```
 
 > Remember: BST operations are O(height). That's O(log n) only when the tree is **balanced**; a BST built from sorted input degenerates into a list with O(n) height.

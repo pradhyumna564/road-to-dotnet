@@ -70,6 +70,17 @@ while lo <= hi:
 return -1
 ```
 
+```cpp
+int lo = 0, hi = (int)nums.size() - 1;
+while (lo <= hi) {
+    int mid = lo + (hi - lo) / 2;          // avoids int overflow of (lo + hi)
+    if (nums[mid] == target) return mid;
+    if (nums[mid] < target) lo = mid + 1;
+    else hi = mid - 1;
+}
+return -1;
+```
+
 > Remember: `lo <= hi` with `mid ± 1` on both sides, and `mid = lo + (hi − lo) / 2` in C# and Java.
 
 > **In real projects:** `Array.BinarySearch` returns the bitwise complement (`~index`) of the insertion point when the value is missing. Java's `Arrays.binarySearch` returns `−(insertion point) − 1`.
@@ -112,6 +123,17 @@ while lo < hi:
     else:
         lo = mid + 1                       # mid is definitely not the answer
 return lo                                  # same as bisect.bisect_left(nums, target)
+```
+
+```cpp
+// first index i with nums[i] >= target (nums.size() if none)
+int lo = 0, hi = nums.size();
+while (lo < hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (nums[mid] >= target) hi = mid;     // mid might be the answer — keep it
+    else lo = mid + 1;                     // mid is definitely not the answer
+}
+return lo;                                 // same as lower_bound(nums.begin(), nums.end(), target) - nums.begin()
 ```
 
 | Question | Condition `ok(i)` |
@@ -165,6 +187,16 @@ while lo < hi:
 return nums[lo]
 ```
 
+```cpp
+int lo = 0, hi = (int)nums.size() - 1;
+while (lo < hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (nums[mid] > nums[hi]) lo = mid + 1;   // minimum is right of mid
+    else hi = mid;                            // mid could be the minimum
+}
+return nums[lo];
+```
+
 > Remember: compare with `nums[hi]`, not `nums[lo]`. Comparing with `lo` fails when the array isn't rotated at all.
 
 > **In real projects:** Circular buffers (ring-buffer logs) are "rotated" sorted data: the oldest entry is somewhere in the middle, and finding it is this exact search.
@@ -206,6 +238,16 @@ while lo < hi:
     else:
         hi = mid                                  # falling: mid or left is a peak
 return lo
+```
+
+```cpp
+int lo = 0, hi = (int)nums.size() - 1;
+while (lo < hi) {
+    int mid = lo + (hi - lo) / 2;
+    if (nums[mid] < nums[mid + 1]) lo = mid + 1;  // climbing: a peak lies right
+    else hi = mid;                                // falling: mid or left is a peak
+}
+return lo;
 ```
 
 > Remember: binary search needs a **decision**, not sorted data. Ask: "looking only at `mid` and a neighbour, can I prove the answer is on one side?"
@@ -255,6 +297,19 @@ while lo < hi:
     else:
         lo = k + 1                                       # too slow
 return lo
+```
+
+```cpp
+// minimum eating speed so all piles finish within h hours
+int lo = 1, hi = *max_element(piles.begin(), piles.end());
+while (lo < hi) {
+    int k = lo + (hi - lo) / 2;
+    long long hours = 0;
+    for (int p : piles) hours += (p + k - 1) / k;      // ceil(p / k)
+    if (hours <= h) hi = k;                           // fast enough — try slower
+    else lo = k + 1;                                  // too slow
+}
+return lo;
 ```
 
 Choosing the range: `lo` = the smallest answer that could possibly work (for ship capacity, the heaviest package), `hi` = an answer that certainly works (the sum of all packages).

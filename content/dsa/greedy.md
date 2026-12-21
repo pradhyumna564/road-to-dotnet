@@ -32,6 +32,14 @@ def max_sub_array(nums):
     return best
 ```
 
+```cpp
+int maxSubArray(const vector<int>& nums) {
+    int cur = nums[0], best = nums[0];
+    for (size_t i = 1; i < nums.size(); i++) { cur = max(nums[i], cur + nums[i]); best = max(best, cur); }
+    return best;
+}
+```
+
 > **In real projects:** Finding the best period to have held a stock, or the most profitable run of days in sales data.
 
 ## Jump game reasoning
@@ -62,6 +70,14 @@ def can_jump(nums):
             return False
         far = max(far, i + x)
     return True
+```
+
+```cpp
+bool canJump(const vector<int>& nums) {
+    int far = 0;
+    for (int i = 0; i < (int)nums.size(); i++) { if (i > far) return false; far = max(far, i + nums[i]); }
+    return true;
+}
 ```
 
 > **In real projects:** Checking whether a delivery route can reach the destination with fuel stops along the way.

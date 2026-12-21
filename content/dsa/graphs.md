@@ -18,6 +18,11 @@ graph = defaultdict(list)            # adjacency list: O(V + E) space — usual 
 for a, b in edges:
     graph[a].append(b)
 ```
+
+```cpp
+unordered_map<int, vector<int>> graph;               // adjacency list: O(V + E) space — usual choice
+for (auto& e : edges) graph[e[0]].push_back(e[1]);
+```
 A matrix `bool[V,V]` gives O(1) edge checks but O(V²) space.
 
 > **In real projects:** Social networks store "follows" as adjacency lists because most people follow few others.
@@ -76,6 +81,21 @@ def num_islands(g):
                 count += 1
                 sink(r, c)
     return count
+```
+
+```cpp
+void sink(vector<vector<char>>& g, int r, int c) {   // C++: define (or declare) before use
+    if (r < 0 || c < 0 || r >= (int)g.size() || c >= (int)g[0].size() || g[r][c] != '1') return;
+    g[r][c] = '0';
+    sink(g, r + 1, c); sink(g, r - 1, c); sink(g, r, c + 1); sink(g, r, c - 1);
+}
+int numIslands(vector<vector<char>>& g) {
+    int count = 0;
+    for (int r = 0; r < (int)g.size(); r++)
+        for (int c = 0; c < (int)g[0].size(); c++)
+            if (g[r][c] == '1') { count++; sink(g, r, c); }
+    return count;
+}
 ```
 
 > **In real projects:** Flood fill in paint tools, finding connected regions in images or maps.

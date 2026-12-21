@@ -107,6 +107,33 @@ class Trie:
         return cur
 ```
 
+```cpp
+class Trie {
+    struct Node { Node* next[26] = {}; bool isWord = false; };
+    Node* root = new Node();
+
+    Node* walk(const string& s) {
+        Node* cur = root;
+        for (char ch : s) {
+            cur = cur->next[ch - 'a'];
+            if (!cur) return nullptr;
+        }
+        return cur;
+    }
+public:
+    void insert(const string& word) {
+        Node* cur = root;
+        for (char ch : word) {
+            if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+            cur = cur->next[ch - 'a'];
+        }
+        cur->isWord = true;
+    }
+    bool search(const string& word) { Node* n = walk(word); return n && n->isWord; }
+    bool startsWith(const string& prefix) { return walk(prefix) != nullptr; }
+};
+```
+
 The only difference between `search` and `startsWith` is the final `isWord` check: `app` is a prefix of `apple` but not a word until someone inserts it.
 
 > Remember: `search` = walk + **isWord**; `startsWith` = walk only.
@@ -166,6 +193,21 @@ def insert(self, key, val):
         cur["#"] = cur.get("#", 0) + delta
 ```
 
+```cpp
+// each node keeps the sum of values of all keys below it
+void insert(const string& key, int val) {
+    int delta = val - values[key];                 // a missing key reads as 0
+    values[key] = val;
+    Node* cur = root;
+    cur->sum += delta;
+    for (char ch : key) {
+        if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+        cur = cur->next[ch - 'a'];
+        cur->sum += delta;
+    }
+}
+```
+
 The shortest-prefix variant (*Replace Words*): walk the word through the trie and stop at the **first** node with `isWord`; that's the root to replace it with.
 
 > **In real projects:** Autocomplete services store the top suggestions on each prefix node so a keystroke costs one walk; analytics tools aggregate counts by URL path prefix the same way.
@@ -215,6 +257,19 @@ def match(node, word, i):
     return word[i] in node and match(node[word[i]], word, i + 1)
 ```
 
+```cpp
+bool match(Node* node, const string& word, size_t i) {
+    if (i == word.size()) return node->isWord;
+    if (word[i] == '.') {
+        for (Node* child : node->next)
+            if (child && match(child, word, i + 1)) return true;
+        return false;
+    }
+    Node* next = node->next[word[i] - 'a'];
+    return next && match(next, word, i + 1);
+}
+```
+
 > Remember: in a grid search, the trie **is** the pruning. A path that isn't a prefix of any word stops immediately.
 
 Practise with: *Design Add and Search Words*, *Word Search II*.
@@ -259,6 +314,18 @@ def max_xor_with(root, x):            # node = {0: child, 1: child}
         else:
             cur = cur[bit]
     return best
+```
+
+```cpp
+int maxXorWith(Node* root, int x) {    // kids[0] / kids[1]
+    Node* cur = root; int best = 0;
+    for (int b = 30; b >= 0; b--) {
+        int bit = (x >> b) & 1;
+        if (cur->kids[1 - bit]) { best |= 1 << b; cur = cur->kids[1 - bit]; }
+        else cur = cur->kids[bit];
+    }
+    return best;
+}
 ```
 
 > **In real projects:** Network routers do longest-prefix matching on IP address bits with binary tries (Patricia trees).

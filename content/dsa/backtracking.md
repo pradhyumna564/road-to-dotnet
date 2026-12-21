@@ -60,6 +60,18 @@ def backtrack(path, remaining):
         path.pop()                             # unchoose
 ```
 
+```cpp
+void backtrack(State& path, Choices& remaining) {
+    if (isComplete(path)) { results.push_back(path); return; }   // push_back copies
+    for (auto& choice : remaining) {
+        if (!isValid(path, choice)) continue;      // prune
+        apply(path, choice);                       // choose
+        backtrack(path, next(remaining, choice));  // explore
+        undo(path, choice);                        // unchoose
+    }
+}
+```
+
 Three decisions define each problem: **what a choice is**, **when the path is complete**, and **what makes a choice invalid**.
 
 > Remember: when you save a result, save a **copy** (`new List<int>(path)`, `list(path)`). The path keeps changing after you save it.
@@ -112,6 +124,17 @@ def subsets(nums, start, path, res):
         path.pop()
 ```
 
+```cpp
+void subsets(const vector<int>& nums, int start, vector<int>& path, vector<vector<int>>& res) {
+    res.push_back(path);                           // every path is a subset (copied)
+    for (int i = start; i < (int)nums.size(); i++) {
+        path.push_back(nums[i]);
+        subsets(nums, i + 1, path, res);           // i + 1: each element once
+        path.pop_back();
+    }
+}
+```
+
 Variants: recurse with `i` instead of `i + 1` when an element may be **reused** (*Combination Sum*); stop early when the remaining sum goes negative (pruning, which works best on sorted input).
 
 > Remember: **start index** = order doesn't matter (combinations). **used[]** = order matters (permutations).
@@ -160,6 +183,18 @@ def permute(nums, used, path, res):
         used[i] = True; path.append(nums[i])
         permute(nums, used, path, res)
         used[i] = False; path.pop()
+```
+
+```cpp
+void permute(const vector<int>& nums, vector<bool>& used, vector<int>& path, vector<vector<int>>& res) {
+    if (path.size() == nums.size()) { res.push_back(path); return; }
+    for (int i = 0; i < (int)nums.size(); i++) {
+        if (used[i]) continue;
+        used[i] = true; path.push_back(nums[i]);
+        permute(nums, used, path, res);
+        used[i] = false; path.pop_back();
+    }
+}
 ```
 
 > Remember: n elements have n! permutations. n = 10 is already 3.6 million, so these problems keep n small.
@@ -220,6 +255,19 @@ def place(r):
         cols.add(c); diag.add(r - c); anti.add(r + c); queen_at[r] = c
         place(r + 1)
         cols.remove(c); diag.remove(r - c); anti.remove(r + c)
+```
+
+```cpp
+// N-Queens core: one queen per row, O(1) conflict checks
+void place(int r) {
+    if (r == n) { record(); return; }
+    for (int c = 0; c < n; c++) {
+        if (cols.count(c) || diag.count(r - c) || anti.count(r + c)) continue;
+        cols.insert(c); diag.insert(r - c); anti.insert(r + c); queenAt[r] = c;
+        place(r + 1);
+        cols.erase(c); diag.erase(r - c); anti.erase(r + c);
+    }
+}
 ```
 
 > Remember: prune **before** recursing. A check at the leaf still explores the whole exponential tree.

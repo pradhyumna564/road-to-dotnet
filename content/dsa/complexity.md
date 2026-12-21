@@ -28,6 +28,10 @@ def total(a):                        # O(n) time, O(1) space
     return s
 ```
 
+```cpp
+int sum(const vector<int>& a) { int s = 0; for (int x : a) s += x; return s; }   // O(n) time, O(1) space
+```
+
 > Remember: about 10⁸ simple operations take ~1 second. Use the input limits to guess the expected complexity.
 
 > **In real projects:** A nested loop that's fine on 100 test rows times out on 100,000 production rows.

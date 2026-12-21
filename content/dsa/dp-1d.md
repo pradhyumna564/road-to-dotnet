@@ -26,6 +26,16 @@ def climb_stairs(n):
     return 1 if n <= 1 else climb_stairs(n - 1) + climb_stairs(n - 2)
 ```
 
+```cpp
+vector<int> memo;
+int go(int i) {
+    if (i <= 1) return 1;
+    if (memo[i] != 0) return memo[i];
+    return memo[i] = go(i - 1) + go(i - 2);
+}
+int climbStairs(int n) { memo.assign(n + 1, 0); return go(n); }
+```
+
 > **In real projects:** Caching results of an expensive pricing calculation per input — same idea as memoizing recursion.
 
 ## Bottom-up tabulation
@@ -57,6 +67,15 @@ def rob(nums):
     for i in range(2, len(nums) + 1):
         dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1])
     return dp[-1]
+```
+
+```cpp
+int rob(const vector<int>& nums) {
+    vector<int> dp(nums.size() + 1, 0);
+    dp[1] = nums[0];
+    for (size_t i = 2; i <= nums.size(); i++) dp[i] = max(dp[i - 1], dp[i - 2] + nums[i - 1]);
+    return dp[nums.size()];
+}
 ```
 
 > **In real projects:** Computing the cheapest way to make change for a payment, building from small amounts up.

@@ -47,6 +47,22 @@ def dijkstra(g, src):                  # g[u] = list of (to, weight)
     return dist
 ```
 
+```cpp
+vector<int> dijkstra(const vector<vector<pair<int, int>>>& g, int src) {   // g[u] = list of {to, weight}
+    vector<int> dist(g.size(), INT_MAX);
+    dist[src] = 0;
+    priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> pq;    // {dist, node}: min-heap
+    pq.push({0, src});
+    while (!pq.empty()) {
+        auto [d, u] = pq.top(); pq.pop();
+        if (d > dist[u]) continue;
+        for (auto [to, w] : g[u])
+            if (d + w < dist[to]) { dist[to] = d + w; pq.push({dist[to], to}); }
+    }
+    return dist;
+}
+```
+
 > **In real projects:** Google Maps-style routing, cheapest flight search and network packet routing all find lowest-cost paths.
 
 ## Bellman-Ford

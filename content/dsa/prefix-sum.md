@@ -59,6 +59,13 @@ def range_sum(l, r):                        # inclusive l..r
     return prefix[r + 1] - prefix[l]
 ```
 
+```cpp
+vector<int> prefix(nums.size() + 1, 0);
+for (size_t i = 0; i < nums.size(); i++) prefix[i + 1] = prefix[i] + nums[i];
+
+int rangeSum(int l, int r) { return prefix[r + 1] - prefix[l]; }   // inclusive l..r
+```
+
 > Remember: off-by-one errors are the main bug here. Always write down what `prefix[i]` means ("sum of the first i elements") before you use it.
 
 > **In real projects:** Pre-computing cumulative totals once (in a materialised view or a cache) so a dashboard can answer thousands of date-range queries without rescanning raw rows.
@@ -92,6 +99,15 @@ for i, x in enumerate(nums):
         return i
     left += x
 return -1
+```
+
+```cpp
+int total = accumulate(nums.begin(), nums.end(), 0), left = 0;
+for (int i = 0; i < (int)nums.size(); i++) {
+    if (left == total - left - nums[i]) return i;   // left side equals right side
+    left += nums[i];
+}
+return -1;
 ```
 
 > Remember: right = total − left − current. One running variable replaces the second array.
@@ -132,6 +148,17 @@ for x in nums:
     seen[running] += 1
 ```
 
+```cpp
+unordered_map<int, int> seen{{0, 1}};
+int running = 0, count = 0;
+for (int x : nums) {
+    running += x;
+    auto it = seen.find(running - k);               // earlier prefixes that complete a sum of k
+    if (it != seen.end()) count += it->second;
+    seen[running]++;
+}
+```
+
 This is the *Two Sum* idea applied to prefix sums: look up the complement you need among the values you've already seen.
 
 **Variations:**
@@ -168,6 +195,13 @@ for l, r, v in updates:
 result = list(itertools.accumulate(diff[:n]))
 ```
 
+```cpp
+vector<int> diff(n + 1, 0);
+for (auto& u : updates) { diff[u[0]] += u[2]; diff[u[1] + 1] -= u[2]; }   // u = {l, r, v}
+vector<int> result(n);
+for (int i = 0, run = 0; i < n; i++) { run += diff[i]; result[i] = run; }
+```
+
 That's O(n + number of updates), instead of O(n × updates).
 
 > Remember: the prefix sum turns a difference array back into values. Ranges in, one pass out.
@@ -198,6 +232,13 @@ P = [[0] * (cols + 1) for _ in range(rows + 1)]
 for r in range(rows):
     for c in range(cols):
         P[r + 1][c + 1] = grid[r][c] + P[r][c + 1] + P[r + 1][c] - P[r][c]
+```
+
+```cpp
+vector<vector<int>> P(rows + 1, vector<int>(cols + 1, 0));
+for (int r = 0; r < rows; r++)
+    for (int c = 0; c < cols; c++)
+        P[r + 1][c + 1] = grid[r][c] + P[r][c + 1] + P[r + 1][c] - P[r][c];
 ```
 
 The `− P[r][c]` term is there because the block above and the block to the left both contain the top-left corner, so it gets added twice.

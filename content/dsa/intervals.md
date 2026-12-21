@@ -44,6 +44,19 @@ def merge(iv):
     return res
 ```
 
+```cpp
+vector<vector<int>> merge(vector<vector<int>>& iv) {
+    sort(iv.begin(), iv.end());                    // vectors compare by [0] first, then [1]
+    vector<vector<int>> res;
+    for (auto& cur : iv) {
+        if (!res.empty() && cur[0] <= res.back()[1])
+            res.back()[1] = max(res.back()[1], cur[1]);
+        else res.push_back(cur);
+    }
+    return res;
+}
+```
+
 > **In real projects:** Combining overlapping maintenance windows or booked time slots into free/busy blocks.
 
 ## Overlap detection

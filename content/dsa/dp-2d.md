@@ -29,6 +29,15 @@ def unique_paths(m, n):
     return dp[m - 1][n - 1]
 ```
 
+```cpp
+int uniquePaths(int m, int n) {
+    vector<vector<int>> dp(m, vector<int>(n));
+    for (int r = 0; r < m; r++) for (int c = 0; c < n; c++)
+        dp[r][c] = (r == 0 || c == 0) ? 1 : dp[r - 1][c] + dp[r][c - 1];
+    return dp[m - 1][n - 1];
+}
+```
+
 > **In real projects:** Counting or costing paths on a map grid — robot movement, warehouse picking routes.
 
 ## Two-string DP
@@ -62,6 +71,16 @@ def lcs(a, b):
         for j in range(1, len(b) + 1):
             dp[i][j] = dp[i - 1][j - 1] + 1 if a[i - 1] == b[j - 1] else max(dp[i - 1][j], dp[i][j - 1])
     return dp[len(a)][len(b)]
+```
+
+```cpp
+int longestCommonSubsequence(const string& a, const string& b) {
+    vector<vector<int>> dp(a.size() + 1, vector<int>(b.size() + 1, 0));
+    for (size_t i = 1; i <= a.size(); i++)
+        for (size_t j = 1; j <= b.size(); j++)
+            dp[i][j] = a[i - 1] == b[j - 1] ? dp[i - 1][j - 1] + 1 : max(dp[i - 1][j], dp[i][j - 1]);
+    return dp[a.size()][b.size()];
+}
 ```
 
 > **In real projects:** `git diff`, spell-checkers and fuzzy name matching use LCS and edit distance.

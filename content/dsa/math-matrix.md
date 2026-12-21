@@ -27,6 +27,14 @@ def rotate(m):
     for row in m:
         row.reverse()
 ```
+
+```cpp
+void rotate(vector<vector<int>>& m) {
+    int n = m.size();
+    for (int i = 0; i < n; i++) for (int j = i + 1; j < n; j++) swap(m[i][j], m[j][i]);   // transpose
+    for (auto& row : m) reverse(row.begin(), row.end());                                   // mirror each row
+}
+```
 Spiral: keep four boundaries (top, bottom, left, right) and shrink them after each side.
 
 > **In real projects:** Image rotation in photo apps, and rotating game boards.
@@ -69,6 +77,15 @@ def my_pow(x, n):
         x *= x
         n >>= 1
     return res
+```
+
+```cpp
+double myPow(double x, long long n) {             // long long: -(-2^31) overflows int
+    if (n < 0) { x = 1 / x; n = -n; }
+    double res = 1;
+    while (n > 0) { if (n & 1) res *= x; x *= x; n >>= 1; }
+    return res;
+}
 ```
 
 > **In real projects:** Modular exponentiation is at the heart of RSA encryption used by HTTPS.

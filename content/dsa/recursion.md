@@ -18,6 +18,10 @@ def total(a, i=0):
     return 0 if i == len(a) else a[i] + total(a, i + 1)   # base: past the end
 ```
 
+```cpp
+int sum(const vector<int>& a, int i) { return i == (int)a.size() ? 0 : a[i] + sum(a, i + 1); }   // base: past the end
+```
+
 > Remember: base case first, then make sure every recursive call moves **toward** it. A call that doesn't shrink the input never stops.
 
 > **In real projects:** Walking a folder tree to total its size, rendering nested comments or menus, evaluating JSON/XML documents, and traversing an expression tree in a compiler are all naturally recursive.
@@ -79,6 +83,14 @@ def reverse(s, l, r):
     reverse(s, l + 1, r - 1)                  # smaller problem
 ```
 
+```cpp
+void reverse(string& s, int l, int r) {
+    if (l >= r) return;                       // base: 0 or 1 chars left
+    swap(s[l], s[r]);
+    reverse(s, l + 1, r - 1);                 // smaller problem
+}
+```
+
 On a linked list, "the rest" is `head.next`: solve it recursively, then fix up the first node or two. *Swap Nodes in Pairs* swaps the first two nodes and attaches `SwapPairs(third)`.
 
 > Remember: reduce-by-one recursion is O(n) deep. Fine for n = 1,000, dangerous for n = 1,000,000.
@@ -113,6 +125,14 @@ def pow_(x, n):
         return 1.0
     half = pow_(x, n // 2)                    # ONE recursive call, reused
     return half * half if n % 2 == 0 else half * half * x
+```
+
+```cpp
+double power(double x, long long n) {        // "pow" is taken by <cmath>
+    if (n == 0) return 1;
+    double half = power(x, n / 2);            // ONE recursive call, reused
+    return n % 2 == 0 ? half * half : half * half * x;
+}
 ```
 
 Calling `Pow(x, n/2)` **twice** instead of storing `half` turns O(log n) back into O(n). With two halves that are genuinely different (merge sort, *Different Ways to Add Parentheses*), you split, solve both and combine.
@@ -152,6 +172,18 @@ long fib(int n) {
 @functools.cache
 def fib(n):
     return n if n < 2 else fib(n - 1) + fib(n - 2)
+```
+
+```cpp
+unordered_map<int, long long> memo;
+long long fib(int n) {
+    if (n < 2) return n;
+    auto it = memo.find(n);
+    if (it != memo.end()) return it->second;
+    long long r = fib(n - 1) + fib(n - 2);
+    memo[n] = r;
+    return r;
+}
 ```
 
 Time with memoization = (number of distinct states) × (work per state). Here that's n × O(1) = O(n). This is exactly **top-down dynamic programming**; the DP lessons build on it.
@@ -214,6 +246,21 @@ def decode(s):
                 out.append(c)
         return ''.join(out)
     return parse()
+```
+
+```cpp
+size_t i = 0;
+string decode(const string& s) {
+    string out;
+    int k = 0;
+    while (i < s.size() && s[i] != ']') {
+        char c = s[i++];
+        if (isdigit(c)) k = k * 10 + (c - '0');
+        else if (c == '[') { string inner = decode(s); i++; while (k-- > 0) out += inner; k = 0; }
+        else out += c;
+    }
+    return out;
+}
 ```
 
 > Remember: one function per kind of thing in the grammar, and a shared index that only ever moves forward. That's a **recursive descent parser**.

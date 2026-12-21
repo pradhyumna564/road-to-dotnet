@@ -67,6 +67,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool exist(vector<vector<char>>& board, string word) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().exist([["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "ABCCED")` => `True`
 - `Solution().exist([["A","B","C","E"],["S","F","C","S"],["A","D","E","E"]], "SEE")` => `True`
@@ -138,6 +147,29 @@ class Solution:
             return ok
 
         return any(dfs(r, c, 0) for r in range(m) for c in range(n))
+```
+
+```cpp
+class Solution {
+public:
+    bool exist(vector<vector<char>>& board, string word) {
+        vector<vector<bool>> seen(board.size(), vector<bool>(board[0].size(), false));
+        for (int r = 0; r < (int)board.size(); r++)
+            for (int c = 0; c < (int)board[0].size(); c++)
+                if (dfs(board, word, seen, r, c, 0)) return true;
+        return false;
+    }
+private:
+    bool dfs(vector<vector<char>>& b, const string& w, vector<vector<bool>>& seen, int r, int c, size_t i) {
+        if (i == w.size()) return true;
+        if (r < 0 || c < 0 || r >= (int)b.size() || c >= (int)b[0].size() || seen[r][c] || b[r][c] != w[i]) return false;
+        seen[r][c] = true;
+        bool ok = dfs(b, w, seen, r + 1, c, i + 1) || dfs(b, w, seen, r - 1, c, i + 1)
+               || dfs(b, w, seen, r, c + 1, i + 1) || dfs(b, w, seen, r, c - 1, i + 1);
+        seen[r][c] = false;
+        return ok;
+    }
+};
 ```
 
 ### Complexity
@@ -223,6 +255,34 @@ class Solution:
             return ok
 
         return any(dfs(r, c, 0) for r in range(m) for c in range(n))
+```
+
+```cpp
+class Solution {
+public:
+    bool exist(vector<vector<char>>& board, string word) {
+        int count[128] = {}, need[128] = {};
+        for (auto& row : board) for (char ch : row) count[(int)ch]++;
+        for (char ch : word) if (++need[(int)ch] > count[(int)ch]) return false;   // not enough letters
+        if (count[(int)word.back()] < count[(int)word[0]])
+            reverse(word.begin(), word.end());     // start from the rarer end
+        for (int r = 0; r < (int)board.size(); r++)
+            for (int c = 0; c < (int)board[0].size(); c++)
+                if (dfs(board, word, r, c, 0)) return true;
+        return false;
+    }
+private:
+    bool dfs(vector<vector<char>>& b, const string& w, int r, int c, size_t i) {
+        if (i == w.size()) return true;
+        if (r < 0 || c < 0 || r >= (int)b.size() || c >= (int)b[0].size() || b[r][c] != w[i]) return false;
+        char saved = b[r][c];
+        b[r][c] = '#';                             // mark in place
+        bool ok = dfs(b, w, r + 1, c, i + 1) || dfs(b, w, r - 1, c, i + 1)
+               || dfs(b, w, r, c + 1, i + 1) || dfs(b, w, r, c - 1, i + 1);
+        b[r][c] = saved;
+        return ok;
+    }
+};
 ```
 
 ### Dry run — `"SEE"` on the example board

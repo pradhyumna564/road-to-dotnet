@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(sorted, Solution().combinationSum([2, 3, 6, 7], 7)))` => `[[2, 2, 3], [7]]`
 - `sorted(map(sorted, Solution().combinationSum([2, 3, 5], 8)))` => `[[2, 2, 2, 2], [2, 3, 3], [3, 5]]`
@@ -129,6 +138,27 @@ class Solution:
 
         go(0, target)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
+        vector<vector<int>> res;
+        vector<int> path;
+        go(candidates, 0, target, path, res);
+        return res;
+    }
+private:
+    void go(const vector<int>& c, int i, int remaining, vector<int>& path, vector<vector<int>>& res) {
+        if (remaining == 0) { res.push_back(path); return; }
+        if (i == (int)c.size() || remaining < 0) return;
+        path.push_back(c[i]);
+        go(c, i, remaining - c[i], path, res);     // use c[i] again
+        path.pop_back();
+        go(c, i + 1, remaining, path, res);        // move past c[i]
+    }
+};
 ```
 
 ### Complexity
@@ -201,6 +231,30 @@ class Solution:
 
         dfs(0, target)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum(vector<int>& candidates, int target) {
+        vector<int> c = candidates;
+        sort(c.begin(), c.end());
+        vector<vector<int>> res;
+        vector<int> path;
+        dfs(c, 0, target, path, res);
+        return res;
+    }
+private:
+    void dfs(const vector<int>& c, int start, int remaining, vector<int>& path, vector<vector<int>>& res) {
+        if (remaining == 0) { res.push_back(path); return; }
+        for (int i = start; i < (int)c.size(); i++) {
+            if (c[i] > remaining) break;           // sorted: the rest are bigger too
+            path.push_back(c[i]);
+            dfs(c, i, remaining - c[i], path, res);
+            path.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — `[2,3,6,7]`, target 7

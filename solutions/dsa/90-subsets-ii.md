@@ -54,6 +54,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsetsWithDup(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(sorted, Solution().subsetsWithDup([1, 2, 2])))` => `[[], [1], [1, 2], [1, 2, 2], [2], [2, 2]]`
 - `sorted(map(sorted, Solution().subsetsWithDup([0])))` => `[[], [0]]`
@@ -105,6 +114,23 @@ class Solution:
         a, n = sorted(nums), len(nums)
         seen = {tuple(a[i] for i in range(n) if mask >> i & 1) for mask in range(1 << n)}
         return [list(t) for t in seen]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsetsWithDup(vector<int>& nums) {
+        vector<int> a = nums;
+        sort(a.begin(), a.end());
+        set<vector<int>> seen;                     // a set drops the duplicates
+        for (int mask = 0; mask < (1 << a.size()); mask++) {
+            vector<int> sub;
+            for (size_t i = 0; i < a.size(); i++) if (mask >> i & 1) sub.push_back(a[i]);
+            seen.insert(sub);
+        }
+        return vector<vector<int>>(seen.begin(), seen.end());
+    }
+};
 ```
 
 ### Complexity
@@ -175,6 +201,30 @@ class Solution:
 
         dfs(0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsetsWithDup(vector<int>& nums) {
+        vector<int> a = nums;
+        sort(a.begin(), a.end());
+        vector<vector<int>> res;
+        vector<int> path;
+        dfs(a, 0, path, res);
+        return res;
+    }
+private:
+    void dfs(const vector<int>& a, int start, vector<int>& path, vector<vector<int>>& res) {
+        res.push_back(path);
+        for (int i = start; i < (int)a.size(); i++) {
+            if (i > start && a[i] == a[i - 1]) continue;   // same value at the same level: skip
+            path.push_back(a[i]);
+            dfs(a, i + 1, path, res);
+            path.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — `[1,2,2]`

@@ -54,6 +54,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<string>> partition(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().partition("aab"))` => `[["a", "a", "b"], ["aa", "b"]]`
 - `Solution().partition("a")` => `[["a"]]`
@@ -127,6 +136,32 @@ class Solution:
 
         dfs(0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> partition(string s) {
+        vector<vector<string>> res;
+        vector<string> path;
+        dfs(s, 0, path, res);
+        return res;
+    }
+private:
+    void dfs(const string& s, size_t start, vector<string>& path, vector<vector<string>>& res) {
+        if (start == s.size()) { res.push_back(path); return; }
+        for (size_t end = start; end < s.size(); end++) {
+            if (!isPal(s, start, end)) continue;
+            path.push_back(s.substr(start, end - start + 1));
+            dfs(s, end + 1, path, res);
+            path.pop_back();
+        }
+    }
+    bool isPal(const string& s, int i, int j) {
+        while (i < j) if (s[i++] != s[j--]) return false;
+        return true;
+    }
+};
 ```
 
 ### Complexity
@@ -209,6 +244,33 @@ class Solution:
 
         dfs(0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> partition(string s) {
+        int n = s.size();
+        vector<vector<bool>> isPal(n, vector<bool>(n, false));
+        for (int i = n - 1; i >= 0; i--)
+            for (int j = i; j < n; j++)
+                isPal[i][j] = s[i] == s[j] && (j - i < 2 || isPal[i + 1][j - 1]);
+        vector<vector<string>> res;
+        vector<string> path;
+        dfs(s, isPal, 0, path, res);
+        return res;
+    }
+private:
+    void dfs(const string& s, const vector<vector<bool>>& isPal, int start, vector<string>& path, vector<vector<string>>& res) {
+        if (start == (int)s.size()) { res.push_back(path); return; }
+        for (int end = start; end < (int)s.size(); end++) {
+            if (!isPal[start][end]) continue;      // O(1) lookup
+            path.push_back(s.substr(start, end - start + 1));
+            dfs(s, isPal, end + 1, path, res);
+            path.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — `"aab"`

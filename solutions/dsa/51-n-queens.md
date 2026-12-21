@@ -54,6 +54,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<string>> solveNQueens(int n) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().solveNQueens(4))` => `[["..Q.", "Q...", "...Q", ".Q.."], [".Q..", "...Q", "Q...", "..Q."]]`
 - `Solution().solveNQueens(1)` => `[["Q"]]`
@@ -142,6 +151,35 @@ class Solution:
         return res
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<string>> solveNQueens(int n) {
+        vector<vector<string>> res;
+        vector<int> col(n);
+        place(0, n, col, res);
+        return res;
+    }
+private:
+    void place(int r, int n, vector<int>& col, vector<vector<string>>& res) {
+        if (r == n) {
+            vector<string> board;
+            for (int c : col) board.push_back(string(c, '.') + "Q" + string(n - c - 1, '.'));
+            res.push_back(board);
+            return;
+        }
+        for (int c = 0; c < n; c++) {
+            bool safe = true;
+            for (int pr = 0; pr < r && safe; pr++)   // check every queen placed so far
+                if (col[pr] == c || abs(col[pr] - c) == r - pr) safe = false;
+            if (!safe) continue;
+            col[r] = c;
+            place(r + 1, n, col, res);
+        }
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n! · n) roughly — each check costs O(n).
 - **Space:** O(n) besides the output
@@ -224,6 +262,38 @@ class Solution:
 
         place(0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> solveNQueens(int n) {
+        this->n = n;
+        col.assign(n, 0);
+        cols.clear(); diag.clear(); anti.clear(); res.clear();
+        place(0);
+        return res;
+    }
+private:
+    int n = 0;
+    vector<int> col;
+    unordered_set<int> cols, diag, anti;           // used columns, r-c and r+c diagonals
+    vector<vector<string>> res;
+    void place(int r) {
+        if (r == n) {
+            vector<string> board;
+            for (int c : col) board.push_back(string(c, '.') + "Q" + string(n - c - 1, '.'));
+            res.push_back(board);
+            return;
+        }
+        for (int c = 0; c < n; c++) {
+            if (cols.count(c) || diag.count(r - c) || anti.count(r + c)) continue;
+            cols.insert(c); diag.insert(r - c); anti.insert(r + c); col[r] = c;
+            place(r + 1);
+            cols.erase(c); diag.erase(r - c); anti.erase(r + c);
+        }
+    }
+};
 ```
 
 ### Dry run — n = 4 (the first solution found)

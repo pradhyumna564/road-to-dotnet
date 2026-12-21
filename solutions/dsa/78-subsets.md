@@ -54,6 +54,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsets(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(sorted, Solution().subsets([1, 2, 3])))` => `[[], [1], [1, 2], [1, 2, 3], [1, 3], [2], [2, 3], [3]]`
 - `sorted(map(sorted, Solution().subsets([0])))` => `[[], [0]]`
@@ -101,6 +110,22 @@ class Solution:
     def subsets(self, nums: List[int]) -> List[List[int]]:
         n = len(nums)
         return [[nums[i] for i in range(n) if mask >> i & 1] for mask in range(1 << n)]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsets(vector<int>& nums) {
+        int n = nums.size();
+        vector<vector<int>> res;
+        for (int mask = 0; mask < (1 << n); mask++) {   // bit i set = take nums[i]
+            vector<int> sub;
+            for (int i = 0; i < n; i++) if (mask >> i & 1) sub.push_back(nums[i]);
+            res.push_back(sub);
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -163,6 +188,27 @@ class Solution:
 
         dfs(0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> subsets(vector<int>& nums) {
+        vector<vector<int>> res;
+        vector<int> path;
+        dfs(nums, 0, path, res);
+        return res;
+    }
+private:
+    void dfs(const vector<int>& nums, int start, vector<int>& path, vector<vector<int>>& res) {
+        res.push_back(path);                       // every node of the tree is a subset
+        for (int i = start; i < (int)nums.size(); i++) {
+            path.push_back(nums[i]);
+            dfs(nums, i + 1, path, res);
+            path.pop_back();                       // undo the choice
+        }
+    }
+};
 ```
 
 ### Dry run — `[1,2,3]`

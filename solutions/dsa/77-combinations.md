@@ -54,6 +54,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combine(int n, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(sorted, Solution().combine(4, 2)))` => `[[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]]`
 - `sorted(map(sorted, Solution().combine(1, 1)))` => `[[1]]`
@@ -116,6 +125,25 @@ class Solution:
 
         go(1)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combine(int n, int k) {
+        vector<vector<int>> res;
+        vector<int> path;
+        go(1, n, k, path, res);
+        return res;
+    }
+private:
+    void go(int x, int n, int k, vector<int>& path, vector<vector<int>>& res) {
+        if ((int)path.size() == k) { res.push_back(path); return; }
+        if (x > n) return;
+        path.push_back(x); go(x + 1, n, k, path, res); path.pop_back();   // take x
+        go(x + 1, n, k, path, res);                                       // skip x
+    }
+};
 ```
 
 ### Complexity
@@ -183,6 +211,28 @@ class Solution:
 
         dfs(1)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combine(int n, int k) {
+        vector<vector<int>> res;
+        vector<int> path;
+        dfs(1, n, k, path, res);
+        return res;
+    }
+private:
+    void dfs(int start, int n, int k, vector<int>& path, vector<vector<int>>& res) {
+        if ((int)path.size() == k) { res.push_back(path); return; }
+        int need = k - path.size();
+        for (int x = start; x <= n - need + 1; x++) {   // leave room for the rest
+            path.push_back(x);
+            dfs(x + 1, n, k, path, res);
+            path.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — n = 4, k = 2

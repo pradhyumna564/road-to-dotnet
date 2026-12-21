@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<string> letterCombinations(string digits) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().letterCombinations("23"))` => `["ad", "ae", "af", "bd", "be", "bf", "cd", "ce", "cf"]`
 - `Solution().letterCombinations("")` => `[]`
@@ -110,6 +119,24 @@ class Solution:
         for d in digits:
             res = [p + c for p in res for c in keys[d]]
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<string> letterCombinations(string digits) {
+        if (digits.empty()) return {};
+        vector<string> res{""};
+        for (char d : digits) {                    // extend every string by each letter
+            vector<string> next;
+            for (auto& p : res) for (char c : KEYS[d - '0']) next.push_back(p + c);
+            res = next;
+        }
+        return res;
+    }
+private:
+    const vector<string> KEYS{"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+};
 ```
 
 ### Complexity
@@ -182,6 +209,29 @@ class Solution:
 
         dfs(0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<string> letterCombinations(string digits) {
+        vector<string> res;
+        if (digits.empty()) return res;
+        string cur;
+        dfs(digits, 0, cur, res);
+        return res;
+    }
+private:
+    const vector<string> KEYS{"", "", "abc", "def", "ghi", "jkl", "mno", "pqrs", "tuv", "wxyz"};
+    void dfs(const string& digits, size_t i, string& cur, vector<string>& res) {
+        if (i == digits.size()) { res.push_back(cur); return; }
+        for (char c : KEYS[digits[i] - '0']) {
+            cur.push_back(c);
+            dfs(digits, i + 1, cur, res);
+            cur.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — `"23"`

@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> permute(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(list, Solution().permute([1, 2, 3])))` => `[[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]`
 - `sorted(map(list, Solution().permute([0, 1])))` => `[[0, 1], [1, 0]]`
@@ -119,6 +128,26 @@ class Solution:
         for x in nums:
             res = [p[:pos] + [x] + p[pos:] for p in res for pos in range(len(p) + 1)]
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> permute(vector<int>& nums) {
+        vector<vector<int>> res{{}};
+        for (int x : nums) {                       // insert x into every gap
+            vector<vector<int>> next;
+            for (auto& p : res)
+                for (size_t pos = 0; pos <= p.size(); pos++) {
+                    vector<int> q = p;
+                    q.insert(q.begin() + pos, x);
+                    next.push_back(q);
+                }
+            res = next;
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -188,6 +217,29 @@ class Solution:
 
         dfs()
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> permute(vector<int>& nums) {
+        vector<vector<int>> res;
+        vector<int> path;
+        vector<bool> used(nums.size(), false);
+        dfs(nums, used, path, res);
+        return res;
+    }
+private:
+    void dfs(const vector<int>& nums, vector<bool>& used, vector<int>& path, vector<vector<int>>& res) {
+        if (path.size() == nums.size()) { res.push_back(path); return; }
+        for (size_t i = 0; i < nums.size(); i++) {
+            if (used[i]) continue;
+            used[i] = true; path.push_back(nums[i]);
+            dfs(nums, used, path, res);
+            used[i] = false; path.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — `[1,2,3]` (first branch)

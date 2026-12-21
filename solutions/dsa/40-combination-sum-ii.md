@@ -55,6 +55,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(sorted, Solution().combinationSum2([10, 1, 2, 7, 6, 1, 5], 8)))` => `[[1, 1, 6], [1, 2, 5], [1, 7], [2, 6]]`
 - `sorted(map(sorted, Solution().combinationSum2([2, 5, 2, 1, 2], 5)))` => `[[1, 2, 2], [5]]`
@@ -128,6 +137,29 @@ class Solution:
 
         dfs(0, target)
         return [list(t) for t in seen]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+        vector<int> c = candidates;
+        sort(c.begin(), c.end());
+        set<vector<int>> seen;
+        vector<int> path;
+        dfs(c, 0, target, path, seen);
+        return vector<vector<int>>(seen.begin(), seen.end());
+    }
+private:
+    void dfs(const vector<int>& c, int start, int remaining, vector<int>& path, set<vector<int>>& seen) {
+        if (remaining == 0) { seen.insert(path); return; }
+        for (int i = start; i < (int)c.size() && c[i] <= remaining; i++) {
+            path.push_back(c[i]);
+            dfs(c, i + 1, remaining - c[i], path, seen);
+            path.pop_back();
+        }
+    }
+};
 ```
 
 ### Complexity
@@ -204,6 +236,31 @@ class Solution:
 
         dfs(0, target)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> combinationSum2(vector<int>& candidates, int target) {
+        vector<int> c = candidates;
+        sort(c.begin(), c.end());
+        vector<vector<int>> res;
+        vector<int> path;
+        dfs(c, 0, target, path, res);
+        return res;
+    }
+private:
+    void dfs(const vector<int>& c, int start, int remaining, vector<int>& path, vector<vector<int>>& res) {
+        if (remaining == 0) { res.push_back(path); return; }
+        for (int i = start; i < (int)c.size(); i++) {
+            if (i > start && c[i] == c[i - 1]) continue;   // skip duplicate choices at this level
+            if (c[i] > remaining) break;
+            path.push_back(c[i]);
+            dfs(c, i + 1, remaining - c[i], path, res);
+            path.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — `[2,5,2,1,2]`, target 5 → sorted `[1,2,2,2,5]`

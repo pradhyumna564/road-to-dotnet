@@ -53,6 +53,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<string> generateParenthesis(int n) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().generateParenthesis(3))` => `["((()))", "(()())", "(())()", "()(())", "()()()"]`
 - `Solution().generateParenthesis(1)` => `["()"]`
@@ -120,6 +129,29 @@ class Solution:
         return ["".join(p) for p in itertools.product("()", repeat=2 * n) if valid(p)]
 ```
 
+```cpp
+class Solution {
+public:
+    vector<string> generateParenthesis(int n) {
+        vector<string> res;
+        string buf(2 * n, ' ');
+        gen(buf, 0, res);
+        return res;
+    }
+private:
+    void gen(string& buf, size_t pos, vector<string>& res) {
+        if (pos == buf.size()) { if (valid(buf)) res.push_back(buf); return; }
+        buf[pos] = '('; gen(buf, pos + 1, res);
+        buf[pos] = ')'; gen(buf, pos + 1, res);
+    }
+    bool valid(const string& buf) {
+        int bal = 0;
+        for (char c : buf) { bal += c == '(' ? 1 : -1; if (bal < 0) return false; }
+        return bal == 0;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n · 2^(2n))
 - **Space:** O(n) besides the output
@@ -177,6 +209,24 @@ class Solution:
 
         dfs(0, 0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<string> generateParenthesis(int n) {
+        vector<string> res;
+        string cur;
+        dfs(n, 0, 0, cur, res);
+        return res;
+    }
+private:
+    void dfs(int n, int open, int close, string& cur, vector<string>& res) {
+        if ((int)cur.size() == 2 * n) { res.push_back(cur); return; }
+        if (open < n) { cur.push_back('('); dfs(n, open + 1, close, cur, res); cur.pop_back(); }
+        if (close < open) { cur.push_back(')'); dfs(n, open, close + 1, cur, res); cur.pop_back(); }
+    }
+};
 ```
 
 ### Dry run — n = 2

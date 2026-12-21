@@ -67,6 +67,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    TreeNode* invertTree(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `tree_to_list(Solution().invertTree(build_tree([4, 2, 7, 1, 3, 6, 9])))` => `[4, 7, 2, 9, 6, 3, 1]`
 - `tree_to_list(Solution().invertTree(build_tree([2, 1, 3])))` => `[2, 3, 1]`
@@ -110,6 +119,19 @@ class Solution:
         self.invertTree(root.left)
         self.invertTree(root.right)
         return root
+```
+
+```cpp
+class Solution {
+public:
+    TreeNode* invertTree(TreeNode* root) {
+        if (!root) return nullptr;
+        swap(root->left, root->right);
+        invertTree(root->left);
+        invertTree(root->right);
+        return root;
+    }
+};
 ```
 
 ### Complexity
@@ -164,6 +186,23 @@ class Solution:
             if n.left: q.append(n.left)
             if n.right: q.append(n.right)
         return root
+```
+
+```cpp
+class Solution {
+public:
+    TreeNode* invertTree(TreeNode* root) {
+        queue<TreeNode*> q;
+        if (root) q.push(root);
+        while (!q.empty()) {
+            TreeNode* n = q.front(); q.pop();
+            swap(n->left, n->right);
+            if (n->left) q.push(n->left);
+            if (n->right) q.push(n->right);
+        }
+        return root;
+    }
+};
 ```
 
 ### Dry run — `[2,1,3]`

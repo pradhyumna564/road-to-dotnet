@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int goodNodes(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().goodNodes(build_tree([3, 1, 4, 3, None, 1, 5]))` => `4`
 - `Solution().goodNodes(build_tree([3, 3, None, 4, 2]))` => `3`
@@ -122,6 +131,23 @@ class Solution:
         return dfs(root)
 ```
 
+```cpp
+class Solution {
+public:
+    int goodNodes(TreeNode* root) {
+        if (!root) return 0;
+        int good = 1;
+        for (int v : path) if (v > root->val) { good = 0; break; }   // scan the whole path
+        path.push_back(root->val);
+        good += goodNodes(root->left) + goodNodes(root->right);
+        path.pop_back();
+        return good;
+    }
+private:
+    vector<int> path;
+};
+```
+
 ### Complexity
 - **Time:** O(n · h)
 - **Space:** O(h)
@@ -166,6 +192,20 @@ class Solution:
             m = max(max_so_far, n.val)
             return good + dfs(n.left, m) + dfs(n.right, m)
         return dfs(root, float('-inf'))
+```
+
+```cpp
+class Solution {
+public:
+    int goodNodes(TreeNode* root) { return dfs(root, INT_MIN); }
+private:
+    int dfs(TreeNode* n, int maxSoFar) {
+        if (!n) return 0;
+        int good = n->val >= maxSoFar ? 1 : 0;
+        int m = max(maxSoFar, n->val);             // pass the path maximum down
+        return good + dfs(n->left, m) + dfs(n->right, m);
+    }
+};
 ```
 
 ### Dry run — `[3,1,4,3,null,1,5]`

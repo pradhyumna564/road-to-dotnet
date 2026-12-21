@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda r: Solution().lowestCommonAncestor(r, find_node(r, 2), find_node(r, 8)).val)(build_tree([6, 2, 8, 0, 4, 7, 9, None, None, 3, 5]))` => `6`
 - `(lambda r: Solution().lowestCommonAncestor(r, find_node(r, 2), find_node(r, 4)).val)(build_tree([6, 2, 8, 0, 4, 7, 9, None, None, 3, 5]))` => `2`
@@ -108,6 +117,19 @@ class Solution:
         if l and r:
             return root
         return l or r
+```
+
+```cpp
+class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+        if (!root || root == p || root == q) return root;
+        TreeNode* l = lowestCommonAncestor(root->left, p, q);
+        TreeNode* r = lowestCommonAncestor(root->right, p, q);
+        if (l && r) return root;                   // p and q on different sides
+        return l ? l : r;
+    }
+};
 ```
 
 ### Complexity
@@ -161,6 +183,21 @@ class Solution:
             else:
                 return cur
         return None
+```
+
+```cpp
+class Solution {
+public:
+    TreeNode* lowestCommonAncestor(TreeNode* root, TreeNode* p, TreeNode* q) {
+        TreeNode* cur = root;
+        while (cur) {
+            if (p->val < cur->val && q->val < cur->val) cur = cur->left;
+            else if (p->val > cur->val && q->val > cur->val) cur = cur->right;
+            else return cur;                       // they split here (or one is cur)
+        }
+        return nullptr;
+    }
+};
 ```
 
 ### Dry run — p = 3, q = 5

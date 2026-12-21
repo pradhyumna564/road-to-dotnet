@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
+
+    }
+};
+```
+
 ## Tests
 - `tree_to_list(Solution().buildTree([3, 9, 20, 15, 7], [9, 3, 15, 20, 7]))` => `[3, 9, 20, None, None, 15, 7]`
 - `tree_to_list(Solution().buildTree([-1], [-1]))` => `[-1]`
@@ -110,6 +119,22 @@ class Solution:
         root.left = self.buildTree(preorder[1:mid + 1], inorder[:mid])
         root.right = self.buildTree(preorder[mid + 1:], inorder[mid + 1:])
         return root
+```
+
+```cpp
+class Solution {
+public:
+    TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
+        if (preorder.empty()) return nullptr;
+        TreeNode* root = new TreeNode(preorder[0]);
+        int mid = find(inorder.begin(), inorder.end(), preorder[0]) - inorder.begin();
+        vector<int> preL(preorder.begin() + 1, preorder.begin() + mid + 1), inL(inorder.begin(), inorder.begin() + mid);
+        vector<int> preR(preorder.begin() + mid + 1, preorder.end()), inR(inorder.begin() + mid + 1, inorder.end());
+        root->left = buildTree(preL, inL);
+        root->right = buildTree(preR, inR);
+        return root;
+    }
+};
 ```
 
 ### Complexity
@@ -182,6 +207,31 @@ class Solution:
             node.right = build(m + 1, hi)
             return node
         return build(0, len(inorder) - 1)
+```
+
+```cpp
+class Solution {
+public:
+    TreeNode* buildTree(vector<int>& preorder, vector<int>& inorder) {
+        pre = 0;
+        this->preorder = &preorder;
+        pos.clear();
+        for (int i = 0; i < (int)inorder.size(); i++) pos[inorder[i]] = i;
+        return build(0, (int)inorder.size() - 1);
+    }
+private:
+    int pre = 0;
+    vector<int>* preorder = nullptr;
+    unordered_map<int, int> pos;                   // value -> index in inorder
+    TreeNode* build(int lo, int hi) {
+        if (lo > hi) return nullptr;
+        TreeNode* node = new TreeNode((*preorder)[pre++]);
+        int m = pos[node->val];
+        node->left = build(lo, m - 1);
+        node->right = build(m + 1, hi);
+        return node;
+    }
+};
 ```
 
 ### Dry run — preorder `[3,9,20,15,7]`, inorder `[9,3,15,20,7]`

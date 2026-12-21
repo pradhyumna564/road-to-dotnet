@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isValidBST(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isValidBST(build_tree([2, 1, 3]))` => `True`
 - `Solution().isValidBST(build_tree([5, 1, 4, None, None, 3, 6]))` => `False`
@@ -114,6 +123,23 @@ class Solution:
         return all(a < b for a, b in zip(vals, vals[1:]))
 ```
 
+```cpp
+class Solution {
+public:
+    bool isValidBST(TreeNode* root) {
+        vector<int> vals;
+        in(root, vals);
+        for (size_t i = 1; i < vals.size(); i++) if (vals[i] <= vals[i - 1]) return false;
+        return true;                               // inorder must be strictly increasing
+    }
+private:
+    void in(TreeNode* n, vector<int>& vals) {
+        if (!n) return;
+        in(n->left, vals); vals.push_back(n->val); in(n->right, vals);
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n) for the list (keeping just the previous value brings it to O(h)).
@@ -156,6 +182,19 @@ class Solution:
                 return False
             return valid(n.left, low, n.val) and valid(n.right, n.val, high)
         return valid(root, float('-inf'), float('inf'))
+```
+
+```cpp
+class Solution {
+public:
+    bool isValidBST(TreeNode* root) { return valid(root, LLONG_MIN, LLONG_MAX); }
+private:
+    bool valid(TreeNode* n, long long low, long long high) {
+        if (!n) return true;
+        if (n->val <= low || n->val >= high) return false;
+        return valid(n->left, low, n->val) && valid(n->right, n->val, high);
+    }
+};
 ```
 
 ### Dry run — `[5,4,6,null,null,3,7]`

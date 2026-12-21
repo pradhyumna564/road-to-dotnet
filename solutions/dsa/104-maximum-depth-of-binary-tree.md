@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxDepth(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().maxDepth(build_tree([3, 9, 20, None, None, 15, 7]))` => `3`
 - `Solution().maxDepth(build_tree([1, None, 2]))` => `2`
@@ -125,6 +134,27 @@ class Solution:
         return depth
 ```
 
+```cpp
+class Solution {
+public:
+    int maxDepth(TreeNode* root) {
+        if (!root) return 0;
+        queue<TreeNode*> q;
+        q.push(root);
+        int depth = 0;
+        while (!q.empty()) {
+            depth++;
+            for (int i = q.size(); i > 0; i--) {   // one whole level
+                TreeNode* n = q.front(); q.pop();
+                if (n->left) q.push(n->left);
+                if (n->right) q.push(n->right);
+            }
+        }
+        return depth;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(width)
@@ -154,6 +184,15 @@ class Solution:
         if not root:
             return 0
         return 1 + max(self.maxDepth(root.left), self.maxDepth(root.right))
+```
+
+```cpp
+class Solution {
+public:
+    int maxDepth(TreeNode* root) {
+        return root ? 1 + max(maxDepth(root->left), maxDepth(root->right)) : 0;
+    }
+};
 ```
 
 ### Dry run — `[3,9,20,null,null,15,7]`

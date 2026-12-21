@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isSubtree(TreeNode* root, TreeNode* subRoot) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isSubtree(build_tree([3, 4, 5, 1, 2]), build_tree([4, 1, 2]))` => `True`
 - `Solution().isSubtree(build_tree([3, 4, 5, 1, 2, None, None, None, None, 0]), build_tree([4, 1, 2]))` => `False`
@@ -97,6 +106,15 @@ class Solution:
         def ser(n):
             return ",#" if not n else f",{n.val}{ser(n.left)}{ser(n.right)}"
         return ser(subRoot) in ser(root)
+```
+
+```cpp
+class Solution {
+public:
+    bool isSubtree(TreeNode* root, TreeNode* subRoot) { return ser(root).find(ser(subRoot)) != string::npos; }
+private:
+    string ser(TreeNode* n) { return n ? "," + to_string(n->val) + ser(n->left) + ser(n->right) : ",#"; }
+};
 ```
 
 ### Complexity
@@ -145,6 +163,21 @@ class Solution:
         if not root:
             return False
         return same(root, subRoot) or self.isSubtree(root.left, subRoot) or self.isSubtree(root.right, subRoot)
+```
+
+```cpp
+class Solution {
+public:
+    bool isSubtree(TreeNode* root, TreeNode* subRoot) {
+        if (!root) return false;
+        return same(root, subRoot) || isSubtree(root->left, subRoot) || isSubtree(root->right, subRoot);
+    }
+private:
+    bool same(TreeNode* a, TreeNode* b) {
+        if (!a || !b) return a == b;
+        return a->val == b->val && same(a->left, b->left) && same(a->right, b->right);
+    }
+};
 ```
 
 ### Dry run — `root = [1,1]`, `subRoot = [1]`

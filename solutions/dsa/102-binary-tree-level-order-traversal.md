@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> levelOrder(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().levelOrder(build_tree([3, 9, 20, None, None, 15, 7]))` => `[[3], [9, 20], [15, 7]]`
 - `Solution().levelOrder(build_tree([1]))` => `[[1]]`
@@ -121,6 +130,25 @@ class Solution:
             dfs(n.right, d + 1)
         dfs(root, 0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> levelOrder(TreeNode* root) {
+        vector<vector<int>> res;
+        dfs(root, 0, res);
+        return res;
+    }
+private:
+    void dfs(TreeNode* n, int d, vector<vector<int>>& res) {
+        if (!n) return;
+        if (d == (int)res.size()) res.push_back({});
+        res[d].push_back(n->val);
+        dfs(n->left, d + 1, res);
+        dfs(n->right, d + 1, res);
+    }
+};
 ```
 
 ### Complexity
@@ -187,6 +215,28 @@ class Solution:
                 if n.right: q.append(n.right)
             res.append(level)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> levelOrder(TreeNode* root) {
+        vector<vector<int>> res;
+        queue<TreeNode*> q;
+        if (root) q.push(root);
+        while (!q.empty()) {
+            vector<int> level;
+            for (int i = q.size(); i > 0; i--) {
+                TreeNode* n = q.front(); q.pop();
+                level.push_back(n->val);
+                if (n->left) q.push(n->left);
+                if (n->right) q.push(n->right);
+            }
+            res.push_back(level);
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `[3,9,20,null,null,15,7]`

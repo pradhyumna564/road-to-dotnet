@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int diameterOfBinaryTree(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().diameterOfBinaryTree(build_tree([1, 2, 3, 4, 5]))` => `3`
 - `Solution().diameterOfBinaryTree(build_tree([1, 2]))` => `1`
@@ -107,6 +116,19 @@ class Solution:
             return 0
         through = height(root.left) + height(root.right)
         return max(through, self.diameterOfBinaryTree(root.left), self.diameterOfBinaryTree(root.right))
+```
+
+```cpp
+class Solution {
+public:
+    int diameterOfBinaryTree(TreeNode* root) {
+        if (!root) return 0;
+        int through = height(root->left) + height(root->right);
+        return max(through, max(diameterOfBinaryTree(root->left), diameterOfBinaryTree(root->right)));
+    }
+private:
+    int height(TreeNode* n) { return n ? 1 + max(height(n->left), height(n->right)) : 0; }
+};
 ```
 
 ### Complexity
@@ -166,6 +188,25 @@ class Solution:
             return 1 + max(l, r)
         height(root)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int diameterOfBinaryTree(TreeNode* root) {
+        best = 0;
+        height(root);
+        return best;
+    }
+private:
+    int best = 0;
+    int height(TreeNode* n) {
+        if (!n) return 0;
+        int l = height(n->left), r = height(n->right);
+        best = max(best, l + r);                   // longest path bending at n
+        return 1 + max(l, r);
+    }
+};
 ```
 
 ### Dry run — `[1,2,3,4,5]`

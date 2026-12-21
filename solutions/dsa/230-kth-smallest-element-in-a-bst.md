@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int kthSmallest(TreeNode* root, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().kthSmallest(build_tree([3, 1, 4, None, 2]), 1)` => `1`
 - `Solution().kthSmallest(build_tree([5, 3, 6, 2, 4, None, None, 1]), 3)` => `3`
@@ -108,6 +117,22 @@ class Solution:
                 inorder(n.left); vals.append(n.val); inorder(n.right)
         inorder(root)
         return vals[k - 1]
+```
+
+```cpp
+class Solution {
+public:
+    int kthSmallest(TreeNode* root, int k) {
+        vector<int> vals;
+        in(root, vals);
+        return vals[k - 1];
+    }
+private:
+    void in(TreeNode* n, vector<int>& vals) {
+        if (!n) return;
+        in(n->left, vals); vals.push_back(n->val); in(n->right, vals);
+    }
+};
 ```
 
 ### Complexity
@@ -162,6 +187,22 @@ class Solution:
             if k == 0:
                 return n.val
             cur = n.right
+```
+
+```cpp
+class Solution {
+public:
+    int kthSmallest(TreeNode* root, int k) {
+        stack<TreeNode*> st;
+        TreeNode* cur = root;
+        while (true) {                             // iterative inorder, stop at the k-th
+            while (cur) { st.push(cur); cur = cur->left; }
+            TreeNode* n = st.top(); st.pop();
+            if (--k == 0) return n->val;
+            cur = n->right;
+        }
+    }
+};
 ```
 
 ### Dry run — `[5,3,6,2,4,null,null,1]`, `k = 3`

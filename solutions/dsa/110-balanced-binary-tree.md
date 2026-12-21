@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isBalanced(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isBalanced(build_tree([3, 9, 20, None, None, 15, 7]))` => `True`
 - `Solution().isBalanced(build_tree([1, 2, 2, 3, 3, None, None, 4, 4]))` => `False`
@@ -103,6 +112,19 @@ class Solution:
             return True
         return (abs(height(root.left) - height(root.right)) <= 1
                 and self.isBalanced(root.left) and self.isBalanced(root.right))
+```
+
+```cpp
+class Solution {
+public:
+    bool isBalanced(TreeNode* root) {
+        if (!root) return true;
+        return abs(height(root->left) - height(root->right)) <= 1
+            && isBalanced(root->left) && isBalanced(root->right);
+    }
+private:
+    int height(TreeNode* n) { return n ? 1 + max(height(n->left), height(n->right)) : 0; }
+};
 ```
 
 ### Complexity
@@ -158,6 +180,22 @@ class Solution:
                 return -1
             return 1 + max(l, r)
         return check(root) != -1
+```
+
+```cpp
+class Solution {
+public:
+    bool isBalanced(TreeNode* root) { return check(root) != -1; }
+private:
+    int check(TreeNode* n) {                       // height, or -1 if unbalanced
+        if (!n) return 0;
+        int l = check(n->left);
+        if (l == -1) return -1;
+        int r = check(n->right);
+        if (r == -1 || abs(l - r) > 1) return -1;
+        return 1 + max(l, r);
+    }
+};
 ```
 
 ### Dry run — `[1,2,null,3]`

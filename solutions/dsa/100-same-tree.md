@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isSameTree(TreeNode* p, TreeNode* q) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isSameTree(build_tree([1, 2, 3]), build_tree([1, 2, 3]))` => `True`
 - `Solution().isSameTree(build_tree([1, 2]), build_tree([1, None, 2]))` => `False`
@@ -95,6 +104,15 @@ class Solution:
         def ser(n):
             return "#" if not n else f"{n.val},{ser(n.left)},{ser(n.right)}"
         return ser(p) == ser(q)
+```
+
+```cpp
+class Solution {
+public:
+    bool isSameTree(TreeNode* p, TreeNode* q) { return ser(p) == ser(q); }
+private:
+    string ser(TreeNode* n) { return n ? to_string(n->val) + "," + ser(n->left) + "," + ser(n->right) : "#"; }
+};
 ```
 
 ### Complexity
@@ -134,6 +152,17 @@ class Solution:
         if not p or not q or p.val != q.val:
             return False
         return self.isSameTree(p.left, q.left) and self.isSameTree(p.right, q.right)
+```
+
+```cpp
+class Solution {
+public:
+    bool isSameTree(TreeNode* p, TreeNode* q) {
+        if (!p && !q) return true;
+        if (!p || !q || p->val != q->val) return false;
+        return isSameTree(p->left, q->left) && isSameTree(p->right, q->right);
+    }
+};
 ```
 
 ### Dry run — `p = [1,2]`, `q = [1,null,2]`

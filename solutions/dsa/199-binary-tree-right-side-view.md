@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> rightSideView(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().rightSideView(build_tree([1, 2, 3, None, 5, None, 4]))` => `[1, 3, 4]`
 - `Solution().rightSideView(build_tree([1, 2, 3, 4]))` => `[1, 3, 4]`
@@ -119,6 +128,24 @@ class Solution:
             dfs(n.left, d + 1)
         dfs(root, 0)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> rightSideView(TreeNode* root) {
+        vector<int> res;
+        dfs(root, 0, res);
+        return res;
+    }
+private:
+    void dfs(TreeNode* n, int d, vector<int>& res) {
+        if (!n) return;
+        if (d == (int)res.size()) res.push_back(n->val);   // first node seen at this depth
+        dfs(n->right, d + 1, res);                         // right first
+        dfs(n->left, d + 1, res);
+    }
+};
 ```
 
 ### Complexity
@@ -180,6 +207,27 @@ class Solution:
                 if last.right: q.append(last.right)
             res.append(last.val)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> rightSideView(TreeNode* root) {
+        vector<int> res;
+        queue<TreeNode*> q;
+        if (root) q.push(root);
+        while (!q.empty()) {
+            TreeNode* last = nullptr;
+            for (int i = q.size(); i > 0; i--) {
+                last = q.front(); q.pop();
+                if (last->left) q.push(last->left);
+                if (last->right) q.push(last->right);
+            }
+            res.push_back(last->val);              // the level's rightmost node
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `[1,2,3,4]`

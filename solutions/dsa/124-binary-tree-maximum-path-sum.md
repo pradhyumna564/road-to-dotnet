@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxPathSum(TreeNode* root) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().maxPathSum(build_tree([1, 2, 3]))` => `6`
 - `Solution().maxPathSum(build_tree([-10, 9, 20, None, None, 15, 7]))` => `42`
@@ -112,6 +121,21 @@ class Solution:
             return float('-inf')
         through = root.val + max(0, gain(root.left)) + max(0, gain(root.right))
         return max(through, self.maxPathSum(root.left), self.maxPathSum(root.right))
+```
+
+```cpp
+class Solution {
+public:
+    int maxPathSum(TreeNode* root) {
+        if (!root) return INT_MIN;
+        int through = root->val + max(0, gain(root->left)) + max(0, gain(root->right));
+        return max(through, max(maxPathSum(root->left), maxPathSum(root->right)));
+    }
+private:
+    int gain(TreeNode* n) {
+        return n ? n->val + max(0, max(gain(n->left), gain(n->right))) : 0;
+    }
+};
 ```
 
 ### Complexity
@@ -175,6 +199,26 @@ class Solution:
             return n.val + max(l, r)
         gain(root)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int maxPathSum(TreeNode* root) {
+        best = INT_MIN;
+        gain(root);
+        return best;
+    }
+private:
+    int best = INT_MIN;
+    int gain(TreeNode* n) {
+        if (!n) return 0;
+        int l = max(0, gain(n->left));             // drop a negative branch
+        int r = max(0, gain(n->right));
+        best = max(best, n->val + l + r);          // path that bends at n
+        return n->val + max(l, r);                 // path the parent can extend
+    }
+};
 ```
 
 ### Dry run — `[-10,9,20,null,null,15,7]`

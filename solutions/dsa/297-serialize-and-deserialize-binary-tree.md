@@ -74,6 +74,18 @@ class Codec:
         pass
 ```
 
+```cpp
+class Codec {
+public:
+    string serialize(TreeNode* root) {
+
+    }
+    TreeNode* deserialize(string data) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda c: tree_to_list(c.deserialize(c.serialize(build_tree([1, 2, 3, None, None, 4, 5])))))(Codec())` => `[1, 2, 3, None, None, 4, 5]`
 - `(lambda c: tree_to_list(c.deserialize(c.serialize(build_tree([])))))(Codec())` => `[]`
@@ -189,6 +201,43 @@ class Codec:
         return root
 ```
 
+```cpp
+class Codec {
+public:
+    string serialize(TreeNode* root) {
+        string out;
+        queue<TreeNode*> q;                        // level order, nulls included
+        q.push(root);
+        while (!q.empty()) {
+            TreeNode* n = q.front(); q.pop();
+            if (!out.empty()) out += ',';
+            if (!n) { out += '#'; continue; }
+            out += to_string(n->val);
+            q.push(n->left); q.push(n->right);
+        }
+        return out;
+    }
+    TreeNode* deserialize(string data) {
+        vector<string> t;
+        stringstream ss(data);
+        for (string part; getline(ss, part, ','); ) t.push_back(part);
+        if (t[0] == "#") return nullptr;
+        TreeNode* root = new TreeNode(stoi(t[0]));
+        queue<TreeNode*> q;
+        q.push(root);
+        size_t i = 1;
+        while (!q.empty()) {
+            TreeNode* n = q.front(); q.pop();
+            if (t[i] != "#") { n->left = new TreeNode(stoi(t[i])); q.push(n->left); }
+            i++;
+            if (t[i] != "#") { n->right = new TreeNode(stoi(t[i])); q.push(n->right); }
+            i++;
+        }
+        return root;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n) for both
 - **Space:** O(n)
@@ -283,6 +332,37 @@ class Codec:
             n.right = read()
             return n
         return read()
+```
+
+```cpp
+class Codec {
+public:
+    string serialize(TreeNode* root) {
+        string out;
+        write(root, out);
+        return out;
+    }
+    TreeNode* deserialize(string data) {
+        stringstream ss(data);
+        return read(ss);
+    }
+private:
+    void write(TreeNode* n, string& out) {         // preorder with '#' for null
+        if (!n) { out += "#,"; return; }
+        out += to_string(n->val) + ",";
+        write(n->left, out);
+        write(n->right, out);
+    }
+    TreeNode* read(stringstream& ss) {
+        string s;
+        getline(ss, s, ',');
+        if (s == "#") return nullptr;
+        TreeNode* n = new TreeNode(stoi(s));
+        n->left = read(ss);
+        n->right = read(ss);
+        return n;
+    }
+};
 ```
 
 ### Dry run — `[1,2,3,null,null,4,5]`

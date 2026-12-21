@@ -66,6 +66,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> nextGreaterElement(vector<int>& nums1, vector<int>& nums2) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().nextGreaterElement([2, 5], [5, 2, 7, 3])` => `[7, 7]`
 - `Solution().nextGreaterElement([3], [1, 3])` => `[-1]`
@@ -115,6 +124,22 @@ class Solution:
             j = nums2.index(x)
             res.append(next((y for y in nums2[j + 1:] if y > x), -1))
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> nextGreaterElement(vector<int>& nums1, vector<int>& nums2) {
+        vector<int> res(nums1.size(), -1);
+        for (size_t i = 0; i < nums1.size(); i++) {
+            size_t j = 0;
+            while (nums2[j] != nums1[i]) j++;
+            for (size_t k = j + 1; k < nums2.size(); k++)
+                if (nums2[k] > nums1[i]) { res[i] = nums2[k]; break; }
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -169,6 +194,23 @@ class Solution:
                 nxt[st.pop()] = x
             st.append(x)
         return [nxt.get(x, -1) for x in nums1]
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> nextGreaterElement(vector<int>& nums1, vector<int>& nums2) {
+        unordered_map<int, int> next;
+        stack<int> st;                             // values still waiting for a bigger one
+        for (int x : nums2) {
+            while (!st.empty() && st.top() < x) { next[st.top()] = x; st.pop(); }
+            st.push(x);
+        }
+        vector<int> res;
+        for (int x : nums1) res.push_back(next.count(x) ? next[x] : -1);
+        return res;
+    }
+};
 ```
 
 ### Dry run — `nums2 = [5, 2, 7, 3]`

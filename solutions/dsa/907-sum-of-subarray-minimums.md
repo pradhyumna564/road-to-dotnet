@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int sumSubarrayMins(vector<int>& arr) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().sumSubarrayMins([2, 4, 1])` => `11`
 - `Solution().sumSubarrayMins([5])` => `5`
@@ -117,6 +126,24 @@ class Solution:
                 m = min(m, arr[j])
                 total += m
         return total % (10**9 + 7)
+```
+
+```cpp
+class Solution {
+public:
+    int sumSubarrayMins(vector<int>& arr) {
+        const int MOD = 1'000'000'007;
+        long long total = 0;
+        for (size_t i = 0; i < arr.size(); i++) {
+            int m = INT_MAX;
+            for (size_t j = i; j < arr.size(); j++) {
+                m = min(m, arr[j]);
+                total = (total + m) % MOD;
+            }
+        }
+        return total;
+    }
+};
 ```
 
 ### Complexity
@@ -183,6 +210,28 @@ class Solution:
                 total += arr[j] * (j - left) * (i - j)
             st.append(i)
         return total % (10**9 + 7)
+```
+
+```cpp
+class Solution {
+public:
+    int sumSubarrayMins(vector<int>& arr) {
+        const long long MOD = 1'000'000'007;
+        int n = arr.size();
+        stack<int> st;                             // indexes, values increasing
+        long long total = 0;
+        for (int i = 0; i <= n; i++) {
+            int cur = i == n ? 0 : arr[i];
+            while (!st.empty() && arr[st.top()] >= cur) {
+                int j = st.top(); st.pop();
+                int left = st.empty() ? -1 : st.top();
+                total = (total + (long long)arr[j] * (j - left) * (i - j)) % MOD;
+            }
+            st.push(i);
+        }
+        return total;
+    }
+};
 ```
 
 ### Dry run — `arr = [2, 4, 1]`

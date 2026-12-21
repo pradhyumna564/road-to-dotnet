@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int calculate(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().calculate("2 - (5 - 3)")` => `0`
 - `Solution().calculate(" 7-(1+(4-2))+3")` => `7`
@@ -141,6 +150,26 @@ class Solution:
         return ev()
 ```
 
+```cpp
+class Solution {
+public:
+    int calculate(string s) { i = 0; return eval(s); }
+private:
+    size_t i = 0;
+    int eval(const string& s) {
+        int result = 0, sign = 1, num = 0;
+        while (i < s.size()) {
+            char c = s[i++];
+            if (isdigit(c)) num = num * 10 + (c - '0');
+            else if (c == '+' || c == '-') { result += sign * num; num = 0; sign = c == '+' ? 1 : -1; }
+            else if (c == '(') num = eval(s);      // the group acts like one number
+            else if (c == ')') break;
+        }
+        return result + sign * num;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(depth of nesting) for the call stack. Very deep nesting can overflow it.
@@ -215,6 +244,27 @@ class Solution:
                 result *= st.pop()                   # sign in front of the group
                 result += st.pop()                   # result before the group
         return result + sign * num
+```
+
+```cpp
+class Solution {
+public:
+    int calculate(string s) {
+        stack<int> st;
+        int result = 0, sign = 1, num = 0;
+        for (char c : s) {
+            if (isdigit(c)) num = num * 10 + (c - '0');
+            else if (c == '+' || c == '-') { result += sign * num; num = 0; sign = c == '+' ? 1 : -1; }
+            else if (c == '(') { st.push(result); st.push(sign); result = 0; sign = 1; }
+            else if (c == ')') {
+                result += sign * num; num = 0;
+                result *= st.top(); st.pop();      // sign in front of the group
+                result += st.top(); st.pop();      // result before the group
+            }
+        }
+        return result + sign * num;
+    }
+};
 ```
 
 ### Dry run — `"2 - (5 - 3)"` (spaces skipped)

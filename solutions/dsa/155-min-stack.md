@@ -108,6 +108,24 @@ class MinStack:
         pass
 ```
 
+```cpp
+class MinStack {
+public:
+    void push(int val) {
+
+    }
+    void pop() {
+
+    }
+    int top() {
+
+    }
+    int getMin() {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda s: [s.push(5), s.push(2), s.push(8), s.getMin(), s.pop(), s.top(), s.pop(), s.getMin()])(MinStack())` => `[None, None, None, 2, None, 2, None, 5]`
 - `(lambda s: [s.push(1), s.push(1), s.pop(), s.getMin()])(MinStack())` => `[None, None, None, 1]`
@@ -153,6 +171,17 @@ class MinStack:
 
     def getMin(self) -> int:
         return min(self.st)
+```
+
+```cpp
+class MinStack {
+    vector<int> st;
+public:
+    void push(int val) { st.push_back(val); }
+    void pop() { st.pop_back(); }
+    int top() { return st.back(); }
+    int getMin() { return *min_element(st.begin(), st.end()); }
+};
 ```
 
 ### Complexity
@@ -201,6 +230,17 @@ class MinStack:
 
     def getMin(self) -> int:
         return self.st[-1][1]
+```
+
+```cpp
+class MinStack {
+    vector<pair<int, int>> st;                     // {value, minimum at this depth}
+public:
+    void push(int val) { st.push_back({val, st.empty() ? val : min(val, st.back().second)}); }
+    void pop() { st.pop_back(); }
+    int top() { return st.back().first; }
+    int getMin() { return st.back().second; }
+};
 ```
 
 ### Dry run — push 5, push 2, push 8, pop, pop

@@ -110,6 +110,24 @@ class MyQueue:
         pass
 ```
 
+```cpp
+class MyQueue {
+public:
+    void push(int x) {
+
+    }
+    int pop() {
+
+    }
+    int peek() {
+
+    }
+    bool empty() {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda q: [q.push(4), q.push(9), q.peek(), q.pop(), q.push(6), q.pop(), q.empty()])(MyQueue())` => `[None, None, 4, 4, None, 9, False]`
 - `(lambda q: [q.push(1), q.pop(), q.empty()])(MyQueue())` => `[None, 1, True]`
@@ -170,6 +188,21 @@ class MyQueue:
 
     def empty(self) -> bool:
         return not self.main
+```
+
+```cpp
+class MyQueue {
+    stack<int> mainSt, tmp;                        // mainSt keeps the oldest on top
+public:
+    void push(int x) {
+        while (!mainSt.empty()) { tmp.push(mainSt.top()); mainSt.pop(); }
+        mainSt.push(x);
+        while (!tmp.empty()) { mainSt.push(tmp.top()); tmp.pop(); }
+    }
+    int pop() { int x = mainSt.top(); mainSt.pop(); return x; }
+    int peek() { return mainSt.top(); }
+    bool empty() { return mainSt.empty(); }
+};
 ```
 
 ### Complexity
@@ -233,6 +266,21 @@ class MyQueue:
 
     def empty(self) -> bool:
         return not self.in_s and not self.out_s
+```
+
+```cpp
+class MyQueue {
+    stack<int> inS, outS;
+    void shift() {                                 // refill out only when it is empty
+        if (outS.empty())
+            while (!inS.empty()) { outS.push(inS.top()); inS.pop(); }
+    }
+public:
+    void push(int x) { inS.push(x); }
+    int pop() { shift(); int x = outS.top(); outS.pop(); return x; }
+    int peek() { shift(); return outS.top(); }
+    bool empty() { return inS.empty() && outS.empty(); }
+};
 ```
 
 ### Dry run — push 4, push 9, peek, pop, push 6, pop

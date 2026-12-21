@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int carFleet(int target, vector<int>& position, vector<int>& speed) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().carFleet(10, [0, 4, 2], [2, 1, 3])` => `1`
 - `Solution().carFleet(10, [8, 5, 1], [1, 1, 4])` => `2`
@@ -123,6 +132,24 @@ class Solution:
         return len(st)
 ```
 
+```cpp
+class Solution {
+public:
+    int carFleet(int target, vector<int>& position, vector<int>& speed) {
+        int n = position.size();
+        vector<int> idx(n);
+        iota(idx.begin(), idx.end(), 0);
+        sort(idx.begin(), idx.end(), [&](int a, int b) { return position[a] > position[b]; });
+        stack<double> st;                          // arrival times of the fleets
+        for (int i : idx) {
+            double t = (double)(target - position[i]) / speed[i];
+            if (st.empty() || t > st.top()) st.push(t);   // slower than the fleet ahead: new fleet
+        }
+        return st.size();
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log n) for the sort.
 - **Space:** O(n)
@@ -174,6 +201,25 @@ class Solution:
                 fleets += 1
                 ahead = t
         return fleets
+```
+
+```cpp
+class Solution {
+public:
+    int carFleet(int target, vector<int>& position, vector<int>& speed) {
+        int n = position.size();
+        vector<pair<int, int>> cars;               // {position, speed}
+        for (int i = 0; i < n; i++) cars.push_back({position[i], speed[i]});
+        sort(cars.rbegin(), cars.rend());          // closest to the target first
+        int fleets = 0;
+        double ahead = 0;
+        for (auto& [p, s] : cars) {
+            double t = (double)(target - p) / s;
+            if (t > ahead) { fleets++; ahead = t; }
+        }
+        return fleets;
+    }
+};
 ```
 
 ### Dry run — `target = 10`, `position = [8, 5, 1]`, `speed = [1, 1, 4]`

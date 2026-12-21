@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().dailyTemperatures([30, 32, 31, 35, 33, 30])` => `[1, 2, 1, 0, 0, 0]`
 - `Solution().dailyTemperatures([50, 60, 70])` => `[1, 1, 0]`
@@ -109,6 +118,20 @@ class Solution:
                     res[i] = j - i
                     break
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        int n = temperatures.size();
+        vector<int> res(n, 0);
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                if (temperatures[j] > temperatures[i]) { res[i] = j - i; break; }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -166,6 +189,24 @@ class Solution:
                 res[j] = i - j
             st.append(i)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        vector<int> res(temperatures.size(), 0);
+        stack<int> st;                             // days still waiting for a warmer one
+        for (int i = 0; i < (int)temperatures.size(); i++) {
+            while (!st.empty() && temperatures[st.top()] < temperatures[i]) {
+                int j = st.top(); st.pop();
+                res[j] = i - j;
+            }
+            st.push(i);
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `[30, 32, 31, 35, 33, 30]`

@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int evalRPN(vector<string>& tokens) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().evalRPN(["3", "4", "+", "2", "*"])` => `14`
 - `Solution().evalRPN(["7", "2", "-", "3", "/"])` => `1`
@@ -121,6 +130,25 @@ class Solution:
             r = {"+": a + b, "-": a - b, "*": a * b}.get(t[i]) if t[i] != "/" else int(a / b)
             t[i - 2:i + 1] = [str(r)]
         return int(t[0])
+```
+
+```cpp
+class Solution {
+public:
+    int evalRPN(vector<string>& tokens) {
+        vector<string> t = tokens;
+        auto isOp = [](const string& x) { return x.size() == 1 && string("+-*/").find(x) != string::npos; };
+        while (t.size() > 1) {
+            size_t i = 0;
+            while (!isOp(t[i])) i++;                // first operator
+            int a = stoi(t[i - 2]), b = stoi(t[i - 1]);
+            int r = t[i] == "+" ? a + b : t[i] == "-" ? a - b : t[i] == "*" ? a * b : a / b;
+            t.erase(t.begin() + i - 2, t.begin() + i + 1);
+            t.insert(t.begin() + i - 2, to_string(r));
+        }
+        return stoi(t[0]);
+    }
+};
 ```
 
 ### Complexity
@@ -183,6 +211,26 @@ class Solution:
             else:
                 st.append(int(tok))
         return st.pop()
+```
+
+```cpp
+class Solution {
+public:
+    int evalRPN(vector<string>& tokens) {
+        stack<int> st;
+        for (const string& tok : tokens) {
+            if (tok == "+" || tok == "-" || tok == "*" || tok == "/") {
+                int b = st.top(); st.pop();
+                int a = st.top(); st.pop();
+                if (tok == "+") st.push(a + b);
+                else if (tok == "-") st.push(a - b);
+                else if (tok == "*") st.push(a * b);
+                else st.push(a / b);               // truncates toward zero, as required
+            } else st.push(stoi(tok));
+        }
+        return st.top();
+    }
+};
 ```
 
 ### Dry run — `["7", "2", "-", "3", "/"]`

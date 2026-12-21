@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().largestRectangleArea([3, 1, 3, 2, 2])` => `6`
 - `Solution().largestRectangleArea([4, 4])` => `8`
@@ -115,6 +124,23 @@ class Solution:
                 min_h = min(min_h, heights[j])
                 best = max(best, min_h * (j - i + 1))
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        int best = 0, n = heights.size();
+        for (int i = 0; i < n; i++) {
+            int minH = INT_MAX;
+            for (int j = i; j < n; j++) {
+                minH = min(minH, heights[j]);
+                best = max(best, minH * (j - i + 1));
+            }
+        }
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -192,6 +218,31 @@ class Solution:
         return max(h * (right[i] - left[i] - 1) for i, h in enumerate(heights))
 ```
 
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        int n = heights.size();
+        vector<int> left(n), right(n);
+        stack<int> st;
+        for (int i = 0; i < n; i++) {              // nearest smaller bar on the left
+            while (!st.empty() && heights[st.top()] >= heights[i]) st.pop();
+            left[i] = st.empty() ? -1 : st.top();
+            st.push(i);
+        }
+        st = stack<int>();
+        for (int i = n - 1; i >= 0; i--) {         // nearest smaller bar on the right
+            while (!st.empty() && heights[st.top()] >= heights[i]) st.pop();
+            right[i] = st.empty() ? n : st.top();
+            st.push(i);
+        }
+        int best = 0;
+        for (int i = 0; i < n; i++) best = max(best, heights[i] * (right[i] - left[i] - 1));
+        return best;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n)
@@ -252,6 +303,26 @@ class Solution:
                 best = max(best, h * (i - left - 1))
             st.append(i)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        int n = heights.size(), best = 0;
+        stack<int> st;                             // indexes, heights increasing
+        for (int i = 0; i <= n; i++) {
+            int cur = i == n ? 0 : heights[i];     // sentinel 0 flushes the stack
+            while (!st.empty() && heights[st.top()] >= cur) {
+                int h = heights[st.top()]; st.pop();
+                int left = st.empty() ? -1 : st.top();
+                best = max(best, h * (i - left - 1));
+            }
+            st.push(i);
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `heights = [3, 1, 3, 2, 2]`

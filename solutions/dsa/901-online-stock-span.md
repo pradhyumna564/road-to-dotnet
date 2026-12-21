@@ -69,6 +69,15 @@ class StockSpanner:
         pass
 ```
 
+```cpp
+class StockSpanner {
+public:
+    int next(int price) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda s: [s.next(p) for p in [7, 3, 4, 4, 9, 2]])(StockSpanner())` => `[1, 1, 2, 3, 5, 1]`
 - `(lambda s: [s.next(p) for p in [10, 10, 10]])(StockSpanner())` => `[1, 2, 3]`
@@ -117,6 +126,19 @@ class StockSpanner:
         return span
 ```
 
+```cpp
+class StockSpanner {
+    vector<int> prices;
+public:
+    int next(int price) {
+        prices.push_back(price);
+        int span = 0;
+        for (int i = (int)prices.size() - 1; i >= 0 && prices[i] <= price; i--) span++;
+        return span;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n) per call, O(n²) in total for a rising market.
 - **Space:** O(n)
@@ -162,6 +184,19 @@ class StockSpanner:
             span += self.st.pop()[1]
         self.st.append((price, span))
         return span
+```
+
+```cpp
+class StockSpanner {
+    stack<pair<int, int>> st;                      // {price, span it already covers}
+public:
+    int next(int price) {
+        int span = 1;
+        while (!st.empty() && st.top().first <= price) { span += st.top().second; st.pop(); }
+        st.push({price, span});
+        return span;
+    }
+};
 ```
 
 ### Dry run — 7, 3, 4, 4, 9, 2

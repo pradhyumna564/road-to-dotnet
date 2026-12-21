@@ -69,6 +69,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string simplifyPath(string path) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().simplifyPath("/home//user/./docs/../")` => `"/home/user"`
 - `Solution().simplifyPath("/../")` => `"/"`
@@ -130,6 +139,25 @@ class Solution:
         return res or "/"
 ```
 
+```cpp
+class Solution {
+public:
+    string simplifyPath(string path) {
+        string out;
+        stringstream ss(path);
+        string part;
+        while (getline(ss, part, '/')) {
+            if (part.empty() || part == ".") continue;
+            if (part == "..") {
+                size_t cut = out.rfind('/');
+                if (cut != string::npos) out.resize(cut);
+            } else out += "/" + part;
+        }
+        return out.empty() ? "/" : out;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²) in the worst case (each `..` scans the string built so far).
 - **Space:** O(n)
@@ -181,6 +209,25 @@ class Solution:
             else:
                 st.append(part)
         return "/" + "/".join(st)
+```
+
+```cpp
+class Solution {
+public:
+    string simplifyPath(string path) {
+        vector<string> st;                         // folder names, used as a stack
+        stringstream ss(path);
+        string part;
+        while (getline(ss, part, '/')) {
+            if (part.empty() || part == ".") continue;
+            if (part == "..") { if (!st.empty()) st.pop_back(); }
+            else st.push_back(part);
+        }
+        string res;
+        for (const string& name : st) res += "/" + name;
+        return res.empty() ? "/" : res;
+    }
+};
 ```
 
 ### Dry run — `"/home//user/./docs/../"`

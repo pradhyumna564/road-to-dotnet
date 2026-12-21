@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string removeDuplicates(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().removeDuplicates("xyyxz")` => `"z"`
 - `Solution().removeDuplicates("aabccb")` => `""`
@@ -117,6 +126,21 @@ class Solution:
         return s
 ```
 
+```cpp
+class Solution {
+public:
+    string removeDuplicates(string s) {
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (size_t i = 0; i + 1 < s.size(); i++)
+                if (s[i] == s[i + 1]) { s.erase(i, 2); changed = true; break; }
+        }
+        return s;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²)
 - **Space:** O(n)
@@ -164,6 +188,20 @@ class Solution:
             else:
                 st.append(c)
         return "".join(st)
+```
+
+```cpp
+class Solution {
+public:
+    string removeDuplicates(string s) {
+        string st;                                 // a string works as a stack of chars
+        for (char c : s) {
+            if (!st.empty() && st.back() == c) st.pop_back();
+            else st.push_back(c);
+        }
+        return st;
+    }
+};
 ```
 
 ### Dry run — `s = "xyyxz"`

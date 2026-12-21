@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isValid(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isValid("([]{})")` => `True`
 - `Solution().isValid("([)]")` => `False`
@@ -114,6 +123,21 @@ class Solution:
             s = t
 ```
 
+```cpp
+class Solution {
+public:
+    bool isValid(string s) {
+        size_t before;
+        do {
+            before = s.size();
+            for (string pair : {"()", "[]", "{}"})
+                for (size_t pos; (pos = s.find(pair)) != string::npos; ) s.erase(pos, 2);
+        } while (s.size() != before);
+        return s.empty();
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²) — up to n/2 rounds, each O(n).
 - **Space:** O(n)
@@ -163,6 +187,22 @@ class Solution:
             elif not st or st.pop() != pairs[c]:
                 return False
         return not st
+```
+
+```cpp
+class Solution {
+public:
+    bool isValid(string s) {
+        stack<char> st;
+        for (char c : s) {
+            if (c == '(' || c == '[' || c == '{') { st.push(c); continue; }
+            char open = c == ')' ? '(' : c == ']' ? '[' : '{';
+            if (st.empty() || st.top() != open) return false;
+            st.pop();
+        }
+        return st.empty();
+    }
+};
 ```
 
 ### Dry run — `s = "([)]"`

@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> asteroidCollision(vector<int>& asteroids) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().asteroidCollision([3, 8, -6, -9, 2])` => `[-9, 2]`
 - `Solution().asteroidCollision([4, -4])` => `[]`
@@ -145,6 +154,30 @@ class Solution:
         return a
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> asteroidCollision(vector<int>& asteroids) {
+        vector<int> a = asteroids;
+        bool changed = true;
+        while (changed) {
+            changed = false;
+            for (size_t i = 0; i + 1 < a.size(); i++) {
+                if (a[i] > 0 && a[i + 1] < 0) {
+                    int l = a[i], r = -a[i + 1];
+                    if (l == r) a.erase(a.begin() + i, a.begin() + i + 2);
+                    else if (l > r) a.erase(a.begin() + i + 1);
+                    else a.erase(a.begin() + i);
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        return a;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²)
 - **Space:** O(n)
@@ -210,6 +243,26 @@ class Solution:
             if alive:
                 st.append(a)
         return st
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> asteroidCollision(vector<int>& asteroids) {
+        vector<int> st;                            // survivors so far
+        for (int a : asteroids) {
+            bool alive = true;
+            while (alive && a < 0 && !st.empty() && st.back() > 0) {
+                int top = st.back();
+                if (top < -a) { st.pop_back(); continue; }   // top explodes
+                if (top == -a) st.pop_back();                // both explode
+                alive = false;
+            }
+            if (alive) st.push_back(a);
+        }
+        return st;
+    }
+};
 ```
 
 ### Dry run — `[3, 8, -6, -9, 2]`

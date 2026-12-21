@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string removeKdigits(string num, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().removeKdigits("4325043", 3)` => `"2043"`
 - `Solution().removeKdigits("30200", 1)` => `"200"`
@@ -120,6 +129,21 @@ class Solution:
         return num.lstrip("0") or "0"
 ```
 
+```cpp
+class Solution {
+public:
+    string removeKdigits(string num, int k) {
+        for (int round = 0; round < k; round++) {
+            size_t i = 0;
+            while (i + 1 < num.size() && num[i] <= num[i + 1]) i++;
+            num.erase(i, 1);                       // first digit bigger than the next one
+        }
+        size_t z = num.find_first_not_of('0');
+        return z == string::npos ? "0" : num.substr(z);
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n · k)
 - **Space:** O(n)
@@ -174,6 +198,22 @@ class Solution:
         if k:
             st = st[:-k]                          # still have deletions: cut from the end
         return "".join(st).lstrip("0") or "0"
+```
+
+```cpp
+class Solution {
+public:
+    string removeKdigits(string num, int k) {
+        string st;                                 // used as a stack
+        for (char d : num) {
+            while (k > 0 && !st.empty() && st.back() > d) { st.pop_back(); k--; }
+            st.push_back(d);
+        }
+        st.resize(st.size() - k);                  // still have deletions: cut from the end
+        size_t z = st.find_first_not_of('0');
+        return z == string::npos ? "0" : st.substr(z);
+    }
+};
 ```
 
 ### Dry run — `num = "4325043"`, `k = 3`

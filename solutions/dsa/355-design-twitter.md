@@ -105,6 +105,27 @@ class Twitter:
         pass
 ```
 
+```cpp
+class Twitter {
+public:
+    Twitter() {
+
+    }
+    void postTweet(int userId, int tweetId) {
+
+    }
+    vector<int> getNewsFeed(int userId) {
+
+    }
+    void follow(int followerId, int followeeId) {
+
+    }
+    void unfollow(int followerId, int followeeId) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda t: [t.postTweet(1, 5), t.getNewsFeed(1), t.follow(1, 2), t.postTweet(2, 6), t.getNewsFeed(1), t.unfollow(1, 2), t.getNewsFeed(1)])(Twitter())` => `[None, [5], None, None, [6, 5], None, [5]]`
 - `(lambda t: ([t.postTweet(1, i) for i in range(12)], t.getNewsFeed(1))[1])(Twitter())` => `[11, 10, 9, 8, 7, 6, 5, 4, 3, 2]`
@@ -193,6 +214,29 @@ class Twitter:
 
     def unfollow(self, followerId: int, followeeId: int) -> None:
         self.follows[followerId].discard(followeeId)
+```
+
+```cpp
+class Twitter {
+    int time = 0;
+    unordered_map<int, vector<pair<int, int>>> tweets;   // user -> {time, tweetId}
+    unordered_map<int, unordered_set<int>> follows;
+public:
+    Twitter() {}
+    void postTweet(int userId, int tweetId) { tweets[userId].push_back({time++, tweetId}); }
+    vector<int> getNewsFeed(int userId) {
+        unordered_set<int> users = follows[userId];
+        users.insert(userId);
+        vector<pair<int, int>> all;
+        for (int u : users) all.insert(all.end(), tweets[u].begin(), tweets[u].end());
+        sort(all.rbegin(), all.rend());            // newest first
+        vector<int> res;
+        for (size_t i = 0; i < min<size_t>(10, all.size()); i++) res.push_back(all[i].second);
+        return res;
+    }
+    void follow(int followerId, int followeeId) { follows[followerId].insert(followeeId); }
+    void unfollow(int followerId, int followeeId) { follows[followerId].erase(followeeId); }
+};
 ```
 
 ### Complexity
@@ -306,6 +350,38 @@ class Twitter:
 
     def unfollow(self, followerId: int, followeeId: int) -> None:
         self.follows[followerId].discard(followeeId)
+```
+
+```cpp
+class Twitter {
+    int time = 0;
+    unordered_map<int, vector<pair<int, int>>> tweets;   // user -> {time, tweetId}, oldest first
+    unordered_map<int, unordered_set<int>> follows;
+public:
+    Twitter() {}
+    void postTweet(int userId, int tweetId) { tweets[userId].push_back({time++, tweetId}); }
+    vector<int> getNewsFeed(int userId) {
+        unordered_set<int> users = follows[userId];
+        users.insert(userId);
+        priority_queue<tuple<int, int, int>> heap;       // {time, user, index}: newest on top
+        for (int u : users) {
+            auto& list = tweets[u];
+            if (!list.empty()) heap.push({list.back().first, u, (int)list.size() - 1});
+        }
+        vector<int> res;
+        while (!heap.empty() && res.size() < 10) {       // k-way merge, stop at 10
+            auto [t, u, i] = heap.top(); heap.pop();
+            res.push_back(tweets[u][i].second);
+            if (i > 0) heap.push({tweets[u][i - 1].first, u, i - 1});
+        }
+        return res;
+    }
+    void follow(int followerId, int followeeId) { follows[followerId].insert(followeeId); }
+    void unfollow(int followerId, int followeeId) {
+        auto it = follows.find(followerId);
+        if (it != follows.end()) it->second.erase(followeeId);
+    }
+};
 ```
 
 ### Dry run — user 1 follows 2; user 1 posted 3 (time 1), user 2 posted 7 (time 0)

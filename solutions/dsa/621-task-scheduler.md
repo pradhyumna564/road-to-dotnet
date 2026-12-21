@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().leastInterval(list("AAABBB"), 2)` => `8`
 - `Solution().leastInterval(list("ACABDB"), 1)` => `6`
@@ -143,6 +152,28 @@ class Solution:
         return time
 ```
 
+```cpp
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+        int cnt[26] = {};
+        for (char t : tasks) cnt[t - 'A']++;
+        priority_queue<int> heap;                  // remaining counts, most first
+        for (int c : cnt) if (c > 0) heap.push(c);
+        queue<pair<int, int>> cool;                // {remaining, time it may run again}
+        int time = 0;
+        while (!heap.empty() || !cool.empty()) {
+            if (heap.empty()) time = max(time, cool.front().second);   // idle until one is ready
+            while (!cool.empty() && cool.front().second <= time) { heap.push(cool.front().first); cool.pop(); }
+            int left = heap.top() - 1; heap.pop();
+            if (left > 0) cool.push({left, time + n + 1});
+            time++;
+        }
+        return time;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(T log 26) = O(T), where T is the total time.
 - **Space:** O(26)
@@ -183,6 +214,19 @@ class Solution:
         m = max(cnt)
         tied = sum(1 for c in cnt if c == m)
         return max(len(tasks), (m - 1) * (n + 1) + tied)
+```
+
+```cpp
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+        int cnt[26] = {};
+        for (char t : tasks) cnt[t - 'A']++;
+        int m = *max_element(cnt, cnt + 26), tied = 0;
+        for (int c : cnt) if (c == m) tied++;
+        return max((int)tasks.size(), (m - 1) * (n + 1) + tied);
+    }
+};
 ```
 
 ### Dry run — `AAABBB`, n = 2

@@ -71,6 +71,18 @@ class KthLargest:
         pass
 ```
 
+```cpp
+class KthLargest {
+public:
+    KthLargest(int k, vector<int>& nums) {
+
+    }
+    int add(int val) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda s: [s.add(3), s.add(5), s.add(10), s.add(9), s.add(4)])(KthLargest(3, [4, 5, 8, 2]))` => `[4, 5, 5, 8, 8]`
 - `(lambda s: [s.add(-3), s.add(-2), s.add(-4), s.add(0), s.add(4)])(KthLargest(1, []))` => `[-3, -2, -2, 0, 4]`
@@ -121,6 +133,21 @@ class KthLargest:
     def add(self, val: int) -> int:
         bisect.insort(self.vals, val)
         return self.vals[-self.k]
+```
+
+```cpp
+class KthLargest {
+    int k;
+    vector<int> sorted;                            // kept in ascending order
+public:
+    KthLargest(int k, vector<int>& nums) : k(k), sorted(nums) {
+        sort(sorted.begin(), sorted.end());
+    }
+    int add(int val) {
+        sorted.insert(lower_bound(sorted.begin(), sorted.end(), val), val);   // O(n) shift
+        return sorted[sorted.size() - k];
+    }
+};
 ```
 
 ### Complexity
@@ -176,6 +203,22 @@ class KthLargest:
         if len(self.heap) > self.k:
             heapq.heappop(self.heap)
         return self.heap[0]
+```
+
+```cpp
+class KthLargest {
+    int k;
+    priority_queue<int, vector<int>, greater<int>> heap;   // min-heap of the k largest
+public:
+    KthLargest(int k, vector<int>& nums) : k(k) {
+        for (int x : nums) add(x);
+    }
+    int add(int val) {
+        heap.push(val);
+        if ((int)heap.size() > k) heap.pop();
+        return heap.top();                         // smallest of the k largest
+    }
+};
 ```
 
 ### Dry run — k = 3, start `[4,5,8,2]`

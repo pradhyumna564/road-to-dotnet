@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int furthestBuilding(vector<int>& heights, int bricks, int ladders) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().furthestBuilding([4, 2, 7, 6, 9, 14, 12], 5, 1)` => `4`
 - `Solution().furthestBuilding([4, 12, 2, 7, 3, 18, 20, 3, 19], 10, 2)` => `7`
@@ -134,6 +143,29 @@ class Solution:
         return lo
 ```
 
+```cpp
+class Solution {
+public:
+    int furthestBuilding(vector<int>& heights, int bricks, int ladders) {
+        int lo = 0, hi = (int)heights.size() - 1;
+        while (lo < hi) {                          // binary search the last reachable building
+            int mid = (lo + hi + 1) / 2;
+            if (can(heights, bricks, ladders, mid)) lo = mid; else hi = mid - 1;
+        }
+        return lo;
+    }
+private:
+    bool can(const vector<int>& h, int bricks, int ladders, int m) {
+        vector<int> climbs;
+        for (int i = 0; i < m; i++) if (h[i + 1] > h[i]) climbs.push_back(h[i + 1] - h[i]);
+        sort(climbs.begin(), climbs.end());
+        long long need = 0;
+        for (int i = 0; i < (int)climbs.size() - ladders; i++) need += climbs[i];   // ladders take the biggest
+        return need <= bricks;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log² n)
 - **Space:** O(n)
@@ -191,6 +223,23 @@ class Solution:
             if bricks < 0:
                 return i
         return len(heights) - 1
+```
+
+```cpp
+class Solution {
+public:
+    int furthestBuilding(vector<int>& heights, int bricks, int ladders) {
+        priority_queue<int, vector<int>, greater<int>> heap;   // climbs using ladders
+        for (int i = 0; i < (int)heights.size() - 1; i++) {
+            int d = heights[i + 1] - heights[i];
+            if (d <= 0) continue;
+            heap.push(d);
+            if ((int)heap.size() > ladders) { bricks -= heap.top(); heap.pop(); }   // smallest climb → bricks
+            if (bricks < 0) return i;
+        }
+        return heights.size() - 1;
+    }
+};
 ```
 
 ### Dry run — `[4,2,7,6,9,14,12]`, bricks = 5, ladders = 1

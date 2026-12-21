@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int lastStoneWeight(vector<int>& stones) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().lastStoneWeight([2, 7, 4, 1, 8, 1])` => `1`
 - `Solution().lastStoneWeight([1])` => `1`
@@ -113,6 +122,22 @@ class Solution:
         return s[0] if s else 0
 ```
 
+```cpp
+class Solution {
+public:
+    int lastStoneWeight(vector<int>& stones) {
+        vector<int> list = stones;
+        while (list.size() > 1) {
+            sort(list.begin(), list.end());
+            int y = list.back(); list.pop_back();
+            int x = list.back(); list.pop_back();
+            if (y != x) list.push_back(y - x);
+        }
+        return list.empty() ? 0 : list[0];
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n² log n)
 - **Space:** O(n)
@@ -161,6 +186,21 @@ class Solution:
             if y != x:
                 heapq.heappush(h, -(y - x))
         return -h[0] if h else 0
+```
+
+```cpp
+class Solution {
+public:
+    int lastStoneWeight(vector<int>& stones) {
+        priority_queue<int> pq(stones.begin(), stones.end());   // max-heap
+        while (pq.size() > 1) {
+            int y = pq.top(); pq.pop();
+            int x = pq.top(); pq.pop();
+            if (y != x) pq.push(y - x);
+        }
+        return pq.empty() ? 0 : pq.top();
+    }
+};
 ```
 
 ### Dry run — `[2,7,4,1,8,1]`

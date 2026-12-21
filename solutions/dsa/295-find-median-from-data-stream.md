@@ -84,6 +84,21 @@ class MedianFinder:
         pass
 ```
 
+```cpp
+class MedianFinder {
+public:
+    MedianFinder() {
+
+    }
+    void addNum(int num) {
+
+    }
+    double findMedian() {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda m: [m.addNum(1), m.addNum(2), m.findMedian(), m.addNum(3), m.findMedian()])(MedianFinder())` => `[None, None, 1.5, None, 2.0]`
 - `(lambda m: [m.addNum(-1), m.findMedian(), m.addNum(-2), m.findMedian(), m.addNum(-3), m.findMedian()])(MedianFinder())` => `[None, -1.0, None, -1.5, None, -2.0]`
@@ -134,6 +149,19 @@ class MedianFinder:
     def findMedian(self) -> float:
         a, n = self.a, len(self.a)
         return float(a[n // 2]) if n % 2 else (a[n // 2 - 1] + a[n // 2]) / 2
+```
+
+```cpp
+class MedianFinder {
+    vector<int> a;                                 // kept sorted
+public:
+    MedianFinder() {}
+    void addNum(int num) { a.insert(lower_bound(a.begin(), a.end(), num), num); }
+    double findMedian() {
+        int n = a.size();
+        return n % 2 == 1 ? a[n / 2] : (a[n / 2 - 1] + (double)a[n / 2]) / 2;
+    }
+};
 ```
 
 ### Complexity
@@ -193,6 +221,23 @@ class MedianFinder:
         if len(self.low) > len(self.high):
             return float(-self.low[0])
         return (-self.low[0] + self.high[0]) / 2
+```
+
+```cpp
+class MedianFinder {
+    priority_queue<int> low;                                   // max-heap: smaller half
+    priority_queue<int, vector<int>, greater<int>> high;       // min-heap: bigger half
+public:
+    MedianFinder() {}
+    void addNum(int num) {
+        low.push(num);
+        high.push(low.top()); low.pop();           // keep every low ≤ every high
+        if (high.size() > low.size()) { low.push(high.top()); high.pop(); }
+    }
+    double findMedian() {
+        return low.size() > high.size() ? low.top() : (low.top() + (double)high.top()) / 2;
+    }
+};
 ```
 
 ### Dry run — add 1, 2, 3

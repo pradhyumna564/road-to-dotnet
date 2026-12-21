@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string reorganizeString(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda s, r: sorted(r) == sorted(s) and all(a != b for a, b in zip(r, r[1:])))("aab", Solution().reorganizeString("aab"))` => `True`
 - `Solution().reorganizeString("aaab")` => `""`
@@ -138,6 +147,30 @@ class Solution:
                 heapq.heappush(heap, held)
             held = (c + 1, ch)                   # one fewer copy (counts are negated)
         return "".join(out)
+```
+
+```cpp
+class Solution {
+public:
+    string reorganizeString(string s) {
+        int cnt[26] = {};
+        for (char c : s) cnt[c - 'a']++;
+        if (*max_element(cnt, cnt + 26) > ((int)s.size() + 1) / 2) return "";
+        auto fewer = [&](int a, int b) { return cnt[a] < cnt[b]; };
+        priority_queue<int, vector<int>, decltype(fewer)> pq(fewer);   // letters, most left first
+        for (int i = 0; i < 26; i++) if (cnt[i] > 0) pq.push(i);
+        string out;
+        int held = -1;                             // the letter just used sits out one turn
+        while (!pq.empty()) {
+            int c = pq.top(); pq.pop();
+            out += (char)('a' + c);
+            cnt[c]--;
+            if (held >= 0 && cnt[held] > 0) pq.push(held);
+            held = c;
+        }
+        return out;
+    }
+};
 ```
 
 ### Complexity
@@ -218,6 +251,32 @@ class Solution:
                 res[idx] = ch
                 idx += 2
         return "".join(res)
+```
+
+```cpp
+class Solution {
+public:
+    string reorganizeString(string s) {
+        int n = s.size();
+        int cnt[26] = {};
+        for (char c : s) cnt[c - 'a']++;
+        int top = max_element(cnt, cnt + 26) - cnt;
+        if (cnt[top] > (n + 1) / 2) return "";
+        string res(n, ' ');
+        int idx = 0;
+        vector<int> order{top};                    // most common letter first
+        for (int i = 0; i < 26; i++) order.push_back(i);
+        for (int letter : order) {
+            while (cnt[letter] > 0) {
+                if (idx >= n) idx = 1;             // even slots full: switch to odd
+                res[idx] = (char)('a' + letter);
+                idx += 2;
+                cnt[letter]--;
+            }
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `"vvvlo"` (n = 5)

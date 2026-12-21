@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int kthSmallest(vector<vector<int>>& matrix, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().kthSmallest([[1, 5, 9], [10, 11, 13], [12, 13, 15]], 8)` => `13`
 - `Solution().kthSmallest([[-5]], 1)` => `-5`
@@ -96,6 +105,18 @@ class Solution {
 class Solution:
     def kthSmallest(self, matrix: List[List[int]], k: int) -> int:
         return sorted(x for row in matrix for x in row)[k - 1]
+```
+
+```cpp
+class Solution {
+public:
+    int kthSmallest(vector<vector<int>>& matrix, int k) {
+        vector<int> all;
+        for (auto& row : matrix) all.insert(all.end(), row.begin(), row.end());
+        sort(all.begin(), all.end());
+        return all[k - 1];
+    }
+};
 ```
 
 ### Complexity
@@ -151,6 +172,23 @@ class Solution:
             if c + 1 < n:
                 heapq.heappush(heap, (matrix[r][c + 1], r, c + 1))
         return heap[0][0]
+```
+
+```cpp
+class Solution {
+public:
+    int kthSmallest(vector<vector<int>>& matrix, int k) {
+        int n = matrix.size();
+        // min-heap of {value, row, col}: the front of each row
+        priority_queue<tuple<int, int, int>, vector<tuple<int, int, int>>, greater<>> pq;
+        for (int r = 0; r < min(n, k); r++) pq.push({matrix[r][0], r, 0});
+        for (int i = 0; i < k - 1; i++) {
+            auto [v, r, c] = pq.top(); pq.pop();
+            if (c + 1 < n) pq.push({matrix[r][c + 1], r, c + 1});
+        }
+        return get<0>(pq.top());
+    }
+};
 ```
 
 ### Dry run — `[[1,5,9],[10,11,13],[12,13,15]]`, k = 8

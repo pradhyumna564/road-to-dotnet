@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findKthLargest(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findKthLargest([3, 2, 1, 5, 6, 4], 2)` => `5`
 - `Solution().findKthLargest([3, 2, 3, 1, 2, 4, 5, 5, 6], 4)` => `4`
@@ -99,6 +108,17 @@ class Solution {
 class Solution:
     def findKthLargest(self, nums: List[int], k: int) -> int:
         return sorted(nums)[-k]
+```
+
+```cpp
+class Solution {
+public:
+    int findKthLargest(vector<int>& nums, int k) {
+        vector<int> a = nums;
+        sort(a.begin(), a.end());
+        return a[a.size() - k];
+    }
+};
 ```
 
 ### Complexity
@@ -141,6 +161,20 @@ class Solution:
             if len(heap) > k:
                 heapq.heappop(heap)
         return heap[0]
+```
+
+```cpp
+class Solution {
+public:
+    int findKthLargest(vector<int>& nums, int k) {
+        priority_queue<int, vector<int>, greater<int>> heap;   // min-heap of the k largest
+        for (int x : nums) {
+            heap.push(x);
+            if ((int)heap.size() > k) heap.pop();
+        }
+        return heap.top();
+    }
+};
 ```
 
 ### Complexity
@@ -220,6 +254,30 @@ class Solution:
                 lo = gt + 1
             else:
                 return p
+```
+
+```cpp
+class Solution {
+public:
+    int findKthLargest(vector<int>& nums, int k) {
+        vector<int> a = nums;
+        mt19937 rng(7);
+        int target = a.size() - k, lo = 0, hi = (int)a.size() - 1;
+        while (true) {                             // quickselect with a 3-way split
+            int p = a[lo + rng() % (hi - lo + 1)];
+            int lt = lo, i = lo, gt = hi;
+            while (i <= gt) {
+                if (a[i] < p) swap(a[lt++], a[i++]);
+                else if (a[i] > p) swap(a[gt--], a[i]);
+                else i++;
+            }
+            if (target < lt) hi = lt - 1;
+            else if (target > gt) lo = gt + 1;
+            else return p;
+        }
+        // (std::nth_element does this in one line)
+    }
+};
 ```
 
 ### Dry run — `[3,2,1,5,6,4]`, k = 2 → target index 4

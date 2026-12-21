@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(map(list, Solution().kClosest([[1, 3], [-2, 2]], 1)))` => `[[-2, 2]]`
 - `sorted(map(list, Solution().kClosest([[3, 3], [5, -1], [-2, 4]], 2)))` => `[[-2, 4], [3, 3]]`
@@ -92,6 +101,19 @@ class Solution {
 class Solution:
     def kClosest(self, points: List[List[int]], k: int) -> List[List[int]]:
         return sorted(points, key=lambda p: p[0] * p[0] + p[1] * p[1])[:k]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
+        vector<vector<int>> p = points;
+        sort(p.begin(), p.end(), [](auto& a, auto& b) {
+            return a[0] * a[0] + a[1] * a[1] < b[0] * b[0] + b[1] * b[1];
+        });
+        return vector<vector<int>>(p.begin(), p.begin() + k);
+    }
+};
 ```
 
 ### Complexity
@@ -142,6 +164,23 @@ class Solution:
             if len(heap) > k:
                 heapq.heappop(heap)
         return [[x, y] for _, x, y in heap]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> kClosest(vector<vector<int>>& points, int k) {
+        // max-heap of {distance², index}: the farthest of the k closest sits on top
+        priority_queue<pair<int, int>> heap;
+        for (int i = 0; i < (int)points.size(); i++) {
+            heap.push({points[i][0] * points[i][0] + points[i][1] * points[i][1], i});
+            if ((int)heap.size() > k) heap.pop();
+        }
+        vector<vector<int>> res;
+        while (!heap.empty()) { res.push_back(points[heap.top().second]); heap.pop(); }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `[[3,3],[5,-1],[-2,4]]`, k = 2

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int networkDelayTime(vector<vector<int>>& times, int n, int k) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -97,6 +106,30 @@ class Solution:
                 if v not in dist:
                     heapq.heappush(heap, (d + w, v))
         return max(dist.values()) if len(dist) == n else -1
+```
+
+```cpp
+class Solution {
+public:
+    int networkDelayTime(vector<vector<int>>& times, int n, int k) {
+        vector<vector<pair<int, int>>> adj(n + 1);   // node -> {neighbour, time}
+        for (auto& t : times) adj[t[0]].push_back({t[1], t[2]});
+        vector<int> dist(n + 1, -1);                  // -1 = not settled yet
+        priority_queue<pair<int, int>, vector<pair<int, int>>, greater<>> pq;   // {distance, node}
+        pq.push({0, k});
+        int settled = 0, latest = 0;
+        while (!pq.empty()) {                         // Dijkstra
+            auto [d, u] = pq.top(); pq.pop();
+            if (dist[u] != -1) continue;              // a shorter path already won
+            dist[u] = d;
+            settled++;
+            latest = max(latest, d);
+            for (auto [v, w] : adj[u])
+                if (dist[v] == -1) pq.push({d + w, v});
+        }
+        return settled < n ? -1 : latest;
+    }
+};
 ```
 
 ## Explain

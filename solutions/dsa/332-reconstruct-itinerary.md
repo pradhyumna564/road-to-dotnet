@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<string> findItinerary(vector<vector<string>>& tickets) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -89,6 +98,30 @@ class Solution:
             route.append(airport)  # post-order
         visit("JFK")
         return route[::-1]
+```
+
+```cpp
+class Solution {
+public:
+    vector<string> findItinerary(vector<vector<string>>& tickets) {
+        for (auto& t : tickets) adj[t[0]].insert(t[1]);
+        visit("JFK");
+        reverse(route.begin(), route.end());          // post-order built it backwards
+        return route;
+    }
+private:
+    unordered_map<string, multiset<string>> adj;      // multiset: sorted, keeps duplicates
+    vector<string> route;
+    void visit(const string& airport) {
+        auto& dests = adj[airport];
+        while (!dests.empty()) {
+            string next = *dests.begin();             // smallest name first
+            dests.erase(dests.begin());
+            visit(next);
+        }
+        route.push_back(airport);
+    }
+};
 ```
 
 ## Explain

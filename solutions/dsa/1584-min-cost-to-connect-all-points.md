@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int minCostConnectPoints(vector<vector<int>>& points) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -105,6 +114,31 @@ class Solution:
                     if d < min_dist[v]:
                         min_dist[v] = d
         return total
+```
+
+```cpp
+class Solution {
+public:
+    int minCostConnectPoints(vector<vector<int>>& points) {
+        int n = points.size(), total = 0;
+        vector<int> minDist(n, INT_MAX);              // cheapest edge into the tree so far
+        vector<bool> inTree(n, false);
+        minDist[0] = 0;
+        for (int added = 0; added < n; added++) {     // Prim's, O(n²) for a dense graph
+            int u = -1;
+            for (int i = 0; i < n; i++)
+                if (!inTree[i] && (u == -1 || minDist[i] < minDist[u])) u = i;
+            inTree[u] = true;
+            total += minDist[u];
+            for (int v = 0; v < n; v++) {
+                if (inTree[v]) continue;
+                int d = abs(points[u][0] - points[v][0]) + abs(points[u][1] - points[v][1]);
+                minDist[v] = min(minDist[v], d);
+            }
+        }
+        return total;
+    }
+};
 ```
 
 ## Explain

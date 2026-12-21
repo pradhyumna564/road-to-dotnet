@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findCheapestPrice(int n, vector<vector<int>>& flights, int src, int dst, int k) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -84,6 +93,24 @@ class Solution:
                     nxt[v] = price[u] + w
             price = nxt
         return -1 if price[dst] == float("inf") else price[dst]
+```
+
+```cpp
+class Solution {
+public:
+    int findCheapestPrice(int n, vector<vector<int>>& flights, int src, int dst, int k) {
+        vector<int> price(n, INT_MAX);
+        price[src] = 0;
+        for (int round = 0; round <= k; round++) {    // Bellman-Ford, k+1 edges at most
+            vector<int> next = price;                 // read last round, write this one
+            for (auto& f : flights)
+                if (price[f[0]] != INT_MAX && price[f[0]] + f[2] < next[f[1]])
+                    next[f[1]] = price[f[0]] + f[2];
+            price = next;
+        }
+        return price[dst] == INT_MAX ? -1 : price[dst];
+    }
+};
 ```
 
 ## Explain

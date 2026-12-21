@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().mergeKLists([build_list([1, 4, 5]), build_list([1, 3, 4]), build_list([2, 6])]))` => `[1, 1, 2, 3, 4, 4, 5, 6]`
 - `to_list(Solution().mergeKLists([]))` => `[]`
@@ -107,6 +116,21 @@ class Solution:
                 vals.append(l.val)
                 l = l.next
         return build_list(sorted(vals))
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        vector<int> vals;
+        for (ListNode* l : lists) for (ListNode* c = l; c; c = c->next) vals.push_back(c->val);
+        sort(vals.begin(), vals.end());
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        for (int v : vals) { tail->next = new ListNode(v); tail = tail->next; }
+        return dummy.next;
+    }
+};
 ```
 
 ### Complexity
@@ -163,6 +187,25 @@ class Solution:
             if n.next:
                 heapq.heappush(heap, (n.next.val, i, n.next))
         return dummy.next
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        auto bigger = [](ListNode* a, ListNode* b) { return a->val > b->val; };
+        priority_queue<ListNode*, vector<ListNode*>, decltype(bigger)> pq(bigger);   // min-heap by val
+        for (ListNode* l : lists) if (l) pq.push(l);
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        while (!pq.empty()) {
+            ListNode* n = pq.top(); pq.pop();
+            tail->next = n; tail = n;
+            if (n->next) pq.push(n->next);
+        }
+        return dummy.next;
+    }
+};
 ```
 
 ### Complexity
@@ -246,6 +289,34 @@ class Solution:
             lists = [merge(lists[i], lists[i + 1]) if i + 1 < len(lists) else lists[i]
                      for i in range(0, len(lists), 2)]
         return lists[0]
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* mergeKLists(vector<ListNode*>& lists) {
+        if (lists.empty()) return nullptr;
+        vector<ListNode*> cur = lists;
+        while (cur.size() > 1) {                   // merge in pairs, halving each round
+            vector<ListNode*> next;
+            for (size_t i = 0; i < cur.size(); i += 2)
+                next.push_back(i + 1 < cur.size() ? merge(cur[i], cur[i + 1]) : cur[i]);
+            cur = next;
+        }
+        return cur[0];
+    }
+private:
+    ListNode* merge(ListNode* a, ListNode* b) {
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        while (a && b) {
+            if (a->val <= b->val) { tail->next = a; a = a->next; } else { tail->next = b; b = b->next; }
+            tail = tail->next;
+        }
+        tail->next = a ? a : b;
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `[1 4 5], [1 3 4], [2 6]`

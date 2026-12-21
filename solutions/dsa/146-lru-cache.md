@@ -86,6 +86,21 @@ class LRUCache:
         pass
 ```
 
+```cpp
+class LRUCache {
+public:
+    LRUCache(int capacity) {
+
+    }
+    int get(int key) {
+
+    }
+    void put(int key, int value) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda c: [c.put(1, 1), c.put(2, 2), c.get(1), c.put(3, 3), c.get(2), c.put(4, 4), c.get(1), c.get(3), c.get(4)])(LRUCache(2))` => `[None, None, 1, None, -1, None, -1, 3, 4]`
 - `(lambda c: [c.put(1, 1), c.put(2, 2), c.put(1, 10), c.put(3, 3), c.get(1), c.get(2)])(LRUCache(2))` => `[None, None, None, None, 10, -1]`
@@ -156,6 +171,26 @@ class LRUCache:
             del self.vals[self.order.pop(0)]
         self.vals[key] = value
         self.order.append(key)
+```
+
+```cpp
+class LRUCache {
+    int cap;
+    unordered_map<int, int> vals;
+    list<int> order;                               // front = least recent
+public:
+    LRUCache(int capacity) : cap(capacity) {}
+    int get(int key) {
+        if (!vals.count(key)) return -1;
+        order.remove(key); order.push_back(key);   // O(n) scan: the slow part
+        return vals[key];
+    }
+    void put(int key, int value) {
+        if (vals.count(key)) order.remove(key);
+        else if ((int)vals.size() == cap) { vals.erase(order.front()); order.pop_front(); }
+        vals[key] = value; order.push_back(key);
+    }
+};
 ```
 
 ### Complexity
@@ -268,6 +303,36 @@ class LRUCache:
             lru = self.tail.prev
             self._unlink(lru)
             del self.map[lru.key]
+```
+
+```cpp
+class LRUCache {
+    int cap;
+    list<pair<int, int>> items;                    // {key, value}; front = most recent
+    unordered_map<int, list<pair<int, int>>::iterator> where;   // key -> its node in the list
+public:
+    LRUCache(int capacity) : cap(capacity) {}
+    int get(int key) {
+        auto it = where.find(key);
+        if (it == where.end()) return -1;
+        items.splice(items.begin(), items, it->second);   // move to front in O(1)
+        return it->second->second;
+    }
+    void put(int key, int value) {
+        auto it = where.find(key);
+        if (it != where.end()) {
+            it->second->second = value;
+            items.splice(items.begin(), items, it->second);
+            return;
+        }
+        items.push_front({key, value});
+        where[key] = items.begin();
+        if ((int)items.size() > cap) {             // evict the least recent (back)
+            where.erase(items.back().first);
+            items.pop_back();
+        }
+    }
+};
 ```
 
 ### Dry run — capacity 2

@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().addTwoNumbers(build_list([2, 4, 3]), build_list([5, 6, 4])))` => `[7, 0, 8]`
 - `to_list(Solution().addTwoNumbers(build_list([9, 9]), build_list([1])))` => `[0, 0, 1]`
@@ -126,6 +135,32 @@ class Solution:
         return build_list([int(d) for d in str(s)[::-1]])
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {
+        // C++ has no built-in big integer: keep the digits in a vector (lowest first)
+        vector<int> a = digits(l1), b = digits(l2), sum;
+        int carry = 0;
+        for (size_t i = 0; i < max(a.size(), b.size()) || carry; i++) {
+            int s = carry + (i < a.size() ? a[i] : 0) + (i < b.size() ? b[i] : 0);
+            sum.push_back(s % 10);
+            carry = s / 10;
+        }
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        for (int d : sum) { tail->next = new ListNode(d); tail = tail->next; }
+        return dummy.next;
+    }
+private:
+    vector<int> digits(ListNode* h) {
+        vector<int> v;
+        for (; h; h = h->next) v.push_back(h->val);
+        return v;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(m + n) digit operations, though big-integer arithmetic adds overhead.
 - **Space:** O(m + n)
@@ -186,6 +221,26 @@ class Solution:
             l1 = l1.next if l1 else None
             l2 = l2.next if l2 else None
         return dummy.next
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* addTwoNumbers(ListNode* l1, ListNode* l2) {
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        int carry = 0;
+        while (l1 || l2 || carry) {
+            int sum = carry + (l1 ? l1->val : 0) + (l2 ? l2->val : 0);
+            tail->next = new ListNode(sum % 10);
+            tail = tail->next;
+            carry = sum / 10;
+            if (l1) l1 = l1->next;
+            if (l2) l2 = l2->next;
+        }
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `9 -> 9` + `1`

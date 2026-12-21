@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* middleNode(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().middleNode(build_list([7, 3, 9])))` => `[3, 9]`
 - `to_list(Solution().middleNode(build_list([7, 3, 9, 1])))` => `[9, 1]`
@@ -107,6 +116,19 @@ class Solution:
         return cur
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* middleNode(ListNode* head) {
+        int n = 0;
+        for (ListNode* c = head; c; c = c->next) n++;
+        ListNode* cur = head;
+        for (int i = 0; i < n / 2; i++) cur = cur->next;
+        return cur;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n), in two passes.
 - **Space:** O(1)
@@ -151,6 +173,21 @@ class Solution:
             slow = slow.next
             fast = fast.next.next
         return slow
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* middleNode(ListNode* head) {
+        ListNode* slow = head;
+        ListNode* fast = head;
+        while (fast && fast->next) {
+            slow = slow->next;
+            fast = fast->next->next;
+        }
+        return slow;
+    }
+};
 ```
 
 ### Dry run — `7 -> 3 -> 9 -> 1`

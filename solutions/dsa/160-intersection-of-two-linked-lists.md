@@ -66,6 +66,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* getIntersectionNode(ListNode* headA, ListNode* headB) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda c: Solution().getIntersectionNode(ListNode(4, ListNode(1, c)), ListNode(5, ListNode(6, ListNode(1, c)))) is c)(build_list([8, 4, 5]))` => `True`
 - `Solution().getIntersectionNode(build_list([2, 6, 4]), build_list([1, 5]))` => `None`
@@ -110,6 +119,18 @@ class Solution:
                 return headB
             headB = headB.next
         return None
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* getIntersectionNode(ListNode* headA, ListNode* headB) {
+        unordered_set<ListNode*> seen;
+        for (ListNode* a = headA; a; a = a->next) seen.insert(a);
+        for (ListNode* b = headB; b; b = b->next) if (seen.count(b)) return b;
+        return nullptr;
+    }
+};
 ```
 
 ### Complexity
@@ -167,6 +188,21 @@ class Solution:
         return headA
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* getIntersectionNode(ListNode* headA, ListNode* headB) {
+        int la = 0, lb = 0;
+        for (ListNode* a = headA; a; a = a->next) la++;
+        for (ListNode* b = headB; b; b = b->next) lb++;
+        while (la > lb) { headA = headA->next; la--; }   // line the two starts up
+        while (lb > la) { headB = headB->next; lb--; }
+        while (headA != headB) { headA = headA->next; headB = headB->next; }
+        return headA;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(m + n)
 - **Space:** O(1)
@@ -211,6 +247,21 @@ class Solution:
             a = a.next if a else headB
             b = b.next if b else headA
         return a
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* getIntersectionNode(ListNode* headA, ListNode* headB) {
+        ListNode* a = headA;
+        ListNode* b = headB;
+        while (a != b) {                           // both walk A + B, so they meet
+            a = a ? a->next : headB;
+            b = b ? b->next : headA;
+        }
+        return a;
+    }
+};
 ```
 
 ### Dry run — A = 4 → 1 → [8 → 4 → 5], B = 5 → 6 → 1 → [8 → 4 → 5]

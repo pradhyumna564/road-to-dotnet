@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* detectCycle(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda h: Solution().detectCycle(h) is node_at(h, 1))(build_cycle([3, 2, 0, -4], 1))` => `True`
 - `(lambda h: Solution().detectCycle(h) is node_at(h, 0))(build_cycle([1, 2], 0))` => `True`
@@ -106,6 +115,18 @@ class Solution:
             seen.add(head)
             head = head.next
         return None
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* detectCycle(ListNode* head) {
+        unordered_set<ListNode*> seen;
+        for (ListNode* c = head; c; c = c->next)
+            if (!seen.insert(c).second) return c;  // first node seen twice
+        return nullptr;
+    }
+};
 ```
 
 ### Complexity
@@ -167,6 +188,26 @@ class Solution:
                     p, slow = p.next, slow.next
                 return p
         return None
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* detectCycle(ListNode* head) {
+        ListNode* slow = head;
+        ListNode* fast = head;
+        while (fast && fast->next) {
+            slow = slow->next;
+            fast = fast->next->next;
+            if (slow == fast) {                    // inside the cycle
+                ListNode* p = head;
+                while (p != slow) { p = p->next; slow = slow->next; }
+                return p;                          // they meet at the cycle's start
+            }
+        }
+        return nullptr;
+    }
+};
 ```
 
 ### Dry run — `3 -> 2 -> 0 -> -4 -> (back to 2)`

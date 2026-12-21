@@ -60,6 +60,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void reorderList(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([1, 2, 3, 4]))` => `[1, 4, 2, 3]`
 - `(lambda h: (Solution().reorderList(h), to_list(h))[1])(build_list([1, 2, 3, 4, 5]))` => `[1, 5, 2, 4, 3]`
@@ -126,6 +135,25 @@ class Solution:
             a[j].next = a[i]
             j -= 1
         a[i].next = None
+```
+
+```cpp
+class Solution {
+public:
+    void reorderList(ListNode* head) {
+        vector<ListNode*> a;
+        for (ListNode* c = head; c; c = c->next) a.push_back(c);
+        int i = 0, j = (int)a.size() - 1;
+        while (i < j) {                            // link front, back, front, back...
+            a[i]->next = a[j];
+            i++;
+            if (i == j) break;
+            a[j]->next = a[i];
+            j--;
+        }
+        a[i]->next = nullptr;
+    }
+};
 ```
 
 ### Complexity
@@ -196,6 +224,31 @@ class Solution:
             first.next = second
             second.next = n1
             first, second = n1, n2
+```
+
+```cpp
+class Solution {
+public:
+    void reorderList(ListNode* head) {
+        ListNode* slow = head;
+        ListNode* fast = head;
+        while (fast->next && fast->next->next) { slow = slow->next; fast = fast->next->next; }
+        ListNode* prev = nullptr;
+        ListNode* cur = slow->next;
+        slow->next = nullptr;                      // cut the first half
+        while (cur) { ListNode* nx = cur->next; cur->next = prev; prev = cur; cur = nx; }
+        ListNode* first = head;
+        ListNode* second = prev;                   // reversed second half
+        while (second) {
+            ListNode* n1 = first->next;
+            ListNode* n2 = second->next;
+            first->next = second;
+            second->next = n1;
+            first = n1;
+            second = n2;
+        }
+    }
+};
 ```
 
 ### Dry run — `1 2 3 4 5`

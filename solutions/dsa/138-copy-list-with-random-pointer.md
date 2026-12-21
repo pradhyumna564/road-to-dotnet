@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    Node* copyRandomList(Node* head) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda h: (lambda c: (dump_random(c), dump_random(h), c is not h))(Solution().copyRandomList(h)))(build_random([[7, None], [13, 0], [11, 4], [10, 2], [1, 0]]))` => `([[7, None], [13, 0], [11, 4], [10, 2], [1, 0]], [[7, None], [13, 0], [11, 4], [10, 2], [1, 0]], True)`
 - `(lambda h: (lambda c: (dump_random(c), c is not h, c.random is not h.random))(Solution().copyRandomList(h)))(build_random([[1, 1], [2, 1]]))` => `([[1, 1], [2, 1]], True, True)`
@@ -121,6 +130,21 @@ class Solution:
             copy[c].random = copy[c.random]
             c = c.next
         return copy[head]
+```
+
+```cpp
+class Solution {
+public:
+    Node* copyRandomList(Node* head) {
+        unordered_map<Node*, Node*> copyOf{{nullptr, nullptr}};
+        for (Node* c = head; c; c = c->next) copyOf[c] = new Node(c->val);
+        for (Node* c = head; c; c = c->next) {
+            copyOf[c]->next = copyOf[c->next];
+            copyOf[c]->random = copyOf[c->random];
+        }
+        return copyOf[head];
+    }
+};
 ```
 
 ### Complexity
@@ -199,6 +223,29 @@ class Solution:
             copy.next = copy.next.next if copy.next else None
             c = c.next
         return new_head
+```
+
+```cpp
+class Solution {
+public:
+    Node* copyRandomList(Node* head) {
+        if (!head) return nullptr;
+        for (Node* c = head; c; c = c->next->next) {   // 1. weave: A A' B B' ...
+            Node* copy = new Node(c->val);
+            copy->next = c->next;
+            c->next = copy;
+        }
+        for (Node* c = head; c; c = c->next->next)     // 2. copy's random = original random's copy
+            c->next->random = c->random ? c->random->next : nullptr;
+        Node* newHead = head->next;
+        for (Node* c = head; c; c = c->next) {         // 3. unweave
+            Node* copy = c->next;
+            c->next = copy->next;
+            copy->next = copy->next ? copy->next->next : nullptr;
+        }
+        return newHead;
+    }
+};
 ```
 
 ### Dry run — `[[1, 1], [2, 1]]` (A = 1, B = 2, both randoms → B)

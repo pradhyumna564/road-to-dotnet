@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().mergeTwoLists(build_list([1, 4, 6]), build_list([2, 4, 9])))` => `[1, 2, 4, 4, 6, 9]`
 - `to_list(Solution().mergeTwoLists(build_list([]), build_list([])))` => `[]`
@@ -108,6 +117,19 @@ class Solution:
             return list1
         list2.next = self.mergeTwoLists(list1, list2.next)
         return list2
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
+        if (!list1) return list2;
+        if (!list2) return list1;
+        if (list1->val <= list2->val) { list1->next = mergeTwoLists(list1->next, list2); return list1; }
+        list2->next = mergeTwoLists(list1, list2->next);
+        return list2;
+    }
+};
 ```
 
 ### Complexity
@@ -163,6 +185,23 @@ class Solution:
             tail = tail.next
         tail.next = list1 or list2
         return dummy.next
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        while (list1 && list2) {
+            if (list1->val <= list2->val) { tail->next = list1; list1 = list1->next; }
+            else { tail->next = list2; list2 = list2->next; }
+            tail = tail->next;
+        }
+        tail->next = list1 ? list1 : list2;   // attach what's left
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `1 -> 4 -> 6` and `2 -> 4 -> 9`

@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* reverseKGroup(ListNode* head, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().reverseKGroup(build_list([1, 2, 3, 4, 5]), 2))` => `[2, 1, 4, 3, 5]`
 - `to_list(Solution().reverseKGroup(build_list([1, 2, 3, 4, 5]), 3))` => `[3, 2, 1, 4, 5]`
@@ -116,6 +125,20 @@ class Solution:
             node.next = prev
             prev, node = node, nxt
         return prev
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* reverseKGroup(ListNode* head, int k) {
+        ListNode* cur = head;
+        for (int i = 0; i < k; i++) { if (!cur) return head; cur = cur->next; }   // fewer than k left
+        ListNode* prev = reverseKGroup(cur, k);    // the rest, already done
+        ListNode* node = head;
+        for (int i = 0; i < k; i++) { ListNode* nx = node->next; node->next = prev; prev = node; node = nx; }
+        return prev;
+    }
+};
 ```
 
 ### Complexity
@@ -189,6 +212,29 @@ class Solution:
             first = group_prev.next
             group_prev.next = kth
             group_prev = first
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* reverseKGroup(ListNode* head, int k) {
+        ListNode dummy(0, head);
+        ListNode* groupPrev = &dummy;
+        while (true) {
+            ListNode* kth = groupPrev;
+            for (int i = 0; i < k && kth; i++) kth = kth->next;
+            if (!kth) break;
+            ListNode* groupNext = kth->next;
+            ListNode* prev = groupNext;
+            ListNode* cur = groupPrev->next;
+            while (cur != groupNext) { ListNode* nx = cur->next; cur->next = prev; prev = cur; cur = nx; }
+            ListNode* first = groupPrev->next;     // now the group's last node
+            groupPrev->next = kth;
+            groupPrev = first;
+        }
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `1 2 3 4 5`, `k = 2`

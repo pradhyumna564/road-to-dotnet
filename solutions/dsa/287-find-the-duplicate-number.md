@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findDuplicate([1, 3, 4, 2, 2])` => `2`
 - `Solution().findDuplicate([2, 5, 1, 3, 4, 2])` => `2`
@@ -105,6 +114,17 @@ class Solution:
                 return x
             seen.add(x)
         return -1
+```
+
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        unordered_set<int> seen;
+        for (int x : nums) if (!seen.insert(x).second) return x;
+        return -1;
+    }
+};
 ```
 
 ### Complexity
@@ -158,6 +178,22 @@ class Solution:
         return lo
 ```
 
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        int lo = 1, hi = (int)nums.size() - 1;
+        while (lo < hi) {
+            int mid = lo + (hi - lo) / 2, cnt = 0;
+            for (int x : nums) if (x <= mid) cnt++;
+            if (cnt > mid) hi = mid;               // too many small values: duplicate is ≤ mid
+            else lo = mid + 1;
+        }
+        return lo;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log n)
 - **Space:** O(1)
@@ -205,6 +241,19 @@ class Solution:
         while p != slow:
             p, slow = nums[p], nums[slow]
         return p
+```
+
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        int slow = 0, fast = 0;                    // i -> nums[i] is a linked list with a cycle
+        do { slow = nums[slow]; fast = nums[nums[fast]]; } while (slow != fast);
+        int p = 0;
+        while (p != slow) { p = nums[p]; slow = nums[slow]; }
+        return p;                                  // the cycle's entrance is the duplicate
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 3, 4, 2, 2]`

@@ -66,6 +66,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* removeNthFromEnd(ListNode* head, int n) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().removeNthFromEnd(build_list([10, 20, 30, 40, 50]), 2))` => `[10, 20, 30, 50]`
 - `to_list(Solution().removeNthFromEnd(build_list([1]), 1))` => `[]`
@@ -117,6 +126,21 @@ class Solution:
         return dummy.next
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* removeNthFromEnd(ListNode* head, int n) {
+        int len = 0;
+        for (ListNode* c = head; c; c = c->next) len++;
+        ListNode dummy(0, head);
+        ListNode* prev = &dummy;
+        for (int i = 0; i < len - n; i++) prev = prev->next;
+        prev->next = prev->next->next;
+        return dummy.next;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(L), in two passes.
 - **Space:** O(1)
@@ -163,6 +187,21 @@ class Solution:
             fast, slow = fast.next, slow.next
         slow.next = slow.next.next
         return dummy.next
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* removeNthFromEnd(ListNode* head, int n) {
+        ListNode dummy(0, head);
+        ListNode* fast = &dummy;
+        ListNode* slow = &dummy;
+        for (int i = 0; i <= n; i++) fast = fast->next;   // gap of n + 1
+        while (fast) { fast = fast->next; slow = slow->next; }
+        slow->next = slow->next->next;                    // slow is just before the target
+        return dummy.next;
+    }
+};
 ```
 
 ### Dry run — `10 20 30 40 50`, `n = 2`

@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().hasCycle(build_cycle([3, 2, 0, -4], 1))` => `True`
 - `Solution().hasCycle(build_cycle([1, 2], 0))` => `True`
@@ -107,6 +116,18 @@ class Solution:
             seen.add(head)
             head = head.next
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+        unordered_set<ListNode*> seen;            // node addresses
+        for (ListNode* c = head; c; c = c->next)
+            if (!seen.insert(c).second) return true;
+        return false;
+    }
+};
 ```
 
 ### Complexity
@@ -157,6 +178,22 @@ class Solution:
             if slow is fast:
                 return True
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool hasCycle(ListNode* head) {
+        ListNode* slow = head;
+        ListNode* fast = head;
+        while (fast && fast->next) {
+            slow = slow->next;
+            fast = fast->next->next;
+            if (slow == fast) return true;
+        }
+        return false;
+    }
+};
 ```
 
 ### Dry run — `3 -> 2 -> 0 -> -4 -> (back to 2)`

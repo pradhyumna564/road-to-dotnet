@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+
+    }
+};
+```
+
 ## Tests
 - `to_list(Solution().reverseList(build_list([4, 8, 15, 16])))` => `[16, 15, 8, 4]`
 - `to_list(Solution().reverseList(build_list([1, 2])))` => `[2, 1]`
@@ -110,6 +119,20 @@ class Solution:
         return build_list(vals[::-1])
 ```
 
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        stack<int> st;
+        for (ListNode* c = head; c; c = c->next) st.push(c->val);
+        ListNode dummy(0);
+        ListNode* tail = &dummy;
+        while (!st.empty()) { tail->next = new ListNode(st.top()); st.pop(); tail = tail->next; }
+        return dummy.next;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n)
@@ -151,6 +174,19 @@ class Solution:
         head.next.next = head
         head.next = None
         return new_head
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        if (!head || !head->next) return head;
+        ListNode* newHead = reverseList(head->next);   // reverse the rest first
+        head->next->next = head;                       // then hook head on at the end
+        head->next = nullptr;
+        return newHead;
+    }
+};
 ```
 
 ### Complexity
@@ -203,6 +239,23 @@ class Solution:
             prev = cur
             cur = nxt
         return prev
+```
+
+```cpp
+class Solution {
+public:
+    ListNode* reverseList(ListNode* head) {
+        ListNode* prev = nullptr;
+        ListNode* cur = head;
+        while (cur) {
+            ListNode* next = cur->next;   // 1. save
+            cur->next = prev;             // 2. turn the pointer around
+            prev = cur;                   // 3. move prev
+            cur = next;                   // 4. move cur
+        }
+        return prev;
+    }
+};
 ```
 
 ### Dry run — `4 -> 8 -> 15`

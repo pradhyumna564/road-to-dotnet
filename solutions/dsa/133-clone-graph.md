@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    Node* cloneGraph(Node* node) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -79,6 +88,23 @@ class Solution:
             copy.neighbors = [clone(nb) for nb in n.neighbors]
             return copy
         return clone(node) if node else None
+```
+
+```cpp
+class Solution {
+public:
+    Node* cloneGraph(Node* node) {
+        if (!node) return nullptr;
+        auto it = copies.find(node);
+        if (it != copies.end()) return it->second;   // already copied (handles cycles)
+        Node* copy = new Node(node->val);
+        copies[node] = copy;                         // record before visiting neighbours
+        for (Node* nb : node->neighbors) copy->neighbors.push_back(cloneGraph(nb));
+        return copy;
+    }
+private:
+    unordered_map<Node*, Node*> copies;
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -95,6 +104,26 @@ class Solution:
                 if indeg[n] == 0:
                     q.append(n)
         return done == numCourses
+```
+
+```cpp
+class Solution {
+public:
+    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
+        vector<vector<int>> next(numCourses);
+        vector<int> indeg(numCourses, 0);
+        for (auto& p : prerequisites) { next[p[1]].push_back(p[0]); indeg[p[0]]++; }
+        queue<int> q;
+        for (int i = 0; i < numCourses; i++) if (indeg[i] == 0) q.push(i);
+        int done = 0;
+        while (!q.empty()) {                       // Kahn's algorithm
+            int c = q.front(); q.pop();
+            done++;
+            for (int n : next[c]) if (--indeg[n] == 0) q.push(n);
+        }
+        return done == numCourses;                 // fewer means a cycle
+    }
+};
 ```
 
 ## Explain

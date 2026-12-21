@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int orangesRotting(vector<vector<int>>& grid) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -110,6 +119,35 @@ class Solution:
                         fresh -= 1
                         q.append((nr, nc))
         return minutes if fresh == 0 else -1
+```
+
+```cpp
+class Solution {
+public:
+    int orangesRotting(vector<vector<int>>& grid) {
+        int rows = grid.size(), cols = grid[0].size(), fresh = 0, minutes = 0;
+        queue<pair<int, int>> q;
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++) {
+                if (grid[r][c] == 2) q.push({r, c});   // every rotten orange starts at once
+                else if (grid[r][c] == 1) fresh++;
+            }
+        int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!q.empty() && fresh > 0) {
+            minutes++;
+            for (int size = q.size(); size > 0; size--) {   // one minute = one BFS level
+                auto [r, c] = q.front(); q.pop();
+                for (auto& d : dirs) {
+                    int nr = r + d[0], nc = c + d[1];
+                    if (nr < 0 || nc < 0 || nr >= rows || nc >= cols || grid[nr][nc] != 1) continue;
+                    grid[nr][nc] = 2; fresh--;
+                    q.push({nr, nc});
+                }
+            }
+        }
+        return fresh == 0 ? minutes : -1;
+    }
+};
 ```
 
 ## Explain

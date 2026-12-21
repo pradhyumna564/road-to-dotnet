@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> findOrder(int numCourses, vector<vector<int>>& prerequisites) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -96,6 +105,26 @@ class Solution:
                 if indeg[n] == 0:
                     q.append(n)
         return order if len(order) == numCourses else []
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> findOrder(int numCourses, vector<vector<int>>& prerequisites) {
+        vector<vector<int>> next(numCourses);
+        vector<int> indeg(numCourses, 0);
+        for (auto& p : prerequisites) { next[p[1]].push_back(p[0]); indeg[p[0]]++; }
+        queue<int> q;
+        for (int i = 0; i < numCourses; i++) if (indeg[i] == 0) q.push(i);
+        vector<int> order;
+        while (!q.empty()) {
+            int c = q.front(); q.pop();
+            order.push_back(c);
+            for (int n : next[c]) if (--indeg[n] == 0) q.push(n);
+        }
+        return (int)order.size() == numCourses ? order : vector<int>{};
+    }
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<int>> pacificAtlantic(vector<vector<int>>& heights) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -98,6 +107,31 @@ class Solution:
         pac = flow([(r, 0) for r in range(rows)] + [(0, c) for c in range(cols)])
         atl = flow([(r, cols - 1) for r in range(rows)] + [(rows - 1, c) for c in range(cols)])
         return [list(cell) for cell in pac & atl]
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> pacificAtlantic(vector<vector<int>>& heights) {
+        int rows = heights.size(), cols = heights[0].size();
+        vector<vector<bool>> pac(rows, vector<bool>(cols)), atl(rows, vector<bool>(cols));
+        // walk uphill from each ocean's edge
+        for (int r = 0; r < rows; r++) { flow(heights, r, 0, pac, 0); flow(heights, r, cols - 1, atl, 0); }
+        for (int c = 0; c < cols; c++) { flow(heights, 0, c, pac, 0); flow(heights, rows - 1, c, atl, 0); }
+        vector<vector<int>> res;
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < cols; c++)
+                if (pac[r][c] && atl[r][c]) res.push_back({r, c});
+        return res;
+    }
+private:
+    void flow(const vector<vector<int>>& h, int r, int c, vector<vector<bool>>& seen, int prev) {
+        if (r < 0 || c < 0 || r >= (int)h.size() || c >= (int)h[0].size() || seen[r][c] || h[r][c] < prev) return;
+        seen[r][c] = true;
+        flow(h, r + 1, c, seen, h[r][c]); flow(h, r - 1, c, seen, h[r][c]);
+        flow(h, r, c + 1, seen, h[r][c]); flow(h, r, c - 1, seen, h[r][c]);
+    }
+};
 ```
 
 ## Explain

@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> findRedundantConnection(vector<vector<int>>& edges) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -92,6 +101,28 @@ class Solution:
                 return [a, b]
             parent[ra] = rb
         return []
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> findRedundantConnection(vector<vector<int>>& edges) {
+        parent.resize(edges.size() + 1);
+        iota(parent.begin(), parent.end(), 0);
+        for (auto& e : edges) {
+            int a = find(e[0]), b = find(e[1]);
+            if (a == b) return e;                  // already connected: this edge closes a cycle
+            parent[a] = b;
+        }
+        return {};
+    }
+private:
+    vector<int> parent;
+    int find(int x) {
+        while (parent[x] != x) { parent[x] = parent[parent[x]]; x = parent[x]; }   // path halving
+        return x;
+    }
+};
 ```
 
 ## Explain

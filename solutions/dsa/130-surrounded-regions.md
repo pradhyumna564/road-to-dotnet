@@ -36,6 +36,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void solve(vector<vector<char>>& board) {
+
+    }
+};
+```
+
 ## Solution
 ```csharp
 public class Solution {
@@ -90,6 +99,26 @@ class Solution:
         for r in range(rows):
             for c in range(cols):
                 board[r][c] = "O" if board[r][c] == "S" else "X"
+```
+
+```cpp
+class Solution {
+public:
+    void solve(vector<vector<char>>& board) {
+        int rows = board.size(), cols = board[0].size();
+        // 'O's touching the border are safe: mark them 'S'
+        for (int r = 0; r < rows; r++) { mark(board, r, 0); mark(board, r, cols - 1); }
+        for (int c = 0; c < cols; c++) { mark(board, 0, c); mark(board, rows - 1, c); }
+        for (auto& row : board)
+            for (char& ch : row) ch = ch == 'S' ? 'O' : 'X';
+    }
+private:
+    void mark(vector<vector<char>>& b, int r, int c) {
+        if (r < 0 || c < 0 || r >= (int)b.size() || c >= (int)b[0].size() || b[r][c] != 'O') return;
+        b[r][c] = 'S';
+        mark(b, r + 1, c); mark(b, r - 1, c); mark(b, r, c + 1); mark(b, r, c - 1);
+    }
+};
 ```
 
 ## Explain

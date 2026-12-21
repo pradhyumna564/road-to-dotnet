@@ -59,6 +59,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> sortedSquares(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().sortedSquares([-5, -2, 0, 3, 4])` => `[0, 4, 9, 16, 25]`
 - `Solution().sortedSquares([-3, -3, 1, 6])` => `[1, 9, 9, 36]`
@@ -97,6 +106,18 @@ class Solution {
 class Solution:
     def sortedSquares(self, nums: List[int]) -> List[int]:
         return sorted(x * x for x in nums)
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> sortedSquares(vector<int>& nums) {
+        vector<int> res;
+        for (int x : nums) res.push_back(x * x);
+        sort(res.begin(), res.end());
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -153,6 +174,21 @@ class Solution:
                 res[pos] = nums[r] * nums[r]
                 r -= 1
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> sortedSquares(vector<int>& nums) {
+        int n = nums.size(), l = 0, r = n - 1;
+        vector<int> res(n);
+        for (int pos = n - 1; pos >= 0; pos--) {   // fill from the biggest square down
+            if (abs(nums[l]) > abs(nums[r])) { res[pos] = nums[l] * nums[l]; l++; }
+            else { res[pos] = nums[r] * nums[r]; r--; }
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `nums = [-5, -2, 0, 3, 4]`

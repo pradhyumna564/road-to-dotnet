@@ -70,6 +70,18 @@ class NumArray:
         pass
 ```
 
+```cpp
+class NumArray {
+public:
+    NumArray(vector<int>& nums) {
+
+    }
+    int sumRange(int left, int right) {
+
+    }
+};
+```
+
 ## Tests
 - `NumArray([4, -2, 7, 1, -5]).sumRange(0, 2)` => `9`
 - `NumArray([4, -2, 7, 1, -5]).sumRange(2, 4)` => `3`
@@ -112,6 +124,19 @@ class NumArray:
 
     def sumRange(self, left: int, right: int) -> int:
         return sum(self.nums[left:right + 1])
+```
+
+```cpp
+class NumArray {
+    vector<int> nums;
+public:
+    NumArray(vector<int>& nums) : nums(nums) {}
+    int sumRange(int left, int right) {
+        int s = 0;
+        for (int i = left; i <= right; i++) s += nums[i];
+        return s;
+    }
+};
 ```
 
 ### Complexity
@@ -157,6 +182,17 @@ class NumArray:
 
     def sumRange(self, left: int, right: int) -> int:
         return self.prefix[right + 1] - self.prefix[left]
+```
+
+```cpp
+class NumArray {
+    vector<int> prefix;                        // prefix[i] = sum of the first i numbers
+public:
+    NumArray(vector<int>& nums) : prefix(nums.size() + 1, 0) {
+        for (size_t i = 0; i < nums.size(); i++) prefix[i + 1] = prefix[i] + nums[i];
+    }
+    int sumRange(int left, int right) { return prefix[right + 1] - prefix[left]; }
+};
 ```
 
 ### Dry run — `nums = [4, -2, 7, 1, -5]`

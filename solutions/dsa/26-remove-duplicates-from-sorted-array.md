@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int removeDuplicates(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `first_k(Solution().removeDuplicates, [1, 1, 2])` => `[1, 2]`
 - `first_k(Solution().removeDuplicates, [0, 0, 1, 1, 1, 2, 2, 3, 3, 4])` => `[0, 1, 2, 3, 4]`
@@ -113,6 +122,19 @@ class Solution:
         return len(order)
 ```
 
+```cpp
+class Solution {
+public:
+    int removeDuplicates(vector<int>& nums) {
+        unordered_set<int> seen;
+        vector<int> order;
+        for (int x : nums) if (seen.insert(x).second) order.push_back(x);
+        for (size_t i = 0; i < order.size(); i++) nums[i] = order[i];
+        return order.size();
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n)
 - **Space:** O(n) — breaks the O(1) memory rule.
@@ -157,6 +179,18 @@ class Solution:
                 nums[k] = nums[i]
                 k += 1
         return k
+```
+
+```cpp
+class Solution {
+public:
+    int removeDuplicates(vector<int>& nums) {
+        int k = 1;                                 // nums[0..k-1] holds the unique values
+        for (size_t i = 1; i < nums.size(); i++)
+            if (nums[i] != nums[k - 1]) nums[k++] = nums[i];
+        return k;
+    }
+};
 ```
 
 ### Dry run — `nums = [1, 1, 2, 2, 3]`

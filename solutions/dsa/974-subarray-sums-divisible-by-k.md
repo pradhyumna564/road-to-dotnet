@@ -56,6 +56,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int subarraysDivByK(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().subarraysDivByK([3, 1, 2, -3], 3)` => `6`
 - `Solution().subarraysDivByK([4], 3)` => `0`
@@ -110,6 +119,23 @@ class Solution:
                 if s % k == 0:
                     count += 1
         return count
+```
+
+```cpp
+class Solution {
+public:
+    int subarraysDivByK(vector<int>& nums, int k) {
+        int count = 0, n = nums.size();
+        for (int i = 0; i < n; i++) {
+            int sum = 0;
+            for (int j = i; j < n; j++) {
+                sum += nums[j];
+                if (sum % k == 0) count++;
+            }
+        }
+        return count;
+    }
+};
 ```
 
 ### Complexity
@@ -169,6 +195,23 @@ class Solution:
             ans += count[r]
             count[r] += 1
         return ans
+```
+
+```cpp
+class Solution {
+public:
+    int subarraysDivByK(vector<int>& nums, int k) {
+        vector<int> count(k, 0);
+        count[0] = 1;
+        int s = 0, ans = 0;
+        for (int x : nums) {
+            s += x;
+            int r = ((s % k) + k) % k;             // C++ % can be negative: shift into 0..k-1
+            ans += count[r]++;
+        }
+        return ans;
+    }
+};
 ```
 
 ### Dry run — `nums = [3, 1, 2, -3]`, `k = 3`

@@ -72,6 +72,18 @@ class NumMatrix:
         pass
 ```
 
+```cpp
+class NumMatrix {
+public:
+    NumMatrix(vector<vector<int>>& matrix) {
+
+    }
+    int sumRegion(int row1, int col1, int row2, int col2) {
+
+    }
+};
+```
+
 ## Tests
 - `NumMatrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).sumRegion(0, 0, 1, 1)` => `12`
 - `NumMatrix([[1, 2, 3], [4, 5, 6], [7, 8, 9]]).sumRegion(1, 1, 2, 2)` => `28`
@@ -131,6 +143,25 @@ class NumMatrix:
         return sum(self.rows[r][col2 + 1] - self.rows[r][col1] for r in range(row1, row2 + 1))
 ```
 
+```cpp
+class NumMatrix {
+    vector<vector<int>> rowPrefix;
+public:
+    NumMatrix(vector<vector<int>>& matrix) {
+        for (auto& row : matrix) {
+            vector<int> p(row.size() + 1, 0);
+            for (size_t c = 0; c < row.size(); c++) p[c + 1] = p[c] + row[c];
+            rowPrefix.push_back(p);
+        }
+    }
+    int sumRegion(int row1, int col1, int row2, int col2) {
+        int s = 0;
+        for (int r = row1; r <= row2; r++) s += rowPrefix[r][col2 + 1] - rowPrefix[r][col1];
+        return s;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(R·C) to build, O(R) per query.
 - **Space:** O(R·C)
@@ -186,6 +217,23 @@ class NumMatrix:
     def sumRegion(self, row1: int, col1: int, row2: int, col2: int) -> int:
         P = self.P
         return P[row2 + 1][col2 + 1] - P[row1][col2 + 1] - P[row2 + 1][col1] + P[row1][col1]
+```
+
+```cpp
+class NumMatrix {
+    vector<vector<int>> P;                         // P[r][c] = sum of the r x c top-left block
+public:
+    NumMatrix(vector<vector<int>>& matrix) {
+        int R = matrix.size(), C = matrix[0].size();
+        P.assign(R + 1, vector<int>(C + 1, 0));
+        for (int r = 0; r < R; r++)
+            for (int c = 0; c < C; c++)
+                P[r + 1][c + 1] = matrix[r][c] + P[r][c + 1] + P[r + 1][c] - P[r][c];
+    }
+    int sumRegion(int row1, int col1, int row2, int col2) {
+        return P[row2 + 1][col2 + 1] - P[row1][col2 + 1] - P[row2 + 1][col1] + P[row1][col1];
+    }
+};
 ```
 
 ### Dry run — the 3 × 3 example

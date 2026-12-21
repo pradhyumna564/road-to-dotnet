@@ -57,6 +57,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> corpFlightBookings(vector<vector<int>>& bookings, int n) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().corpFlightBookings([[1, 2, 10], [2, 3, 20], [2, 5, 25]], 5)` => `[10, 55, 45, 25, 25]`
 - `Solution().corpFlightBookings([[1, 1, 7], [2, 2, 3]], 2)` => `[7, 3]`
@@ -97,6 +106,18 @@ class Solution:
             for f in range(first, last + 1):
                 res[f - 1] += seats
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> corpFlightBookings(vector<vector<int>>& bookings, int n) {
+        vector<int> res(n, 0);
+        for (auto& b : bookings)
+            for (int f = b[0]; f <= b[1]; f++) res[f - 1] += b[2];
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -144,6 +165,19 @@ class Solution:
             diff[first - 1] += seats
             diff[last] -= seats
         return list(itertools.accumulate(diff[:n]))
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> corpFlightBookings(vector<vector<int>>& bookings, int n) {
+        vector<int> diff(n + 1, 0);
+        for (auto& b : bookings) { diff[b[0] - 1] += b[2]; diff[b[1]] -= b[2]; }
+        vector<int> res(n);
+        for (int i = 0, run = 0; i < n; i++) { run += diff[i]; res[i] = run; }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `bookings = [[1,2,10], [2,3,20], [2,5,25]]`, `n = 5`

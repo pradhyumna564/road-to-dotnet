@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int subarraySum(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().subarraySum([1, 2, 1, 2], 3)` => `3`
 - `Solution().subarraySum([3, -3, 3], 3)` => `3`
@@ -123,6 +132,23 @@ class Solution:
         return count
 ```
 
+```cpp
+class Solution {
+public:
+    int subarraySum(vector<int>& nums, int k) {
+        int count = 0, n = nums.size();
+        for (int i = 0; i < n; i++) {
+            int sum = 0;
+            for (int j = i; j < n; j++) {
+                sum += nums[j];
+                if (sum == k) count++;
+            }
+        }
+        return count;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²) — 2 × 10^8 steps at the limit. That's borderline in C#/Java and too slow in Python.
 - **Space:** O(1)
@@ -179,6 +205,23 @@ class Solution:
             count += seen[s - k]
             seen[s] += 1
         return count
+```
+
+```cpp
+class Solution {
+public:
+    int subarraySum(vector<int>& nums, int k) {
+        unordered_map<int, int> seen{{0, 1}};      // prefix sum -> how many times seen
+        int s = 0, count = 0;
+        for (int x : nums) {
+            s += x;
+            auto it = seen.find(s - k);
+            if (it != seen.end()) count += it->second;
+            seen[s]++;
+        }
+        return count;
+    }
+};
 ```
 
 ### Dry run — `nums = [3, -3, 3]`, `k = 3`

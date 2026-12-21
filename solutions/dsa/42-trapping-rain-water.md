@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().trap([3, 0, 2, 0, 4])` => `7`
 - `Solution().trap([0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1])` => `6`
@@ -115,6 +124,22 @@ class Solution:
         return sum(min(max(height[:i + 1]), max(height[i:])) - h for i, h in enumerate(height))
 ```
 
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int total = 0, n = height.size();
+        for (int i = 0; i < n; i++) {
+            int ml = 0, mr = 0;
+            for (int j = 0; j <= i; j++) ml = max(ml, height[j]);
+            for (int j = i; j < n; j++) mr = max(mr, height[j]);
+            total += min(ml, mr) - height[i];
+        }
+        return total;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n²)
 - **Space:** O(1)
@@ -155,6 +180,20 @@ class Solution:
         ml = list(itertools.accumulate(height, max))
         mr = list(itertools.accumulate(reversed(height), max))[::-1]
         return sum(min(a, b) - h for a, b, h in zip(ml, mr, height))
+```
+
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int n = height.size(), total = 0;
+        vector<int> ml(n), mr(n);
+        for (int i = 0; i < n; i++) ml[i] = max(i > 0 ? ml[i - 1] : 0, height[i]);
+        for (int i = n - 1; i >= 0; i--) mr[i] = max(i < n - 1 ? mr[i + 1] : 0, height[i]);
+        for (int i = 0; i < n; i++) total += min(ml[i], mr[i]) - height[i];
+        return total;
+    }
+};
 ```
 
 ### Complexity
@@ -217,6 +256,22 @@ class Solution:
                 total += right_max - height[r]
                 r -= 1
         return total
+```
+
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        int l = 0, r = (int)height.size() - 1, leftMax = 0, rightMax = 0, total = 0;
+        while (l < r) {
+            leftMax = max(leftMax, height[l]);
+            rightMax = max(rightMax, height[r]);
+            if (leftMax < rightMax) total += leftMax - height[l++];   // left side is the limit
+            else total += rightMax - height[r--];
+        }
+        return total;
+    }
+};
 ```
 
 ### Dry run — `height = [3, 0, 2, 0, 4]`

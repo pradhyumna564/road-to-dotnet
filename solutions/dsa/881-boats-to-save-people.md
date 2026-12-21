@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int numRescueBoats(vector<int>& people, int limit) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().numRescueBoats([2, 3], 5)` => `1`
 - `Solution().numRescueBoats([4, 1, 3, 2], 4)` => `3`
@@ -134,6 +143,24 @@ class Solution:
         return boats
 ```
 
+```cpp
+class Solution {
+public:
+    int numRescueBoats(vector<int>& people, int limit) {
+        multiset<int> left(people.begin(), people.end());   // sorted, keeps duplicates
+        int boats = 0;
+        while (!left.empty()) {
+            int heavy = *prev(left.end());
+            left.erase(prev(left.end()));
+            auto it = left.upper_bound(limit - heavy);      // first weight that is too heavy
+            if (it != left.begin()) left.erase(prev(it));   // heaviest partner that still fits
+            boats++;
+        }
+        return boats;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log n) in Java with `TreeMap`. The C# and Python versions are simpler but O(n²) in the worst case (linear scan or list `pop`).
 - **Space:** O(n)
@@ -185,6 +212,21 @@ class Solution:
             r -= 1
             boats += 1
         return boats
+```
+
+```cpp
+class Solution {
+public:
+    int numRescueBoats(vector<int>& people, int limit) {
+        sort(people.begin(), people.end());
+        int l = 0, r = (int)people.size() - 1, boats = 0;
+        while (l <= r) {
+            if (people[l] + people[r] <= limit) l++;   // lightest rides along
+            r--; boats++;                              // heaviest always leaves
+        }
+        return boats;
+    }
+};
 ```
 
 ### Dry run — sorted `people = [1, 2, 3, 4]`, `limit = 4`

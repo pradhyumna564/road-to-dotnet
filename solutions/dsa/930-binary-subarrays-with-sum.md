@@ -57,6 +57,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int numSubarraysWithSum(vector<int>& nums, int goal) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().numSubarraysWithSum([1, 0, 1, 0, 1], 2)` => `4`
 - `Solution().numSubarraysWithSum([0, 0, 0], 0)` => `6`
@@ -113,6 +122,23 @@ class Solution:
             ans += count[s - goal]
             count[s] += 1
         return ans
+```
+
+```cpp
+class Solution {
+public:
+    int numSubarraysWithSum(vector<int>& nums, int goal) {
+        vector<int> count(nums.size() + 1, 0);
+        count[0] = 1;
+        int s = 0, ans = 0;
+        for (int x : nums) {
+            s += x;
+            if (s >= goal) ans += count[s - goal];
+            count[s]++;
+        }
+        return ans;
+    }
+};
 ```
 
 ### Complexity
@@ -176,6 +202,24 @@ class Solution:
                 res += r - l + 1
             return res
         return at_most(goal) - at_most(goal - 1)
+```
+
+```cpp
+class Solution {
+public:
+    int numSubarraysWithSum(vector<int>& nums, int goal) { return atMost(nums, goal) - atMost(nums, goal - 1); }
+private:
+    int atMost(const vector<int>& nums, int g) {
+        if (g < 0) return 0;
+        int l = 0, s = 0, res = 0;
+        for (int r = 0; r < (int)nums.size(); r++) {
+            s += nums[r];
+            while (s > g) s -= nums[l++];
+            res += r - l + 1;
+        }
+        return res;
+    }
+};
 ```
 
 ### Dry run — `nums = [0, 1, 0]`, `goal = 1`

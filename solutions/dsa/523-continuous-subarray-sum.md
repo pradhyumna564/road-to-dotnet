@@ -65,6 +65,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool checkSubarraySum(vector<int>& nums, int k) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().checkSubarraySum([5, 2, 4, 1], 6)` => `True`
 - `Solution().checkSubarraySum([5, 2, 4, 1], 13)` => `False`
@@ -117,6 +126,23 @@ class Solution:
                 if s % k == 0:
                     return True
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool checkSubarraySum(vector<int>& nums, int k) {
+        int n = nums.size();
+        for (int i = 0; i < n; i++) {
+            long long sum = nums[i];
+            for (int j = i + 1; j < n; j++) {
+                sum += nums[j];
+                if (sum % k == 0) return true;
+            }
+        }
+        return false;
+    }
+};
 ```
 
 ### Complexity
@@ -177,6 +203,23 @@ class Solution:
             else:
                 first[s] = i
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool checkSubarraySum(vector<int>& nums, int k) {
+        unordered_map<int, int> first{{0, -1}};    // remainder -> first index it appeared
+        int s = 0;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            s = (int)(((long long)s + nums[i]) % k);
+            auto it = first.find(s);
+            if (it != first.end()) { if (i - it->second >= 2) return true; }
+            else first[s] = i;
+        }
+        return false;
+    }
+};
 ```
 
 ### Dry run — `nums = [23, 2, 4, 6, 6]`, `k = 7`

@@ -67,6 +67,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& numbers, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().twoSum([1, 3, 4, 8, 10], 12)` => `[3, 4]`
 - `Solution().twoSum([-4, -1, 2], -5)` => `[1, 2]`
@@ -122,6 +131,24 @@ class Solution:
         return []
 ```
 
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& numbers, int target) {
+        int n = numbers.size();
+        for (int i = 0; i < n; i++) {
+            int lo = i + 1, hi = n - 1, need = target - numbers[i];
+            while (lo <= hi) {
+                int mid = lo + (hi - lo) / 2;
+                if (numbers[mid] == need) return {i + 1, mid + 1};
+                if (numbers[mid] < need) lo = mid + 1; else hi = mid - 1;
+            }
+        }
+        return {};
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(n log n)
 - **Space:** O(1)
@@ -175,6 +202,21 @@ class Solution:
             else:
                 r -= 1
         return []
+```
+
+```cpp
+class Solution {
+public:
+    vector<int> twoSum(vector<int>& numbers, int target) {
+        int l = 0, r = (int)numbers.size() - 1;
+        while (l < r) {
+            int sum = numbers[l] + numbers[r];
+            if (sum == target) return {l + 1, r + 1};
+            if (sum < target) l++; else r--;
+        }
+        return {};
+    }
+};
 ```
 
 ### Dry run — `numbers = [1, 3, 4, 8, 10]`, `target = 12`

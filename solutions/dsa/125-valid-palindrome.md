@@ -68,6 +68,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool isPalindrome(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().isPalindrome("Was it a car or a cat I saw?")` => `True`
 - `Solution().isPalindrome("race a car")` => `False`
@@ -119,6 +128,18 @@ class Solution:
     def isPalindrome(self, s: str) -> bool:
         clean = [c.lower() for c in s if c.isalnum()]
         return clean == clean[::-1]
+```
+
+```cpp
+class Solution {
+public:
+    bool isPalindrome(string s) {
+        string clean;
+        for (unsigned char c : s)
+            if (isalnum(c)) clean += (char)tolower(c);
+        return clean == string(clean.rbegin(), clean.rend());
+    }
+};
 ```
 
 ### Complexity
@@ -183,6 +204,23 @@ class Solution:
             else:
                 l, r = l + 1, r - 1
         return True
+```
+
+```cpp
+class Solution {
+public:
+    bool isPalindrome(string s) {
+        int l = 0, r = (int)s.size() - 1;
+        while (l < r) {
+            unsigned char a = s[l], b = s[r];
+            if (!isalnum(a)) { l++; continue; }
+            if (!isalnum(b)) { r--; continue; }
+            if (tolower(a) != tolower(b)) return false;
+            l++; r--;
+        }
+        return true;
+    }
+};
 ```
 
 ### Dry run — `s = "No, on"`

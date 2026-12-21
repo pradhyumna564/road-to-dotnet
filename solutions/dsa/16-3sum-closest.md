@@ -59,6 +59,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int threeSumClosest(vector<int>& nums, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().threeSumClosest([-3, 1, 2, 5], 2)` => `3`
 - `Solution().threeSumClosest([1, 1, 1], 100)` => `3`
@@ -105,6 +114,22 @@ class Solution:
     def threeSumClosest(self, nums: List[int], target: int) -> int:
         return min((a + b + c for a, b, c in itertools.combinations(nums, 3)),
                    key=lambda s: abs(s - target))
+```
+
+```cpp
+class Solution {
+public:
+    int threeSumClosest(vector<int>& nums, int target) {
+        int n = nums.size(), best = nums[0] + nums[1] + nums[2];
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                for (int k = j + 1; k < n; k++) {
+                    int s = nums[i] + nums[j] + nums[k];
+                    if (abs(s - target) < abs(best - target)) best = s;
+                }
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -180,6 +205,27 @@ class Solution:
                 else:
                     return s
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int threeSumClosest(vector<int>& nums, int target) {
+        sort(nums.begin(), nums.end());
+        int n = nums.size(), best = nums[0] + nums[1] + nums[2];
+        for (int i = 0; i < n - 2; i++) {
+            int l = i + 1, r = n - 1;
+            while (l < r) {
+                int s = nums[i] + nums[l] + nums[r];
+                if (abs(s - target) < abs(best - target)) best = s;
+                if (s < target) l++;
+                else if (s > target) r--;
+                else return s;
+            }
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `nums = [-3, 1, 2, 5]`, `target = 2`

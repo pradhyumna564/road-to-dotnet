@@ -61,6 +61,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findMaxLength(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findMaxLength([0, 1, 1, 0, 1])` => `4`
 - `Solution().findMaxLength([1, 1, 1])` => `0`
@@ -115,6 +124,23 @@ class Solution:
                 if bal == 0:
                     best = max(best, j - i + 1)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int findMaxLength(vector<int>& nums) {
+        int best = 0, n = nums.size();
+        for (int i = 0; i < n; i++) {
+            int bal = 0;
+            for (int j = i; j < n; j++) {
+                bal += nums[j] == 1 ? 1 : -1;
+                if (bal == 0) best = max(best, j - i + 1);
+            }
+        }
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -176,6 +202,23 @@ class Solution:
             else:
                 first[bal] = i
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int findMaxLength(vector<int>& nums) {
+        unordered_map<int, int> first{{0, -1}};    // balance -> first index it appeared
+        int bal = 0, best = 0;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            bal += nums[i] == 1 ? 1 : -1;
+            auto it = first.find(bal);
+            if (it != first.end()) best = max(best, i - it->second);
+            else first[bal] = i;
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `nums = [0, 1, 1, 0, 1]`

@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int maxArea(vector<int>& height) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().maxArea([2, 7, 4, 1, 6, 3])` => `18`
 - `Solution().maxArea([3, 3])` => `3`
@@ -107,6 +116,19 @@ class Solution:
         n = len(height)
         return max(min(height[i], height[j]) * (j - i)
                    for i in range(n) for j in range(i + 1, n))
+```
+
+```cpp
+class Solution {
+public:
+    int maxArea(vector<int>& height) {
+        int best = 0, n = height.size();
+        for (int i = 0; i < n; i++)
+            for (int j = i + 1; j < n; j++)
+                best = max(best, min(height[i], height[j]) * (j - i));
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -155,6 +177,20 @@ class Solution:
             else:
                 r -= 1
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int maxArea(vector<int>& height) {
+        int l = 0, r = (int)height.size() - 1, best = 0;
+        while (l < r) {
+            best = max(best, min(height[l], height[r]) * (r - l));
+            if (height[l] < height[r]) l++; else r--;   // move the shorter wall
+        }
+        return best;
+    }
+};
 ```
 
 ### Dry run — `height = [2, 7, 4, 1, 6, 3]`

@@ -63,6 +63,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    bool validPalindrome(string s) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().validPalindrome("level")` => `True`
 - `Solution().validPalindrome("radkar")` => `True`
@@ -118,6 +127,23 @@ class Solution:
             if t == t[::-1]:
                 return True
         return False
+```
+
+```cpp
+class Solution {
+public:
+    bool validPalindrome(string s) {
+        if (isPal(s)) return true;
+        for (size_t i = 0; i < s.size(); i++)
+            if (isPal(s.substr(0, i) + s.substr(i + 1))) return true;
+        return false;
+    }
+private:
+    bool isPal(const string& t) {
+        for (int l = 0, r = (int)t.size() - 1; l < r; l++, r--) if (t[l] != t[r]) return false;
+        return true;
+    }
+};
 ```
 
 ### Complexity
@@ -176,6 +202,22 @@ class Solution:
         while l < r and s[l] == s[r]:
             l, r = l + 1, r - 1
         return l >= r or is_pal(l + 1, r) or is_pal(l, r - 1)
+```
+
+```cpp
+class Solution {
+public:
+    bool validPalindrome(string s) {
+        int l = 0, r = (int)s.size() - 1;
+        while (l < r && s[l] == s[r]) { l++; r--; }
+        return l >= r || isPal(s, l + 1, r) || isPal(s, l, r - 1);   // skip one side or the other
+    }
+private:
+    bool isPal(const string& s, int l, int r) {
+        while (l < r) if (s[l++] != s[r--]) return false;
+        return true;
+    }
+};
 ```
 
 ### Dry run — `s = "radkar"`

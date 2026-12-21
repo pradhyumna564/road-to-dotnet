@@ -64,6 +64,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int pivotIndex(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().pivotIndex([2, 3, -1, 8, 4])` => `3`
 - `Solution().pivotIndex([1, 2, 3])` => `-1`
@@ -110,6 +119,22 @@ class Solution:
             if sum(nums[:i]) == sum(nums[i + 1:]):
                 return i
         return -1
+```
+
+```cpp
+class Solution {
+public:
+    int pivotIndex(vector<int>& nums) {
+        int n = nums.size();
+        for (int i = 0; i < n; i++) {
+            int left = 0, right = 0;
+            for (int j = 0; j < i; j++) left += nums[j];
+            for (int j = i + 1; j < n; j++) right += nums[j];
+            if (left == right) return i;
+        }
+        return -1;
+    }
+};
 ```
 
 ### Complexity
@@ -162,6 +187,20 @@ class Solution:
                 return i
             left += x
         return -1
+```
+
+```cpp
+class Solution {
+public:
+    int pivotIndex(vector<int>& nums) {
+        int total = accumulate(nums.begin(), nums.end(), 0), left = 0;
+        for (int i = 0; i < (int)nums.size(); i++) {
+            if (left == total - left - nums[i]) return i;
+            left += nums[i];
+        }
+        return -1;
+    }
+};
 ```
 
 ### Dry run — `nums = [2, 3, -1, 8, 4]`, total = 16

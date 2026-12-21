@@ -68,6 +68,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int numSubmatrixSumTarget(vector<vector<int>>& matrix, int target) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().numSubmatrixSumTarget([[0, 1, 0], [1, 1, 1], [0, 1, 0]], 0)` => `4`
 - `Solution().numSubmatrixSumTarget([[1, -1], [-1, 1]], 0)` => `5`
@@ -133,6 +142,25 @@ class Solution:
                         if P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1] == target:
                             count += 1
         return count
+```
+
+```cpp
+class Solution {
+public:
+    int numSubmatrixSumTarget(vector<vector<int>>& matrix, int target) {
+        int R = matrix.size(), C = matrix[0].size(), count = 0;
+        vector<vector<int>> P(R + 1, vector<int>(C + 1, 0));
+        for (int r = 0; r < R; r++)
+            for (int c = 0; c < C; c++)
+                P[r + 1][c + 1] = matrix[r][c] + P[r][c + 1] + P[r + 1][c] - P[r][c];
+        for (int r1 = 0; r1 < R; r1++)
+            for (int r2 = r1; r2 < R; r2++)
+                for (int c1 = 0; c1 < C; c1++)
+                    for (int c2 = c1; c2 < C; c2++)
+                        if (P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1] == target) count++;
+        return count;
+    }
+};
 ```
 
 ### Complexity
@@ -209,6 +237,30 @@ class Solution:
                     count += seen[s - target]
                     seen[s] += 1
         return count
+```
+
+```cpp
+class Solution {
+public:
+    int numSubmatrixSumTarget(vector<vector<int>>& matrix, int target) {
+        int R = matrix.size(), C = matrix[0].size(), count = 0;
+        for (int r1 = 0; r1 < R; r1++) {
+            vector<int> colSum(C, 0);              // column sums of rows r1..r2
+            for (int r2 = r1; r2 < R; r2++) {
+                for (int c = 0; c < C; c++) colSum[c] += matrix[r2][c];
+                unordered_map<int, int> seen{{0, 1}};
+                int s = 0;
+                for (int x : colSum) {             // 1D "subarray sum equals k"
+                    s += x;
+                    auto it = seen.find(s - target);
+                    if (it != seen.end()) count += it->second;
+                    seen[s]++;
+                }
+            }
+        }
+        return count;
+    }
+};
 ```
 
 ### Dry run — `matrix = [[1, -1], [-1, 1]]`, `target = 0`

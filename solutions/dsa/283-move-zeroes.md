@@ -66,6 +66,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    void moveZeroes(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `in_place(Solution().moveZeroes, [0, 4, 0, 7, 2])` => `[4, 7, 2, 0, 0]`
 - `in_place(Solution().moveZeroes, [5])` => `[5]`
@@ -107,6 +116,17 @@ class Solution:
     def moveZeroes(self, nums: List[int]) -> None:
         tmp = [x for x in nums if x != 0]
         nums[:] = tmp + [0] * (len(nums) - len(tmp))
+```
+
+```cpp
+class Solution {
+public:
+    void moveZeroes(vector<int>& nums) {
+        vector<int> tmp;
+        for (int x : nums) if (x != 0) tmp.push_back(x);
+        for (size_t i = 0; i < nums.size(); i++) nums[i] = i < tmp.size() ? tmp[i] : 0;
+    }
+};
 ```
 
 ### Complexity
@@ -155,6 +175,20 @@ class Solution:
             if nums[r] != 0:
                 nums[w], nums[r] = nums[r], nums[w]
                 w += 1
+```
+
+```cpp
+class Solution {
+public:
+    void moveZeroes(vector<int>& nums) {
+        int w = 0;                                 // next place for a non-zero
+        for (int r = 0; r < (int)nums.size(); r++) {
+            if (nums[r] == 0) continue;
+            swap(nums[w], nums[r]);
+            w++;
+        }
+    }
+};
 ```
 
 ### Dry run — `nums = [0, 4, 0, 7]`

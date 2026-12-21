@@ -82,6 +82,21 @@ class MapSum:
         pass
 ```
 
+```cpp
+class MapSum {
+public:
+    MapSum() {
+
+    }
+    void insert(string key, int val) {
+
+    }
+    int sum(string prefix) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda m: [m.insert("apple", 3), m.sum("ap"), m.insert("app", 2), m.sum("ap")])(MapSum())` => `[None, 3, None, 5]`
 - `(lambda m: [m.insert("apple", 3), m.insert("apple", 2), m.sum("ap"), m.sum("apple"), m.sum("b")])(MapSum())` => `[None, None, 2, 2, 0]`
@@ -125,6 +140,21 @@ class MapSum:
 
     def sum(self, prefix: str) -> int:
         return sum(v for k, v in self.map.items() if k.startswith(prefix))
+```
+
+```cpp
+class MapSum {
+    unordered_map<string, int> map;
+public:
+    MapSum() {}
+    void insert(string key, int val) { map[key] = val; }
+    int sum(string prefix) {
+        int total = 0;
+        for (auto& [k, v] : map)
+            if (k.compare(0, prefix.size(), prefix) == 0) total += v;   // k starts with prefix
+        return total;
+    }
+};
 ```
 
 ### Complexity
@@ -211,6 +241,34 @@ class MapSum:
                 return 0
             cur = cur[ch]
         return cur.get("#", 0)
+```
+
+```cpp
+class MapSum {
+    struct Node { Node* next[26] = {}; int sum = 0; };
+    Node* root = new Node();
+    unordered_map<string, int> values;
+public:
+    MapSum() {}
+    void insert(string key, int val) {
+        int delta = val - values[key];             // replacing a key adds only the difference
+        values[key] = val;
+        Node* cur = root;
+        for (char ch : key) {
+            if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+            cur = cur->next[ch - 'a'];
+            cur->sum += delta;
+        }
+    }
+    int sum(string prefix) {
+        Node* cur = root;
+        for (char ch : prefix) {
+            cur = cur->next[ch - 'a'];
+            if (!cur) return 0;
+        }
+        return cur->sum;
+    }
+};
 ```
 
 ### Dry run — insert("apple", 3), insert("app", 2), insert("apple", 2)

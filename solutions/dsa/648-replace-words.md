@@ -55,6 +55,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string replaceWords(vector<string>& dictionary, string sentence) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().replaceWords(["cat", "bat", "rat"], "the cattle was rattled by the battery")` => `"the cat was rat by the bat"`
 - `Solution().replaceWords(["a", "b", "c"], "aadsfasf absbs bbab cadsfafs")` => `"a a b c"`
@@ -104,6 +113,24 @@ class Solution:
                     break
             out.append(w)
         return " ".join(out)
+```
+
+```cpp
+class Solution {
+public:
+    string replaceWords(vector<string>& dictionary, string sentence) {
+        unordered_set<string> roots(dictionary.begin(), dictionary.end());
+        stringstream ss(sentence);
+        string word, out;
+        while (ss >> word) {
+            for (size_t len = 1; len <= word.size(); len++)
+                if (roots.count(word.substr(0, len))) { word = word.substr(0, len); break; }
+            if (!out.empty()) out += ' ';
+            out += word;
+        }
+        return out;
+    }
+};
 ```
 
 ### Complexity
@@ -187,6 +214,38 @@ class Solution:
             return w
 
         return " ".join(shortest_root(w) for w in sentence.split())
+```
+
+```cpp
+class Solution {
+public:
+    string replaceWords(vector<string>& dictionary, string sentence) {
+        Node* trie = new Node();
+        for (auto& r : dictionary) {
+            Node* cur = trie;
+            for (char ch : r) {
+                if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+                cur = cur->next[ch - 'a'];
+            }
+            cur->isRoot = true;
+        }
+        stringstream ss(sentence);
+        string word, out;
+        while (ss >> word) {
+            Node* cur = trie;
+            for (size_t i = 0; i < word.size(); i++) {
+                cur = cur->next[word[i] - 'a'];
+                if (!cur) break;
+                if (cur->isRoot) { word = word.substr(0, i + 1); break; }   // shortest root wins
+            }
+            if (!out.empty()) out += ' ';
+            out += word;
+        }
+        return out;
+    }
+private:
+    struct Node { Node* next[26] = {}; bool isRoot = false; };
+};
 ```
 
 ### Dry run — roots `cat, bat, rat`, word "cattle"

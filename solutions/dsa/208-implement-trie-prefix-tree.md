@@ -88,6 +88,24 @@ class Trie:
         pass
 ```
 
+```cpp
+class Trie {
+public:
+    Trie() {
+
+    }
+    void insert(string word) {
+
+    }
+    bool search(string word) {
+
+    }
+    bool startsWith(string prefix) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda t: [t.insert("apple"), t.search("apple"), t.search("app"), t.startsWith("app"), t.insert("app"), t.search("app")])(Trie())` => `[None, True, False, True, None, True]`
 - `(lambda t: [t.search("a"), t.startsWith("a"), t.insert("a"), t.search("a"), t.startsWith("ab")])(Trie())` => `[False, False, None, True, False]`
@@ -141,6 +159,20 @@ class Trie:
 
     def startsWith(self, prefix: str) -> bool:
         return prefix in self.prefixes
+```
+
+```cpp
+class Trie {
+    unordered_set<string> words, prefixes;
+public:
+    Trie() {}
+    void insert(string word) {
+        words.insert(word);
+        for (size_t i = 0; i <= word.size(); i++) prefixes.insert(word.substr(0, i));   // O(L²) memory
+    }
+    bool search(string word) { return words.count(word) > 0; }
+    bool startsWith(string prefix) { return prefixes.count(prefix) > 0; }
+};
 ```
 
 ### Complexity
@@ -228,6 +260,33 @@ class Trie:
                 return None
             cur = cur[ch]
         return cur
+```
+
+```cpp
+class Trie {
+    struct Node { Node* next[26] = {}; bool isWord = false; };
+    Node* root = new Node();
+    Node* walk(const string& s) {
+        Node* cur = root;
+        for (char ch : s) {
+            cur = cur->next[ch - 'a'];
+            if (!cur) return nullptr;
+        }
+        return cur;
+    }
+public:
+    Trie() {}
+    void insert(string word) {
+        Node* cur = root;
+        for (char ch : word) {
+            if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+            cur = cur->next[ch - 'a'];
+        }
+        cur->isWord = true;
+    }
+    bool search(string word) { Node* n = walk(word); return n && n->isWord; }
+    bool startsWith(string prefix) { return walk(prefix) != nullptr; }
+};
 ```
 
 ### Dry run — insert "car", "card"; query

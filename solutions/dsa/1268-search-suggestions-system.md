@@ -59,6 +59,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().suggestedProducts(["mobile", "mouse", "moneypot", "monitor", "mousepad"], "mouse")` => `[["mobile", "moneypot", "monitor"], ["mobile", "moneypot", "monitor"], ["mouse", "mousepad"], ["mouse", "mousepad"], ["mouse", "mousepad"]]`
 - `Solution().suggestedProducts(["havana"], "havana")` => `[["havana"]] * 6`
@@ -127,6 +136,26 @@ class Solution:
             i = bisect.bisect_left(p, prefix)
             res.append([w for w in p[i:i + 3] if w.startswith(prefix)])
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        vector<string> p = products;
+        sort(p.begin(), p.end());
+        vector<vector<string>> res;
+        for (size_t len = 1; len <= searchWord.size(); len++) {
+            string prefix = searchWord.substr(0, len);
+            auto it = lower_bound(p.begin(), p.end(), prefix);   // first word ≥ prefix
+            vector<string> list;
+            for (int i = 0; i < 3 && it != p.end() && it->compare(0, prefix.size(), prefix) == 0; i++, it++)
+                list.push_back(*it);
+            res.push_back(list);
+        }
+        return res;
+    }
+};
 ```
 
 ### Complexity
@@ -202,6 +231,34 @@ class Solution:
             node = node.get(ch) if node is not None else None
             res.append(list(node["#"]) if node is not None else [])
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        vector<string> p = products;
+        sort(p.begin(), p.end());
+        Node* root = new Node();
+        for (auto& w : p) {
+            Node* cur = root;
+            for (char ch : w) {
+                if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+                cur = cur->next[ch - 'a'];
+                if (cur->top.size() < 3) cur->top.push_back(w);   // sorted input: first 3 are the answer
+            }
+        }
+        vector<vector<string>> res;
+        Node* node = root;
+        for (char ch : searchWord) {
+            node = node ? node->next[ch - 'a'] : nullptr;
+            res.push_back(node ? node->top : vector<string>{});
+        }
+        return res;
+    }
+private:
+    struct Node { Node* next[26] = {}; vector<string> top; };
+};
 ```
 
 ### Dry run — `["bags","baggage","banner","box","cloths"]`, typing "bags"

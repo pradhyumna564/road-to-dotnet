@@ -62,6 +62,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string longestCommonPrefix(vector<string>& strs) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().longestCommonPrefix(["flower", "flow", "flight"])` => `"fl"`
 - `Solution().longestCommonPrefix(["dog", "racecar", "car"])` => `""`
@@ -109,6 +118,18 @@ class Solution:
         return prefix
 ```
 
+```cpp
+class Solution {
+public:
+    string longestCommonPrefix(vector<string>& strs) {
+        string prefix = strs[0];
+        for (auto& s : strs)
+            while (s.compare(0, prefix.size(), prefix) != 0) prefix.pop_back();   // shrink until it fits
+        return prefix;
+    }
+};
+```
+
 ### Complexity
 - **Time:** O(S · m) worst case, where m = the length of the first string (each `startsWith` is O(m)).
 - **Space:** O(m)
@@ -147,6 +168,18 @@ class Solution:
                 if i == len(s) or s[i] != c:
                     return strs[0][:i]
         return strs[0]
+```
+
+```cpp
+class Solution {
+public:
+    string longestCommonPrefix(vector<string>& strs) {
+        for (size_t i = 0; i < strs[0].size(); i++)   // column by column
+            for (auto& s : strs)
+                if (i == s.size() || s[i] != strs[0][i]) return strs[0].substr(0, i);
+        return strs[0];
+    }
+};
 ```
 
 ### Complexity
@@ -224,6 +257,34 @@ class Solution:
             out.append(ch)
             node = node[ch]
         return "".join(out)
+```
+
+```cpp
+class Solution {
+public:
+    string longestCommonPrefix(vector<string>& strs) {
+        Node* root = new Node();
+        for (auto& s : strs) {
+            Node* cur = root;
+            for (char ch : s) {
+                if (!cur->next[ch - 'a']) { cur->next[ch - 'a'] = new Node(); cur->kids++; }
+                cur = cur->next[ch - 'a'];
+            }
+            cur->isWord = true;
+        }
+        string out;
+        Node* node = root;
+        while (node->kids == 1 && !node->isWord) {   // walk while there is one way down
+            int c = 0;
+            while (!node->next[c]) c++;
+            out += (char)('a' + c);
+            node = node->next[c];
+        }
+        return out;
+    }
+private:
+    struct Node { Node* next[26] = {}; int kids = 0; bool isWord = false; };
+};
 ```
 
 ### Dry run — `["flower","flow","flight"]`

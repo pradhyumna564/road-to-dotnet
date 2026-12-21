@@ -59,6 +59,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
+
+    }
+};
+```
+
 ## Tests
 - `sorted(Solution().findWords([["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]], ["oath", "pea", "eat", "rain"]))` => `["eat", "oath"]`
 - `Solution().findWords([["a","b"],["c","d"]], ["abcb"])` => `[]`
@@ -141,6 +150,34 @@ class Solution:
             return ok
 
         return [w for w in words if any(dfs(w, r, c, 0) for r in range(m) for c in range(n))]
+```
+
+```cpp
+class Solution {
+public:
+    vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
+        vector<string> res;
+        for (auto& w : words) {                    // one full board search per word
+            bool found = false;
+            for (int r = 0; r < (int)board.size() && !found; r++)
+                for (int c = 0; c < (int)board[0].size() && !found; c++)
+                    found = dfs(board, w, r, c, 0);
+            if (found) res.push_back(w);
+        }
+        return res;
+    }
+private:
+    bool dfs(vector<vector<char>>& b, const string& w, int r, int c, size_t i) {
+        if (i == w.size()) return true;
+        if (r < 0 || c < 0 || r >= (int)b.size() || c >= (int)b[0].size() || b[r][c] != w[i]) return false;
+        char saved = b[r][c];
+        b[r][c] = '#';
+        bool ok = dfs(b, w, r + 1, c, i + 1) || dfs(b, w, r - 1, c, i + 1)
+               || dfs(b, w, r, c + 1, i + 1) || dfs(b, w, r, c - 1, i + 1);
+        b[r][c] = saved;
+        return ok;
+    }
+};
 ```
 
 ### Complexity
@@ -255,6 +292,45 @@ class Solution:
             for c in range(n):
                 dfs(r, c, root)
         return res
+```
+
+```cpp
+class Solution {
+public:
+    vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
+        Node* root = new Node();
+        for (auto& w : words) {
+            Node* cur = root;
+            for (char ch : w) {
+                if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+                cur = cur->next[ch - 'a'];
+            }
+            cur->word = w;
+        }
+        res.clear();
+        for (int r = 0; r < (int)board.size(); r++)
+            for (int c = 0; c < (int)board[0].size(); c++)
+                dfs(board, r, c, root);
+        return res;
+    }
+private:
+    struct Node { Node* next[26] = {}; string word; };   // word is "" unless one ends here
+    vector<string> res;
+    void dfs(vector<vector<char>>& b, int r, int c, Node* parent) {
+        if (r < 0 || c < 0 || r >= (int)b.size() || c >= (int)b[0].size()) return;
+        char ch = b[r][c];
+        if (ch == '#') return;
+        Node* node = parent->next[ch - 'a'];
+        if (!node) return;
+        if (!node->word.empty()) { res.push_back(node->word); node->word.clear(); }   // report once
+        b[r][c] = '#';
+        dfs(b, r + 1, c, node); dfs(b, r - 1, c, node); dfs(b, r, c + 1, node); dfs(b, r, c - 1, node);
+        b[r][c] = ch;
+        bool empty = node->word.empty();
+        for (Node* k : node->next) if (k) { empty = false; break; }
+        if (empty) parent->next[ch - 'a'] = nullptr;      // prune a finished branch
+    }
+};
 ```
 
 ### Dry run — board `[["a","b"],["c","d"]]`, words ab, cd, ad, acdb

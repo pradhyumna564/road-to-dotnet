@@ -55,6 +55,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    int findMaximumXOR(vector<int>& nums) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().findMaximumXOR([3, 10, 5, 25, 2, 8])` => `28`
 - `Solution().findMaximumXOR([14, 70, 53, 83, 49, 91, 36, 80, 92, 51, 66, 70])` => `127`
@@ -94,6 +103,19 @@ class Solution {
 class Solution:
     def findMaximumXOR(self, nums: List[int]) -> int:
         return max((a ^ b for i, a in enumerate(nums) for b in nums[i + 1:]), default=0)
+```
+
+```cpp
+class Solution {
+public:
+    int findMaximumXOR(vector<int>& nums) {
+        int best = 0;
+        for (size_t i = 0; i < nums.size(); i++)
+            for (size_t j = i + 1; j < nums.size(); j++)
+                best = max(best, nums[i] ^ nums[j]);
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -180,6 +202,37 @@ class Solution:
                     cur = cur[bit]
             best = max(best, val)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    int findMaximumXOR(vector<int>& nums) {
+        Node* root = new Node();
+        for (int x : nums) {                       // insert bits, highest first
+            Node* cur = root;
+            for (int b = 30; b >= 0; b--) {
+                int bit = (x >> b) & 1;
+                if (!cur->kids[bit]) cur->kids[bit] = new Node();
+                cur = cur->kids[bit];
+            }
+        }
+        int best = 0;
+        for (int x : nums) {
+            Node* cur = root;
+            int val = 0;
+            for (int b = 30; b >= 0; b--) {
+                int bit = (x >> b) & 1;
+                if (cur->kids[1 - bit]) { val |= 1 << b; cur = cur->kids[1 - bit]; }   // go the opposite way
+                else cur = cur->kids[bit];
+            }
+            best = max(best, val);
+        }
+        return best;
+    }
+private:
+    struct Node { Node* kids[2] = {}; };
+};
 ```
 
 ### Dry run — x = 5 against `[3,10,5,25,2,8]` (5 bits shown)

@@ -76,6 +76,21 @@ class WordDictionary:
         pass
 ```
 
+```cpp
+class WordDictionary {
+public:
+    WordDictionary() {
+
+    }
+    void addWord(string word) {
+
+    }
+    bool search(string word) {
+
+    }
+};
+```
+
 ## Tests
 - `(lambda d: [d.addWord("bad"), d.addWord("dad"), d.addWord("mad"), d.search("pad"), d.search("bad"), d.search(".ad"), d.search("b..")])(WordDictionary())` => `[None, None, None, False, True, True, True]`
 - `(lambda d: [d.search("."), d.addWord("a"), d.search("."), d.search(".."), d.search("a.")])(WordDictionary())` => `[False, None, True, False, False]`
@@ -136,6 +151,23 @@ class WordDictionary:
 
     def search(self, word: str) -> bool:
         return any(all(q in (".", c) for q, c in zip(word, w)) for w in self.by_len[len(word)])
+```
+
+```cpp
+class WordDictionary {
+    unordered_map<int, vector<string>> byLen;
+public:
+    WordDictionary() {}
+    void addWord(string word) { byLen[word.size()].push_back(word); }
+    bool search(string word) {
+        for (auto& w : byLen[word.size()]) {
+            size_t i = 0;
+            while (i < w.size() && (word[i] == '.' || word[i] == w[i])) i++;
+            if (i == w.size()) return true;
+        }
+        return false;
+    }
+};
 ```
 
 ### Complexity
@@ -219,6 +251,35 @@ class WordDictionary:
             return word[i] in node and match(node[word[i]], i + 1)
 
         return match(self.root, 0)
+```
+
+```cpp
+class WordDictionary {
+    struct Node { Node* next[26] = {}; bool isWord = false; };
+    Node* root = new Node();
+    bool match(Node* node, const string& word, size_t i) {
+        if (i == word.size()) return node->isWord;
+        char c = word[i];
+        if (c == '.') {                            // try every child
+            for (Node* child : node->next)
+                if (child && match(child, word, i + 1)) return true;
+            return false;
+        }
+        Node* next = node->next[c - 'a'];
+        return next && match(next, word, i + 1);
+    }
+public:
+    WordDictionary() {}
+    void addWord(string word) {
+        Node* cur = root;
+        for (char ch : word) {
+            if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+            cur = cur->next[ch - 'a'];
+        }
+        cur->isWord = true;
+    }
+    bool search(string word) { return match(root, word, 0); }
+};
 ```
 
 ### Dry run — words bad, dad, mad; search ".ad"

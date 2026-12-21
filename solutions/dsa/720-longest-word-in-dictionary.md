@@ -56,6 +56,15 @@ class Solution:
         pass
 ```
 
+```cpp
+class Solution {
+public:
+    string longestWord(vector<string>& words) {
+
+    }
+};
+```
+
 ## Tests
 - `Solution().longestWord(["w", "wo", "wor", "worl", "world"])` => `"world"`
 - `Solution().longestWord(["a", "banana", "app", "appl", "ap", "apply", "apple"])` => `"apple"`
@@ -114,6 +123,24 @@ class Solution:
                 if len(w) > len(best):
                     best = w
         return best
+```
+
+```cpp
+class Solution {
+public:
+    string longestWord(vector<string>& words) {
+        vector<string> sorted = words;
+        sort(sorted.begin(), sorted.end());        // shorter prefixes come first
+        unordered_set<string> built{""};
+        string best;
+        for (auto& w : sorted) {
+            if (!built.count(w.substr(0, w.size() - 1))) continue;
+            built.insert(w);
+            if (w.size() > best.size()) best = w;  // equal length: keep the earlier (smaller) one
+        }
+        return best;
+    }
+};
 ```
 
 ### Complexity
@@ -200,6 +227,36 @@ class Solution:
 
         dfs(root)
         return best
+```
+
+```cpp
+class Solution {
+public:
+    string longestWord(vector<string>& words) {
+        Node* root = new Node();
+        for (auto& w : words) {
+            Node* cur = root;
+            for (char ch : w) {
+                if (!cur->next[ch - 'a']) cur->next[ch - 'a'] = new Node();
+                cur = cur->next[ch - 'a'];
+            }
+            cur->word = w;
+        }
+        best = "";
+        dfs(root);
+        return best;
+    }
+private:
+    struct Node { Node* next[26] = {}; string word; };   // word is "" if none ends here
+    string best;
+    void dfs(Node* node) {
+        for (Node* child : node->next) {           // a..z order gives the smallest on ties
+            if (!child || child->word.empty()) continue;
+            if (child->word.size() > best.size()) best = child->word;
+            dfs(child);
+        }
+    }
+};
 ```
 
 ### Dry run — `["a","banana","app","appl","ap","apply","apple"]`
